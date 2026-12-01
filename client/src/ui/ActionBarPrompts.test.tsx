@@ -155,7 +155,13 @@ describe('ActionBar unhandled actions fallback', () => {
   it('renders Outbreak attack actions as buttons', () => {
     const scenarioDef = SCENARIOS.find(s => s.id === 'outbreak');
     const base = startTurn(setup(
-      { seed: 11, players: [{ name: 'Me', controller: 'human' }, { name: 'Bot', controller: 'human' }], scenario: 'outbreak' },
+      { seed: 11, players: [
+        { name: 'Me', controller: 'human' },
+        // Outbreak PvP is strictly cross-type (53dd3df): a non-Infected
+        // Character can only attack an Infected one, so the Bot must be a
+        // Zombie (ch-031) for the knife attack to be legal.
+        { name: 'Bot', controller: 'human', characterCardId: 'ch-031' },
+      ], scenario: 'outbreak' },
       cardsForScenario('outbreak'),
       pilesForScenario('outbreak'),
       (scenarioDef as { mansionCards?: readonly { cardId: string; count: number }[] } | undefined)?.mansionCards,
