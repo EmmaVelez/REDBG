@@ -276,6 +276,39 @@ plumbing; this session verified it, aligned it to Manny's list, and shipped.
   infectionMode on played 381 actions to a clean gameOver (infection deck
   consumed 35→16 — the Outbreak draw mechanics are live).
 
+**OUTBREAK INFECTION LEVEL NOW VISIBLE — badge on every panel + your own cards in the dock (2026-11-24):**
+Manny asked where a player can see accumulated infection cards. Answer was NOWHERE: `seat.infectionCards`
+(face-up IN-00x; length IS the Infection Level) already reaches every client because `viewForSeat` hides only
+`hand`/`inventory`, but nothing rendered it.
+- FIX: `Infection N` inside PlayerPanel's HP row (child #2, so it stays visible while non-self panels are
+  collapsed), red at `MAX_INFECTION_LEVEL`; new `PlayerInfections` column in ActionBar band 2 between
+  CharacterCards and SkillPanel, 40px art-only chips wrapped in HoverCard; `MAX_INFECTION_LEVEL` exported
+  from game-core.
+- CSS TRAP: `.player-row` wraps and collapsed panels cap at `max-height:60px; overflow:hidden`. The old
+  HP row already measured ~83px at the 178px phone width (pre-existing clip); the added stat pushed desktop
+  widths onto a second line too. Grew the cap for affected panels only:
+  `.player-panel:not([data-me]):has(.player-infection){max-height:88px}`; verified fully visible at
+  220/302/520px. A probe must apply the cap BEFORE measuring or it reports uncapped geometry.
+- Tests: `PlayerInfections.test.tsx` (8). Gates: typecheck x3, client 308/308, server 115/115,
+  game-core 1574, build ok. Commit bfdc030 on master.
+
+**ZOMBIE A/B/C ARE NOT SELECTABLE — Infected Characters only enter via reanimation (Manny ruling
+2026-11-24):** reported as "the only way players can use ch-031 through ch-033 is if dieing to the
+infection counter rules". TRUE and reproducible: a Zombie picked in the selector built a plain
+NON-infected seat (`isInfectedCharacter: false`), and `zombieBPrompts` skips every seat without that
+flag, so Zombie B's ability was unreachable by construction (probe: 0 prompts selected vs 2 flagged).
+Zombie A / Zombie C DID fire when selected — they key off the card's ability kind, not the flag — but
+still played under normal explore/attack rules. RULING: they are Infected Characters, not picks.
+- FIX: `CardDef.infectedCharacter` marker on ch-031/32/33; `isSelectableCharacter()` in
+  `engine/characters.ts` is the SINGLE SOURCE OF TRUTH for the Lobby dropdown and `setup()`'s random
+  pool (`characterIds` doubles as the uniqueness list, so excluded cards stop colliding too);
+  `INFECTED_CHARACTER_IDS` in `data/outbreak.ts` replaces the hardcoded array in `reanimateAsInfected`;
+  an explicitly named Zombie still resolves against ALL_CARDS and now starts FLAGGED.
+- LESSON: a gated ability must be checked against the SEAT STATE that reaches it. Grep the readers of
+  `isInfectedCharacter` before assuming an effect works for any card that can start a game.
+- Tests: `characterSelection.test.ts` +3, `ui.test.tsx` +1. Gates: typecheck x3, game-core 1574,
+  client 300/300, server 115/115, build ok. Commit a395894 on master.
+
 **SKILL-DRAFT HOVERCARD FIXED — portal the popup, it was never viewport-fixed (2026-11-23):** Manny
 reported the enlarged skill card in the Skill Draft as "offscreen and not readable". The popup was
 `position: fixed`, but its ancestor `.decision-card` has **both** `transform: translateX(-50%)` (a
