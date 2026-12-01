@@ -1,4 +1,38 @@
 # HANDOFF — resume here
+## BFMM-003 VIRAL GAS CLOUD — fan Mansion event printed MA-094 (2026-12-01)
+
+Manny sent a scan ("MA094 Viral Gas Cloud.png") and asked for the card. Text was
+read with tight crops through the LOCAL vision model (whole-card reads
+hallucinate — see the vision note below): "When this Event is Revealed, Remove
+it from the Game. The Exploring Character takes 10 Damage for each Action in
+their Play Area." EVENT, no cost/HP.
+- Printed code MA-094 collides with the OFFICIAL Mercenaries Los Ganados
+  (Pitchfork) (`ma-094` in mercenaries.ts), so the id continues the fan Mansion
+  family: `bfmm-003` ("Viral Gas Cloud", event, set custom, copies 1,
+  mansion: true). Art: CARD-ART/BFMM-003.png (320x435, scan letterboxed on the
+  usual #141414 backplate like BFMM-001/002).
+- Rules encoding = Rock Trap (MA-057o): `outbreakTrapDamage` returns
+  10 x Action-type cards in the Play Area for bfmm-003; the revive-trap id gate
+  in the multi-explore collector and the single-explore trap branch both
+  include it, so it resolves and leaves the game on every explore path.
+- FIXED a latent multi-explore trap bug found by the new test: the batch trap
+  loop wrote the damaged HP to `state.seats`, then `newPlayer` was rebuilt from
+  `newLeadingHp`, silently restoring the pre-trap Health (so MA-056o/MA-057o
+  never damaged anyone on an exploreCount > 1). Trap HP is now tracked
+  cumulatively (several traps stack) from the post-fight `newLeadingHp` and
+  folded back into it before the seat is rebuilt.
+- Tests: `customViralGasCloud.test.ts` (5) — def print + MA-094 stays unowned +
+  art file, damage helper, single explore 2 Actions = 20 + removed, empty Play
+  Area = 0 but still removed, multi-explore 2 traps stack = 20 + both removed.
+  rulesText MA-056o/057o traps stay green.
+- Opportunistic gate repair: the client fixture `ActionBarPrompts > renders
+  Outbreak attack actions as buttons` was red on the pulled tree (53dd3df made
+  PvP strictly cross-type, so human-vs-human has no legal attack; that commit
+  updated the game-core fixtures but not this one). The Bot is now an Infected
+  Character (ch-031 Zombie A), restoring the intended legal knife attack.
+- Gates: typecheck x3 clean; client 310/310; server 118/118; game-core
+  1659/1659 (110 files, soak included); build OK.
+
 ## BFMM-002 — the ORIGINAL Item Crate print re-added as its own card (2026-11-25)
 
 Manny re-sent the original Item Crate print ("+1 Buy, +1 Card, +1 Explore, and

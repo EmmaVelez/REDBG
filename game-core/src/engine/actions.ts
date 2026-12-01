@@ -3659,7 +3659,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 }
               }
               expanding = true;
-            } else if (d.id === 'ma-038' || d.id === 'ma-056o' || d.id === 'ma-057o' || d.id === 'ma-040') {
+            } else if (d.id === 'ma-038' || d.id === 'ma-056o' || d.id === 'ma-057o' || d.id === 'ma-040' || d.id === 'bfmm-003') {
               eventIdsToRemove.push(id);
               if (d.id === 'ma-038') barrelIds.push(id);
               else if (d.id === 'ma-040') laserTargeting = true;
@@ -4222,7 +4222,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             }
           }
         }
-        // MA-038 Explosive Barrel / MA-056o / MA-057o traps.
+        // MA-038 Explosive Barrel / MA-056o / MA-057o traps / BFMM-003 Viral Gas Cloud.
         for (const id of barrelIds) {
           if (damage >= 80) {
             const ric = applyRicardoDamage(state, seat, player.hp, 30);
@@ -4233,6 +4233,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             exploresLeftAfter += 1;
           }
         }
+        // Trap damage lands on the LEADER on top of the fight result. Track it
+        // cumulatively (several traps in one batch) and fold it back into
+        // newLeadingHp — the seat is rebuilt below from that value, so damage
+        // only written to `state.seats` would be silently restored.
+        let trapHp: number | undefined;
         for (const id of trapIds) {
           const trapDef = cardDef(state, id);
           if (trapDef === undefined) continue;
@@ -4245,12 +4250,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             for (const bid of kevlarTrap.movedIds) {
               if (!mDeck.includes(bid)) mDeck = [...mDeck, bid];
             }
-            const ric = applyRicardoDamage(state, seat, player.hp, kevlarTrap.damage);
+            const ric = applyRicardoDamage(state, seat, trapHp ?? newLeadingHp, kevlarTrap.damage);
             state = ric.state;
-            const newHp = ric.hp;
-            state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: newHp } : x)) };
+            const damagedHp = ric.hp;
+            trapHp = damagedHp;
+            // The partner-led case folds into partnerHp below, so only the
+            // main character's seat may be written here.
+            if (!leadingIsPartner) {
+              state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: damagedHp } : x)) };
+            }
           }
         }
+        if (trapHp !== undefined) newLeadingHp = trapHp;
 
         // ---- Card disposition ----
         const newHp = leadingIsPartner ? player.hp : newLeadingHp;
@@ -4976,9 +4987,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         return nemesisSecondMa072 ? applyNemesisPursuit(ma072Result, seat) : ma072Result;
       }
 
-      // Outbreak traps: MA-056o Laser Trap / MA-057o Rock Trap. Both damage the
-      // exploring character based on the play area, then leave the game.
-      if (revealedDef?.type === 'event' && (revealedDef.id === 'ma-056o' || revealedDef.id === 'ma-057o')) {
+      // Outbreak traps: MA-056o Laser Trap / MA-057o Rock Trap, plus the fan
+      // BFMM-003 Viral Gas Cloud (prints MA-094). All damage the exploring
+      // character based on the play area, then leave the game.
+      if (revealedDef?.type === 'event'
+        && (revealedDef.id === 'ma-056o' || revealedDef.id === 'ma-057o' || revealedDef.id === 'bfmm-003')) {
         const playAreaTypes = playAreaAfter.map(id => cardDef(state, id)?.type ?? '');
         const actionCardsInPlayArea = playAreaAfter.filter(id => cardDef(state, id)?.type === 'action').length;
         const trapDamage = outbreakTrapDamage(revealedDef, playAreaTypes, actionCardsInPlayArea);

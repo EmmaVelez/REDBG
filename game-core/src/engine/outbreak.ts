@@ -121,11 +121,13 @@ export function applyOutbreakRevealEffects(state: GameState, ctx: OutbreakReveal
 }
 
 /**
- * MA-056o Laser Trap / MA-057o Rock Trap damage.
+ * MA-056o Laser Trap / MA-057o Rock Trap / BFMM-003 Viral Gas Cloud damage.
  *
- * Both are "When revealed ... Then remove this card from the game" events, so
+ * All are "When revealed ... Then remove this card from the game" events, so
  * the caller removes the revealed card and applies the returned damage to the
- * exploring character.
+ * exploring character. BFMM-003 is a fan card printed MA-094 (that code belongs
+ * to the official Mercenaries Los Ganados); its rules text is the Rock Trap
+ * rule: 10 Damage per Action card in the exploring character's Play Area.
  */
 export function outbreakTrapDamage(
   def: CardDef,
@@ -136,7 +138,7 @@ export function outbreakTrapDamage(
   if (def.id === 'ma-056o') {
     return 20 * new Set(playAreaTypes).size;
   }
-  if (def.id === 'ma-057o') {
+  if (def.id === 'ma-057o' || def.id === 'bfmm-003') {
     return 10 * actionCardsInPlayArea;
   }
   return 0;

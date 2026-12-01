@@ -2520,6 +2520,24 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     mansionScaleDivisor: 10,
     itemEffects: [{ kind: 'gainGoldAndBuyThenRemove', gold: 20, buys: 1, cards: 1, explores: 1 }],
   },
+  // ── Fan mansion event: BFMM-003 Viral Gas Cloud (prints MA-094) ───────
+  // Manny's card print (JP 2025 promo): "When this Event is Revealed, Remove
+  // it from the Game. The Exploring Character takes 10 Damage for each Action
+  // in their Play Area."
+  // The printed code MA-094 collides with the OFFICIAL Mercenaries card Los
+  // Ganados (Pitchfork), so the id continues the bfmm-### fan-mansion family
+  // (bfmm-001 / bfmm-002 Item Crate). Mechanically it is Rock Trap (ma-057o)
+  // without the Outbreak scenario: the explore trap branch keys on the id and
+  // `outbreakTrapDamage` returns 10 x Action cards in the Play Area.
+  {
+    id: 'bfmm-003',
+    name: 'Viral Gas Cloud',
+    type: 'event',
+    set: 'custom',
+    text: 'When this Event is Revealed, Remove it from the Game. The Exploring Character takes 10 Damage for each Action in their Play Area.',
+    copies: 1,
+    mansion: true,
+  },
 ];
 
 /**
