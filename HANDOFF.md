@@ -1,4 +1,45 @@
 # HANDOFF — resume here
+## MOBILE UI — smaller card faces + long-press to read a card (2026-12-01)
+
+Manny: on a mobile browser the card faces should be smaller so the card rows sit
+in the TOP HALF of the phone, and the desktop hover popup should become a long
+press that expands the full card; a tap dismisses it. Normal browsers untouched.
+Asked which "top half" reading he meant — he picked **smaller cards overall**
+(keep the existing board-above-dock split; do not re-pane the layout).
+
+- `client/src/ui/touchLongPress.ts` (new): pure gesture helpers —
+  `LONG_PRESS_MS` 450, `LONG_PRESS_MOVE_TOLERANCE_PX` 10 radius,
+  `movedBeyondTolerance`, and a guarded `isTouchUi()` =
+  `matchMedia('(hover: none), (pointer: coarse)')`. Guarded because the client
+  suite renders statically under Node (no window).
+- `HoverCard.tsx`: unchanged desktop path (mousenenter popup). On touch UI a
+  pointerdown (non-mouse) arms a 450ms timer; pointermove past the radius
+  cancels (scroll/drag), pointerup/cancel/unmount cancels. When it fires, a
+  `.touch-card-backdrop` dialog (portal to body, z 620) shows the full CardView
+  + "Tap to close"; tap anywhere dismisses (plus Escape). The release's click is
+  swallowed by a capture handler so a long press never also plays the hand card /
+  buys the pile (suppression auto-clears after 700ms). Touch contextmenu is
+  prevented; `-webkit-touch-callout: none`.
+- CSS: `.touch-card-backdrop/.touch-card-pop` (card width
+  `min(330px, 82vw, 46vh)` so the whole 5:7 face fits portrait AND landscape).
+  Touch media query disables the sticky `:hover` row reveal on resource/hand
+  cards and the hover lift, since the long-press overlay replaces them
+  (character cards keep their own hover panel — they are not HoverCard triggers).
+- Narrow-screen sizes (<=820px): market 78->64, hand 64->54 (fan -16->-13),
+  play area 56->46, character --cc-w 56->46, mansion/dock piles 54x73->46x62,
+  locations 94->76 (new rule). <=400px: market 58, piles 38x51, cc 38,
+  locations 68. On a 390x844 viewport the market+mansion+players+your-table now
+  end at ~53% of the screen (was ~65%+), with the dock/hand below.
+- Tests: `touchLongPress.test.ts` (5: node env is not touch, hold window,
+  jitter inside radius, drag beyond, radius-not-box diagonal); ui.test.tsx
+  HoverCard case also asserts no `touch-card-backdrop` in static markup.
+  Client 315/315, typecheck x3 clean, client build OK, server 118/118,
+  game-core 1659/1659 (110 files, soak included).
+- Verified in the in-app browser inside a 390x844 iframe: long-press on a
+  market card opened the expanded Deadly Aim face; a real click on the dialog
+  dismissed it; a long press followed by click did not play the hand card
+  (suppression works). A temporary `public/__mobile-check.html` harness was used
+  for the iframe and deleted afterwards.
 ## BFMM-003 VIRAL GAS CLOUD — fan Mansion event printed MA-094 (2026-12-01)
 
 Manny sent a scan ("MA094 Viral Gas Cloud.png") and asked for the card. Text was

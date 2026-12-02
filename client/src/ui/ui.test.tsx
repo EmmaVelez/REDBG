@@ -1990,6 +1990,8 @@ describe('HoverCard (M4-T11)', () => {
     expect(html).toContain('trigger-marker');
     // popup only mounts after onMouseEnter sets position state
     expect(html).not.toContain('hover-card-pop');
+    // and the touch long-press overlay only mounts after the hold fires
+    expect(html).not.toContain('touch-card-backdrop');
   });
 });
 

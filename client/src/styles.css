@@ -668,7 +668,13 @@ h1, h2 { margin: 0 0 8px; }
    .skill-gate itself is still used by CharacterSkills. */
 
 /* ---- hover card ---- */
-.hover-card { position: relative; display: inline-block; }
+.hover-card {
+  position: relative;
+  display: inline-block;
+  /* A held press is a card gesture on touch, not text selection or the OS
+     image callout — see the long-press overlay below. */
+  -webkit-touch-callout: none;
+}
 
 .hover-card-pop {
   position: fixed;
@@ -713,6 +719,101 @@ h1, h2 { margin: 0 0 8px; }
 @keyframes hover-pop-above {
   from { opacity: 0; transform: translate(-50%, -100%) scale(0.96); }
   to   { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+
+/* ---- touch: long-press expands the full card ----
+   Phones have no hover, so HoverCard swaps the popup for this centred overlay
+   after a held press (HoverCard.tsx / touchLongPress.ts). It is portalled to
+   <body> and sits above the dock, the decision card and the log slide-over —
+   but below the mansion-door reveal (660) and the pass/game-over screens.
+   The card is capped by BOTH width and height so the full face fits a phone
+   in either orientation; a tap anywhere closes it. */
+.touch-card-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 620;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  background: rgba(4, 5, 8, 0.78);
+  backdrop-filter: blur(2px);
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  overscroll-behavior: contain;
+  animation: touch-card-fade 0.12s ease-out;
+}
+.touch-card-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  /* 46vh wide => a 64vh-tall 5:7 face, so the card and its caption stay inside
+     the shorter dimension in both portrait and landscape. */
+  width: min(330px, 82vw, 46vh);
+  animation: touch-card-grow 0.14s ease-out;
+}
+.touch-card-pop .card {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  min-height: 0;
+  padding: 12px 14px;
+  gap: 6px;
+  font-size: 14px;
+}
+/* art faces are already full-bleed (the base `.card-has-art` rule zeroes the
+   padding with !important, restated here so this block stays self-contained) */
+.touch-card-pop .card-has-art { padding: 0 !important; gap: 0 !important; }
+.touch-card-pop .card::before { height: 36px; }
+.touch-card-pop .card-type { font-size: 12px; }
+.touch-card-pop .card-cost { min-width: 30px; height: 30px; line-height: 28px; font-size: 15px; }
+.touch-card-pop .card-name { font-size: 17px; }
+.touch-card-pop .card-stats { font-size: 14px; }
+.touch-card-pop .card-bonus { font-size: 13px; }
+.touch-card-pop .card-text { font-size: 12px; }
+/* the inline popup clamps art-card text to 3 lines; the expanded face has room
+   for the whole ability, so a long card is fully readable here */
+.touch-card-pop .card-has-art .card-text {
+  -webkit-line-clamp: 6;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.touch-card-hint {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9aa3b1;
+}
+@keyframes touch-card-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes touch-card-grow {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Touch devices: the finger should drag/scroll rather than select, and the
+   sticky :hover a tap leaves behind must not reveal the printed rows on a
+   resource card — the long-press overlay is the touch equivalent. Character
+   cards keep their own hover panel (they are not HoverCard triggers). */
+@media (hover: none), (pointer: coarse) {
+  .hover-card {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .card-art-only:not(.card-character):hover .card-top,
+  .card-art-only:not(.card-character):hover .card-name,
+  .card-art-only:not(.card-character):hover .card-stats,
+  .card-art-only:not(.card-character):hover .card-bonus,
+  .card-art-only:not(.card-character):hover .card-text {
+    opacity: 0;
+  }
+  .app-board .hand-card:hover,
+  .app-board .market-pile .card:hover { transform: none; }
 }
 
 /* ---- lobby ---- */
@@ -2866,7 +2967,10 @@ h1, h2 { margin: 0 0 8px; }
     gap: 2px;
     font-size: 10px;
   }
-  .app-board .market-pile .card { width: 78px; }
+  /* M7 mobile: card faces are ~15-20% smaller than the first narrow-screen
+     pass so the card rows sit in the top half of a phone instead of eating it.
+     Reading size is recovered by the long-press overlay (HoverCard). */
+  .app-board .market-pile .card { width: 64px; }
 
   /* ---- Mansion ---- */
   .app-board .mansion-piles { gap: 12px; }
@@ -2921,7 +3025,14 @@ h1, h2 { margin: 0 0 8px; }
   .app-board .play-area { padding: 6px 8px; gap: 8px; }
   .app-board .zone-label { width: auto; }
   .app-board .play-area-cards { gap: 6px; }
-  .app-board .play-area-cards .card { width: 56px; }
+  .app-board .play-area-cards .card { width: 46px; }
+
+  /* Fan Locations: the tiles were still hand-card sized on a phone, wrapping
+     the row into several 130px-tall lines. Same ~20% reduction as the other
+     card faces. */
+  .app-board .board-locations-row { margin: 6px 0 2px; }
+  .app-board .locations-row { gap: 8px; }
+  .app-board .location-card { width: 76px; }
 
   /* ---- action dock: a bottom sheet ---- */
   .app-board .app-action-dock {
@@ -2966,14 +3077,14 @@ h1, h2 { margin: 0 0 8px; }
   }
   .app-board .action-hand-scroll { padding-bottom: 2px; }
   .app-board .action-hand-scroll .hand { margin-inline: 0; }
-  .app-board .action-hand-scroll .hand-card { margin-right: -16px; }
-  .app-board .action-hand-scroll .hand-card .card { width: 64px; }
+  .app-board .action-hand-scroll .hand-card { margin-right: -13px; }
+  .app-board .action-hand-scroll .hand-card .card { width: 54px; }
   /* the mansion deck is a card back and a count, so it can be as small as
      the deck/discard piles in the bar — this pays for the larger hand cards */
-  .app-board .board-mansion .zone-pile-stack { width: 54px; height: 73px; }
+  .app-board .board-mansion .zone-pile-stack { width: 46px; height: 62px; }
   .app-board .app-action-dock .zone-pile { min-width: 0; }
-  .app-board .app-action-dock .zone-pile-stack { width: 54px; height: 73px; }
-  .app-board .app-action-dock .player-character-card { --cc-w: 56px; }
+  .app-board .app-action-dock .zone-pile-stack { width: 46px; height: 62px; }
+  .app-board .app-action-dock .player-character-card { --cc-w: 46px; }
   /* prompts are full-width choice rows inside the card */
   .app-board .decision-card-body { gap: 6px; }
   .app-board .choice-list { gap: 5px; }
@@ -3005,9 +3116,11 @@ h1, h2 { margin: 0 0 8px; }
 /* Very small phones: drop the resource-pile cards a little further so a
    hand of cards and a row of piles both stay legible at 360px. */
 @media (max-width: 400px) {
-  .app-board .market-pile .card { width: 70px; }
-  .app-board .app-action-dock .zone-pile-stack { width: 42px; height: 57px; }
-  .app-board .app-action-dock .player-character-card { --cc-w: 44px; }
+  .app-board .market-pile .card { width: 58px; }
+  .app-board .app-action-dock .zone-pile-stack { width: 38px; height: 51px; }
+  .app-board .board-mansion .zone-pile-stack { width: 38px; height: 51px; }
+  .app-board .app-action-dock .player-character-card { --cc-w: 38px; }
+  .app-board .location-card { width: 68px; }
   .app-board .player-panel { max-width: 162px; }
   /* the five stat pills wrapped onto a second line at 360px, costing the
      board another ~26px; tighter padding keeps them on one row */
