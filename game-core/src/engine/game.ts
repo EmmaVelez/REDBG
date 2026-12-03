@@ -780,6 +780,9 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // Custom EVENT cards (ev-001 Zombie Grab) live in the Mansion too, even though
   // isMansionCard() only covers the official set's card types.
   const isCustomMansionCard = (c: CardDef): boolean => {
+    // Definition-only dependencies (BFMM-001 -> MA-SNK) are available to the
+    // card that summons them but are never dealt as ordinary Mansion cards.
+    if (c.definitionOnly === true) return false;
     // CE mode owns the CE-001..CE-012 cards: `setup` below picks a random subset
     // of them for the Mansion, so the picker-driven pass must not add all twelve.
     if (setup.ceMode === true && CE_CARD_IDS.includes(c.id)) return false;
@@ -804,7 +807,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     }
   } else {
     for (const c of cards) {
-      if (c.set === 'custom') continue;
+      if (c.set === 'custom' || c.definitionOnly === true) continue;
       if (!isMansionCard(c)) continue;
       mansionCardIds.add(c.id);
       for (let j = 0; j < c.copies; j++) {

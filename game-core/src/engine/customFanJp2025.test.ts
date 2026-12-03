@@ -235,6 +235,122 @@ describe('BFMM-001 Item Crate (D6) + MA-SNK Snake (fan JP 2025 promos)', () => {
     const crates = tiny.mansionDeck.filter(id => (tiny.cards[id]?.cardId ?? '') === 'bfmm-001');
     expect(crates.length).toBe(0);
   });
+
+  it('pulls the D6 table cards in as dependencies', () => {
+    expect(crate.dependencies).toEqual(['ma-snk', 'we-001', 'we-017', 'we-041', 'we-042', 'am-003']);
+    const withCrate = cardsForScenario('firstTimer', { customCards: ['bfmm-001'] });
+    const ids = new Set(withCrate.map(c => c.id));
+    for (const id of ['ma-snk', 'we-001', 'we-017', 'we-041', 'we-042', 'am-003']) {
+      expect(ids.has(id), id).toBe(true);
+    }
+  });
+
+  /** A room that only enabled BFMM-001 (dependencies included). */
+  function crateGame(over: Partial<PlayerState> = {}): GameState {
+    const players = [
+      { name: 'P0', controller: 'human' as const, characterCardId: 'ch-002' },
+      { name: 'P1', controller: 'human' as const, characterCardId: 'ch-001' },
+    ];
+    const s = setup(
+      { seed: 11, players },
+      cardsForScenario('firstTimer', { customCards: ['bfmm-001'] }),
+      FIRST_TIMER_PILES,
+      STANDARD_MANSION_DECK,
+    );
+    const started = startTurn(s);
+    return { ...started, seats: started.seats.map((p, i) => (i === 0 ? { ...p, ...over } : p)) };
+  }
+
+  function crateRollState(want: number): GameState {
+    for (let seed = 0; seed < 2000; seed++) {
+      const r = nextInt(makeRng(seed), 6);
+      if (r.value + 1 === want) return { ...crateGame(), rngState: seed };
+    }
+    throw new Error('no rngState rolls ' + want);
+  }
+
+  function multiExplore(roll: number, order: readonly string[]): { before: GameState; after: GameState; ids: string[] } {
+    const s = crateRollState(roll);
+    const armed = {
+      ...s,
+      seats: s.seats.map((p, i) => (i === 0 ? { ...p, exploresLeft: 2, hp: 100, maxHp: 100, turnAmmo: 0 } : p)),
+    };
+    const top = setMansionTop(armed, order);
+    const after = applyAction(top.state, { type: 'explore', seat: 0, weapons: [], exploreCount: 2 });
+    return { before: top.state, after, ids: top.ids };
+  }
+
+  it('loads MA-SNK as a definition dependency without dealing it into the Mansion', () => {
+    const s = crateGame();
+    expect(s.cardDefs['ma-snk']).toBeDefined();
+    expect(s.cardDefs['ma-snk']?.definitionOnly).toBe(true);
+    expect(s.mansionDeck.some(id => s.cards[id]?.cardId === 'ma-snk')).toBe(false);
+
+    // Explicitly selecting MA-SNK still deals its normal copy.
+    const explicit = setup(
+      { seed: 11, players: [{ name: 'P0', controller: 'human' as const, characterCardId: 'ch-002' }] },
+      cardsForScenario('firstTimer', { customCards: ['bfmm-001', 'ma-snk'] }),
+      FIRST_TIMER_PILES,
+      STANDARD_MANSION_DECK,
+    );
+    expect(explicit.cardDefs['ma-snk']?.definitionOnly).toBeUndefined();
+    expect(explicit.mansionDeck.some(id => explicit.cards[id]?.cardId === 'ma-snk')).toBe(true);
+  });
+
+  it('multi-explore: a crate revealed first still lets the other reveal resolve', () => {
+    const { before, after, ids } = multiExplore(1, ['bfmm-001', 'we-004']);
+    const seat = after.seats[0] as PlayerState;
+    expect(seat.hand.some(id => after.cards[id]?.cardId === 'we-001')).toBe(true);
+    expect(after.removed.some(id => after.cards[id]?.cardId === 'bfmm-001')).toBe(true);
+    // The second reveal was drawn and got its normal take/bottom choice.
+    expect(after.prompts.some(p => p.payload?.kind === 'takeOrBottom' && p.payload.instanceId === ids[1])).toBe(true);
+    expect(after.mansionDeck.length).toBe(before.mansionDeck.length - 2);
+    expect(seat.exploresLeft).toBe(0);
+  });
+
+  it('multi-explore: a crate revealed second still rolls its D6', () => {
+    const { after, ids } = multiExplore(2, ['we-004', 'bfmm-001']);
+    const seat = after.seats[0] as PlayerState;
+    expect(seat.hand.some(id => after.cards[id]?.cardId === 'we-017')).toBe(true);
+    expect(after.removed.some(id => after.cards[id]?.cardId === 'bfmm-001')).toBe(true);
+    // The first reveal keeps its own take/bottom choice.
+    expect(after.prompts.some(p => p.payload?.kind === 'takeOrBottom' && p.payload.instanceId === ids[0])).toBe(true);
+    expect(seat.exploresLeft).toBe(0);
+  });
+
+  it('multi-explore: roll 6 drops MA-SNK into the same battle', () => {
+    const { before, after } = multiExplore(6, ['bfmm-001', 'we-004']);
+    const seat = after.seats[0] as PlayerState;
+    expect(after.removed.some(id => after.cards[id]?.cardId === 'bfmm-001')).toBe(true);
+    // Weaponless: the 5-HP / 5-Attack Snake survives, hits the explorer, and
+    // goes to the Mansion bottom just like a regular explore.
+    expect(seat.hp).toBe((before.seats[0] as PlayerState).hp - 5);
+    expect(after.mansionDeck.some(id => id.startsWith('ma-snk#crate'))).toBe(true);
+  });
+
+  it('roll 6 summons MA-SNK even when the room never loaded its definition', () => {
+    const seeded = rollState(6);
+    const noSnakeCards = cardsForScenario('firstTimer', { customCards: ['bfmm-001'] })
+      .filter(c => c.id !== 'ma-snk');
+    const noSnake = setup(
+      { seed: 11, players: [{ name: 'P0', controller: 'human' as const, characterCardId: 'ch-002' }] },
+      noSnakeCards,
+      FIRST_TIMER_PILES,
+      STANDARD_MANSION_DECK,
+    );
+    const started = startTurn(noSnake);
+    expect(started.cardDefs['ma-snk']).toBeUndefined();
+    const armed = {
+      ...started,
+      rngState: seeded.rngState,
+      seats: started.seats.map((p, i) => (i === 0 ? { ...p, exploresLeft: 1, hp: 100, maxHp: 100, turnAmmo: 0 } : p)),
+    };
+    const top = setMansionTop(armed, ['bfmm-001']);
+    const after = applyAction(top.state, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    // The explore injected the Snake's def before the battle resolved.
+    expect(after.cardDefs['ma-snk']).toBeDefined();
+    expect(after.mansionDeck.some(id => id.startsWith('ma-snk#crate'))).toBe(true);
+  });
 });
 
 describe('BFMM-002 Item Crate (ORIGINAL print, fan JP 2025 promo)', () => {

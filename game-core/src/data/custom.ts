@@ -578,6 +578,27 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
       { kind: 'turnStartPlusExploreRequiresTwoExploresAndDamage', amount: 10, level: 1 },
     ],
   },
+  {
+    // Fan card (printed code CH-003, IP 2025 "not for sale"). Jake Muller.
+    // The printed code collides with Premier Claire (ch-003), so this print
+    // uses the B4M-CH prefix. Single level, gate 3: during your turn, Gain a
+    // "Knife" Weapon from a market pile top; in that case your Weapons get
+    // +5 Damage this turn.
+    id: 'b4m-ch-003',
+    name: 'Jake Muller',
+    type: 'character',
+    set: 'custom',
+    text: 'During your turn, you can Gain a "Knife" Weapon. In that case, your Weapons get +5 Damage this turn.',
+    copies: 1,
+    maxHp: 80,
+    level1At: 3,
+    levels: [
+      { level: 1, text: 'During your turn, you can Gain a "Knife" Weapon. In that case, your Weapons get +5 Damage this turn.' },
+    ],
+    abilities: [
+      { kind: 'gainMarketWeaponWithTagDuringTurn', tag: 'knife', damageBonus: 5, level: 1 },
+    ],
+  },
 
   {
     // Official card (printed code CH-005). Jill Valentine (Pirate, Revelations
@@ -2473,6 +2494,15 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     text: 'When this Item is Revealed roll a D6, on 1 gain a grenade, on 2 gain a flash grenade, on 3 gain an HE grenade, on 4 gain an incendiary grenade, on 5 gain an ammox30 card, on 6 replace this card with MA-SNK and treat it as a regular explore. Remove this card from the game.',
     copies: 1,
     mansion: true,
+    // The D6 table names official cards from several sets plus the fan Snake,
+    // so their definitions must be available even when the room only ticks the
+    // Crate. cardsForScenario() pulls each dependency in from ALL_CARDS /
+    // CUSTOM_CARDS; the explore code also summons MA-SNK from outside the game
+    // if a room was built without it.
+    dependencies: ['ma-snk', 'we-001', 'we-017', 'we-041', 'we-042', 'am-003'],
+    // MA-SNK only needs to exist as a definition: the roll-6 branch summons it
+    // itself, so setup must not deal the normal Snake copy into the Mansion.
+    definitionOnlyDependencies: ['ma-snk'],
     // One Crate per 10 Mansion cards (Manny's ruling): floor(deckSize/10).
     mansionScaleDivisor: 10,
     itemEffects: [{

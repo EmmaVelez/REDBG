@@ -1,4 +1,4 @@
-import type { GameState, Action, PlayerState, CardDef, CardInstance, WeaponEffect, Prompt, CardReveal, TargetReason, WeaponTag } from '../types';
+import type { GameState, Action, PlayerState, CardDef, CardInstance, WeaponEffect, Prompt, CardReveal, TargetReason, WeaponTag, ItemEffect } from '../types';
 import { validateAction } from './validate';
 import { draw, drawWithReshuffle, discardHand } from './deck';
 import { revealTop, revealBottom, sendToBottom, shuffleBack, insertAt, deckCount } from './mansion';
@@ -111,6 +111,7 @@ import { applyNightmareRevealEffects, applyNightmareDefeatEffects, applyNightmar
 import { revealLocation, topLocationId, locationEndOfTurnDraws, hasTrashOnSecondGain, nextCubeCost, addCube, locationXpOnTrash, locationBuyCostReduction, hasFreeActionPlay, hasFreeActionRepeat, affordableMarketActions, locationInfectedHpBonus, hasPostTurnCleanup, hasArmedPostTurnCleanup,
   beginPostTurnCleanup, applyPostTurnCleanupChosen, pileHasXpToken, xpTokenPiles, addXpTokenToPile, mansionRevealBlocked, applyRevealEffects, clockLocationIntoPlay, parlorGoldCost, shedXpCost, pillarInvested, readingRoomInvested, statueCorridorInvested, stairwayInvested, storeroomRearrangeInvested } from './locations';
 import { MERCENARIES_CARDS } from '../data/mercenaries';
+import { CUSTOM_CARDS } from '../data/custom';
 import { ammoX10CountInDiscard, saddlerAmmoGrantPerPlayer, shuffleCopyIntoMansion, trashHighestDamageUsedWeapons, tyrantUltimateAbyssRoll } from './customInfected';
 import { attachCounterToSeat, returnCountersToSupply } from './counters';
 import { hasFreePistolTrashAtEnd, mansionAmmoBonusReduction, hasMansionAttachmentEffect, infectedHordeBonus, finalActionBonus, virusMutatesBonus, hasShotgunTwicePerTurn, mazeDamagePenalty, hasSurvivalHorror, hasShortSupplys, applyShortSupplysHeal, rebeccaDiscardGoldBonus, checkWinBase } from './game';
@@ -3120,7 +3121,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }, 0);
           const blowbackBonus = blowbackPerCard * discardedPistols.length;
 
-          const handAfter = player.hand.filter(id => !weapons.includes(id) && !discardedPistols.includes(id));
+          let handAfter = player.hand.filter(id => !weapons.includes(id) && !discardedPistols.includes(id));
           const discardAfterPistols: string[] = [...player.discard, ...discardedPistols];
           // CW-006 Kukri: weapons with playFromDiscardOnExplore can be played from discard.
           // Remove them from discard and treat as fresh weapons (they go to play area).
@@ -3467,6 +3468,52 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         currentRng = r.rng.s;
         return r.value;
       };
+      // BFMM-001 Item Crate (itemCrateD6) resolves the moment it is Revealed,
+      // so the same code serves a single explore, a multi-explore batch, and
+      // an expansion reveal. Rolls 1-5 gain the listed prize to the hand;
+      // roll 6 summons MA-SNK from outside the game as the replacement card.
+      // In both cases the caller removes the crate from the game.
+      const resolveItemCrate = (
+        effect: Extract<ItemEffect, { kind: 'itemCrateD6' }>,
+      ): { prizeInstanceId?: string; snakeInstanceId?: string } => {
+        const cre = nextInt(makeRng(currentRng), 6);
+        currentRng = cre.rng.s;
+        const roll = cre.value + 1;
+        if (roll <= 5) {
+          const prizeCardId = effect.prizes[roll - 1] ?? 'we-001';
+          let n = 1;
+          while (state.cards[`${prizeCardId}#crate${n}`] !== undefined) n++;
+          const prizeInstanceId = `${prizeCardId}#crate${n}`;
+          state = {
+            ...state,
+            cards: {
+              ...state.cards,
+              [prizeInstanceId]: { instanceId: prizeInstanceId, cardId: prizeCardId, location: { zone: 'hand', index: 0 } },
+            },
+          };
+          return { prizeInstanceId };
+        }
+        // Roll 6: MA-SNK is part of the crate's own print, so it is summoned
+        // from OUTSIDE the game — inject its definition even when the room's
+        // scenario/custom selection did not bring MA-SNK in.
+        if (state.cardDefs[effect.snakeCardId] === undefined) {
+          const snakeDef = CUSTOM_CARDS.find(c => c.id === effect.snakeCardId);
+          if (snakeDef !== undefined) {
+            state = { ...state, cardDefs: { ...state.cardDefs, [snakeDef.id]: snakeDef } };
+          }
+        }
+        let n = 1;
+        while (state.cards[`${effect.snakeCardId}#crate${n}`] !== undefined) n++;
+        const snakeInstanceId = `${effect.snakeCardId}#crate${n}`;
+        state = {
+          ...state,
+          cards: {
+            ...state.cards,
+            [snakeInstanceId]: { instanceId: snakeInstanceId, cardId: effect.snakeCardId, location: { zone: 'hand', index: 0 } },
+          },
+        };
+        return { snakeInstanceId };
+      };
 
       // WE-019 Telescopic Sight Rifle: reveal from the BOTTOM of the Mansion.
       const revealFromBottom = weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
@@ -3503,30 +3550,23 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       const rev = drawMansion(state.mansionDeck, revealFromBottom);
       let revealedInstanceId = rev.revealedInstanceId;
       let revealedDef = cardDef(state, revealedInstanceId);
-      // BFMM-001 Item Crate (itemCrateD6): resolve IMMEDIATELY on reveal with a
-      // D6 roll from the game RNG (the first rng draw of this explore) — no
-      // Take/Send-to-bottom choice. Rolls 1-5 gain the prize to the hand and
-      // remove the crate; roll 6 removes the crate and REPLACES it with the
-      // MA-SNK Snake as this explore's reveal — "treated as a regular explore",
-      // so the normal battle below resolves it (defeat scores its Decorations).
+      // BFMM-001 Item Crate (itemCrateD6): in a SINGLE explore it resolves
+      // immediately with a D6 roll from the game RNG (the first rng draw of
+      // this explore) — no Take/Send-to-bottom choice. Rolls 1-5 gain the
+      // prize to the hand and remove the crate; roll 6 removes the crate and
+      // REPLACES it with the MA-SNK Snake as this explore's reveal — "treated
+      // as a regular explore", so the normal battle below resolves it.
+      // Multi-explore resolves every crate in the batch further below, so a
+      // crate is never silently skipped or allowed to eat the other reveals.
       const crateEffect = (revealedDef?.itemEffects ?? []).find(e => e.kind === 'itemCrateD6');
-      if (crateEffect !== undefined && crateEffect.kind === 'itemCrateD6') {
-        const cre = nextInt(makeRng(currentRng), 6);
-        currentRng = cre.rng.s;
-        const roll = cre.value + 1;
-        if (roll <= 5) {
-          const prizeCardId = crateEffect.prizes[roll - 1] ?? 'we-001';
-          let n = 1;
-          while (state.cards[`${prizeCardId}#crate${n}`] !== undefined) n++;
-          const prizeInstanceId = `${prizeCardId}#crate${n}`;
+      if (exploreCount === 1 && crateEffect !== undefined && crateEffect.kind === 'itemCrateD6') {
+        const outcome = resolveItemCrate(crateEffect);
+        if (outcome.prizeInstanceId !== undefined) {
+          const prizeInstanceId = outcome.prizeInstanceId;
           recordExploreReveals([revealedInstanceId]);
           return {
             ...state,
             ...nextBase,
-            cards: {
-              ...state.cards,
-              [prizeInstanceId]: { instanceId: prizeInstanceId, cardId: prizeCardId, location: { zone: 'hand' as const, index: 0 } },
-            },
             seats: state.seats.map(s => (s.seat === seat
               ? { ...s, hand: [...handAfter, prizeInstanceId], playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft, partnerAttached: partnerAttachedAfter }
               : s)),
@@ -3540,23 +3580,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             prompts: state.prompts,
           };
         }
-        let n = 1;
-        while (state.cards[`${crateEffect.snakeCardId}#crate${n}`] !== undefined) n++;
-        const snakeInstanceId = `${crateEffect.snakeCardId}#crate${n}`;
-        state = {
-          ...state,
-          cards: {
-            ...state.cards,
-            [snakeInstanceId]: { instanceId: snakeInstanceId, cardId: crateEffect.snakeCardId, location: { zone: 'hand' as const, index: 0 } },
-          },
-          removed: [...state.removed, revealedInstanceId],
-          rngState: currentRng,
-        };
-        // The battle returns below rebuild `removed` from the `removedAfter`
-        // local — push the crate there too or it would drop out of every zone.
-        removedAfter = [...removedAfter, revealedInstanceId];
-        revealedInstanceId = snakeInstanceId;
-        revealedDef = cardDef(state, snakeInstanceId);
+        if (outcome.snakeInstanceId !== undefined) {
+          // The battle returns below rebuild `removed` from the `removedAfter`
+          // local — push the crate there too or it would drop out of every zone.
+          removedAfter = [...removedAfter, revealedInstanceId];
+          state = { ...state, removed: [...state.removed, revealedInstanceId] };
+          revealedInstanceId = outcome.snakeInstanceId;
+          revealedDef = cardDef(state, revealedInstanceId);
+        }
       }
       if (revealedInstanceId === '') {
         // The Mansion ran out while Locations were entering play: the Explore
@@ -3670,6 +3701,32 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               eventIdsToRemove.push(id);
               nemesisPursuit = true;
             }
+          }
+        }
+
+        // Item Crates can appear anywhere in the batch — including an MA-039 /
+        // MA-072 expansion reveal. Resolve every crate BEFORE the cards are
+        // classified: rolls 1-5 gain the prize to the hand and drop out of the
+        // engagement, roll 6 swaps the crate for the Snake so it joins this
+        // battle like a normal Infected. The crate is removed either way; it
+        // never eats the other reveal slots of the multi-explore.
+        for (let i = 0; i < revealedIds.length; i++) {
+          const id = revealedIds[i];
+          if (id === undefined) continue;
+          const d = cardDef(state, id);
+          const effect = (d?.itemEffects ?? []).find(e => e.kind === 'itemCrateD6');
+          if (effect === undefined || effect.kind !== 'itemCrateD6') continue;
+          const outcome = resolveItemCrate(effect);
+          removedAfter = [...removedAfter, id];
+          state = { ...state, removed: [...state.removed, id] };
+          const expIdx = expansionIds.indexOf(id);
+          if (expIdx >= 0) expansionIds.splice(expIdx, 1);
+          if (outcome.prizeInstanceId !== undefined) {
+            handAfter = [...handAfter, outcome.prizeInstanceId];
+            revealedIds.splice(i, 1);
+            i--;
+          } else if (outcome.snakeInstanceId !== undefined) {
+            revealedIds[i] = outcome.snakeInstanceId;
           }
         }
 
@@ -7200,7 +7257,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               }
               const tagLabel = ability.tag === 'machineGun' ? 'Machine Gun'
                 : ability.tag === 'explosive' ? 'Explosive'
+                : ability.tag === 'knife' ? 'Knife'
                 : ability.tag;
+              const damageBonus = ability.kind === 'gainMarketWeaponWithTagDuringTurn'
+                ? (ability.damageBonus ?? 0)
+                : 0;
               return {
                 ...state,
                 ...nextBase,
@@ -7209,9 +7270,15 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   {
                     id: promptId,
                     seat,
-                    text: `Gain 1 "${tagLabel}" Weapon from the top of a market pile.`,
+                    text: damageBonus > 0
+                      ? `Gain 1 "${tagLabel}" Weapon from the top of a market pile; your Weapons get +${damageBonus} Damage this turn.`
+                      : `Gain 1 "${tagLabel}" Weapon from the top of a market pile.`,
                     options: [...options, 'Decline'],
-                    payload: { kind: 'gainMarketWeaponWithTag', tag: ability.tag },
+                    payload: {
+                      kind: 'gainMarketWeaponWithTag',
+                      tag: ability.tag,
+                      ...(damageBonus > 0 ? { damageBonus: String(damageBonus) } : {}),
+                    },
                   },
                 ],
               };
@@ -13705,13 +13772,24 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           prompts: newPrompts,
         };
         const wDef = cardDef(state, gainedId);
-        return gainCard(afterPile, {
+        const gained = gainCard(afterPile, {
           seat,
           cardId: wDef?.id ?? (gainedId.split('#')[0] as string),
           instanceId: gainedId,
           destination: 'discard',
           reason: 'ability',
         });
+        // B4M-CH-003 Jake Muller L1: "In that case, your Weapons get +5
+        // Damage this turn." Applied only when the gain actually happened
+        // (Decline / stale prompt return earlier).
+        const damageBonus = Number(prompt.payload?.damageBonus ?? 0);
+        if (damageBonus <= 0) return gained;
+        return {
+          ...gained,
+          seats: gained.seats.map(s => (s.seat === seat
+            ? { ...s, weaponDamageBonusThisTurn: s.weaponDamageBonusThisTurn + damageBonus }
+            : s)),
+        };
       }
 
       // --- CU-003 Quint Cetcham L2 — step 1: reveal the chosen Player's Hand

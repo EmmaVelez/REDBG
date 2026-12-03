@@ -99,6 +99,14 @@ export interface CardDef {
    *  pulls these in even when the room only ticked this card. A fan card may
    *  name an OFFICIAL card here (B4MC-CH-005 -> we-028 Stun Rod). */
   readonly dependencies?: readonly string[];
+  /** Subset of `dependencies` that is needed ONLY as a definition. The card is
+   *  pulled into the def pool but setup must not deal it as an ordinary card —
+   *  e.g. BFMM-001's MA-SNK is summoned by the Crate, never dealt at setup. */
+  readonly definitionOnlyDependencies?: readonly string[];
+  /** Set by `cardsForScenario` on a card that was pulled in ONLY because
+   *  another card depends on its definition. The definition must exist, but
+   *  setup must not add the card to the Mansion deck/market on its own. */
+  readonly definitionOnly?: boolean;
 
   // -- weapon --
   /** Ammo required to use this weapon when Exploring. 0 = free (knives). */
@@ -833,7 +841,7 @@ export type CharacterAbility =
   | { readonly kind: "revealInventoryTopForAction"; readonly level: 1 | 2 } // CU-001 Ricardo Irving L1: reveal the top of your Inventory; an Action there moves to your hand
   | { readonly kind: "damageReductionAndGiveDamage"; readonly threshold: number; readonly reduction: number; readonly give: number; readonly level: 1 | 2 } // CU-001 Ricardo Irving L2
   | { readonly kind: "weaponTagPlusDamagePerInfectedBattled"; readonly tag: WeaponTag; readonly amount: number; readonly level: 1 | 2 } // CU-002 Parker Luciani L2: each Shotgun +amount per Infected battled
-  | { readonly kind: "gainMarketWeaponWithTagDuringTurn"; readonly tag: WeaponTag; readonly level: 1 | 2 } // CU-003 Quint Cetcham L1: during your turn, may gain 1 weapon with that tag from a market pile top
+  | { readonly kind: "gainMarketWeaponWithTagDuringTurn"; readonly tag: WeaponTag; readonly damageBonus?: number; readonly level: 1 | 2 } // CU-003 Quint Cetcham L1 / B4M-CH-003 Jake Muller L1: during your turn, may gain 1 weapon with that tag from a market pile top; `damageBonus` (Jake) also gives your Weapons +N Damage this turn
   | { readonly kind: "peekHandDiscardChosenCard"; readonly level: 1 | 2 } // CU-003 Quint Cetcham L2: during your turn, look at another Player's Hand and Discard a card you choose
   // --- Fan characters (LK-001..) ---
   | { readonly kind: "plusDamagePerPistolUsed"; readonly amount: number; readonly threshold: number; readonly level: 1 | 2 } // LK-001 Leon L1: +amount per pistol when using threshold+ pistols

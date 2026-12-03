@@ -840,15 +840,24 @@ export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?:
   if (opts?.customCards !== undefined) {
     // 'poison' is a lobby option, not a card: expand it into the bundle first.
     const selected = expandCustomCards(opts.customCards);
+    const selectedSet = new Set(selected);
     // A selected card may depend on another custom card (EX-006/EX-008 attach a
     // Poison counter, EX-009), so pull the dependency in even when the room did
     // not tick it explicitly.
     const wanted = new Set(selected);
+    // Most dependencies are dealt normally once their def is in the pool. A
+    // few (BFMM-001 -> MA-SNK) are summoned by their source card instead, so
+    // their def is needed but they must not join the Mansion at setup.
+    const definitionOnlyDeps = new Set<string>();
     for (const cardId of selected) {
+      const def = CUSTOM_CARDS.find(c => c.id === cardId);
       // A fan card may name another card it needs (an OFFICIAL one included):
       // B4MC-CH-005's Stun Rod is the real we-028.
-      for (const dep of CUSTOM_CARDS.find(c => c.id === cardId)?.dependencies ?? []) wanted.add(dep);
-      const def = CUSTOM_CARDS.find(c => c.id === cardId);
+      for (const dep of def?.dependencies ?? []) wanted.add(dep);
+      for (const dep of def?.definitionOnlyDependencies ?? []) {
+        wanted.add(dep);
+        definitionOnlyDeps.add(dep);
+      }
       if (def === undefined) continue;
       for (const e of def.infectedEffects ?? []) {
         if (e.kind === 'onNotDefeatedAttachCounter') wanted.add(e.counterCardId);
@@ -862,7 +871,12 @@ export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?:
       // OFFICIAL one — CI-003 shuffles the real "Osmund Saddler" (MA-054) into
       // the Mansion, so that def must exist even when the room did not tick it.
       const def = CUSTOM_CARDS.find(c => c.id === cardId) ?? ALL_CARDS.find(c => c.id === cardId);
-      if (def !== undefined && !known.has(def.id)) extras.push(def);
+      if (def === undefined || known.has(def.id)) continue;
+      // Definition-only deps (MA-SNK for BFMM-001) are available for the card
+      // that summons them, but setup must not deal them as ordinary cards.
+      extras.push(!selectedSet.has(cardId) && definitionOnlyDeps.has(cardId)
+        ? { ...def, definitionOnly: true }
+        : def);
     }
   }
   // Fall of the House of Usher / The House with a Clock in Its Walls: setup
