@@ -8,21 +8,21 @@ import { CUSTOM_CARDS } from '../data/custom';
 import { PREMIER_CARDS, FIRST_TIMER_PILES, STANDARD_MANSION_DECK, cardsForScenario } from '../data/cards';
 
 /**
- * B4M-CH-003 Jake Muller (fan print, IP 2025 "not for sale").
+ * B4MC-CH-019 Jake Muller (fan print, IP 2025 "not for sale").
  * Single level, gate 3, 80 Health.
  *   L1: During your turn, you can Gain a "Knife" Weapon. In that case,
  *       your Weapons get +5 Damage this turn.
  * The printed code collides with Premier Claire (ch-003), hence B4M-CH.
  */
 
-const JAKE = CUSTOM_CARDS.find(c => c.id === 'b4m-ch-003');
+const JAKE = CUSTOM_CARDS.find(c => c.id === 'b4mc-ch-019');
 
 function gameFor(over: Partial<PlayerState> = {}): GameState {
   const s = setup(
     {
       seed: 23,
       players: [
-        { name: 'Hero', controller: 'human', characterCardId: 'b4m-ch-003' },
+        { name: 'Hero', controller: 'human', characterCardId: 'b4mc-ch-019' },
         { name: 'Foe', controller: 'human', characterCardId: 'ch-002' },
       ],
     },
@@ -56,10 +56,10 @@ function knifeTop(s: GameState): { pileId: string; top: string } {
   return { pileId, top: pile.cards[0]! };
 }
 
-describe('B4M-CH-003 Jake Muller data', () => {
+describe('B4MC-CH-019 Jake Muller data', () => {
   it('matches the printed card', () => {
     expect(JAKE).toEqual(expect.objectContaining({
-      id: 'b4m-ch-003',
+      id: 'b4mc-ch-019',
       name: 'Jake Muller',
       type: 'character',
       set: 'custom',
@@ -83,13 +83,13 @@ describe('B4M-CH-003 Jake Muller data', () => {
   });
 
   it('joins the deal pool only when the room selected the custom cards', () => {
-    expect(cardsForScenario('firstTimer').some(c => c.id === 'b4m-ch-003')).toBe(false);
-    const on = cardsForScenario('firstTimer', { customCards: ['b4m-ch-003'] });
-    expect(on.some(c => c.id === 'b4m-ch-003')).toBe(true);
+    expect(cardsForScenario('firstTimer').some(c => c.id === 'b4mc-ch-019')).toBe(false);
+    const on = cardsForScenario('firstTimer', { customCards: ['b4mc-ch-019'] });
+    expect(on.some(c => c.id === 'b4mc-ch-019')).toBe(true);
   });
 });
 
-describe('B4M-CH-003 L1 — Gain a "Knife" Weapon, then +5 Weapon Damage', () => {
+describe('B4MC-CH-019 L1 — Gain a "Knife" Weapon, then +5 Weapon Damage', () => {
   it('raises a market-top knife prompt and moves the chosen knife to Discard', () => {
     const base = gameFor({ level: 1, decorations: 3 });
     const { pileId, top } = knifeTop(base);

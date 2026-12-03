@@ -13779,7 +13779,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           destination: 'discard',
           reason: 'ability',
         });
-        // B4M-CH-003 Jake Muller L1: "In that case, your Weapons get +5
+        // B4MC-CH-019 Jake Muller L1: "In that case, your Weapons get +5
         // Damage this turn." Applied only when the gain actually happened
         // (Decline / stale prompt return earlier).
         const damageBonus = Number(prompt.payload?.damageBonus ?? 0);

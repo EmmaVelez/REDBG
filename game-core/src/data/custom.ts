@@ -581,10 +581,10 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Fan card (printed code CH-003, IP 2025 "not for sale"). Jake Muller.
     // The printed code collides with Premier Claire (ch-003), so this print
-    // uses the B4M-CH prefix. Single level, gate 3: during your turn, Gain a
+    // uses the B4MC-CH prefix. Single level, gate 3: during your turn, Gain a
     // "Knife" Weapon from a market pile top; in that case your Weapons get
     // +5 Damage this turn.
-    id: 'b4m-ch-003',
+    id: 'b4mc-ch-019',
     name: 'Jake Muller',
     type: 'character',
     set: 'custom',
