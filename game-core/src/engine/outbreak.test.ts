@@ -6,7 +6,7 @@ import { validateAction } from './validate';
 import { enumerateLegalActions } from '../ai/enumerate';
 import { ALL_CARDS, OUTBREAK_PILES, OUTBREAK_MANSION } from '../data/cards';
 import { SCENARIOS } from '../data/cards';
-import type { GameState } from '../types';
+import type { GameState, PlayerState } from '../types';
 
 function withCards(st: GameState, ids: readonly string[]): GameState {
   const cards = { ...st.cards };
@@ -128,6 +128,108 @@ describe('Outbreak PvP is strictly cross-type (stated ruling 2026-11-25)', () =>
     };
     const zombieActs = enumerateLegalActions(zombiesOnly, 1);
     expect(zombieActs.some(a => a.type === 'attack')).toBe(false);
+  });
+});
+
+describe('Outbreak Infected Characters cannot Explore the Mansion or use Weapons', () => {
+  // Regression: a dead player who reanimated as an Infected Character was
+  // explored by the bot with the Combat Knives it had drawn. Rulebook
+  // ("Infected Characters"): 0 Buys / 0 Actions / 1 Explore, "CANNOT Explore
+  // the Mansion", and cannot play Items or Weapons unless a card says
+  // otherwise. The single Explore is spent Attacking another Character.
+  const KNIFE = 'we-004#z1';
+  const HERB = 'it-001#z1';
+  const infectedTurn = (
+    over: (p: PlayerState) => PlayerState = p => p,
+  ): GameState => outbreakState(st => ({
+    ...st,
+    activeSeat: 1,
+    seats: st.seats.map((x, i) => (i === 1
+      ? over({
+          ...x,
+          isInfectedCharacter: true as const,
+          characterInstanceId: 'ch-031#9',
+          hp: 140,
+          maxHp: 140,
+          exploresLeft: 1,
+          turnAmmo: 0,
+          hand: [...x.hand, KNIFE, HERB],
+        })
+      : x)),
+    cards: {
+      ...st.cards,
+      'ch-031#9': { instanceId: 'ch-031#9', cardId: 'ch-031', location: { zone: 'hand' as const, index: 0 } },
+      [KNIFE]: { instanceId: KNIFE, cardId: 'we-004', location: { zone: 'hand' as const, index: 0 } },
+      [HERB]: { instanceId: HERB, cardId: 'it-001', location: { zone: 'hand' as const, index: 0 } },
+    },
+  }));
+
+  test('explore is rejected even with a usable weapon in hand', () => {
+    const s = infectedTurn();
+    const v = validateAction(s, { type: 'explore', seat: 1, weapons: [KNIFE], exploreCount: 1 });
+    expect(v.ok).toBe(false);
+    expect(!v.ok && v.reason).toMatch(/infected characters cannot explore/);
+    expect(() => applyAction(s, { type: 'explore', seat: 1, weapons: [KNIFE], exploreCount: 1 }))
+      .toThrow(/infected characters cannot explore/);
+  });
+
+  test('an unarmed explore is rejected too (the Mansion is off limits)', () => {
+    const v = validateAction(infectedTurn(), { type: 'explore', seat: 1, weapons: [], exploreCount: 1 });
+    expect(v.ok).toBe(false);
+    expect(!v.ok && v.reason).toMatch(/infected characters cannot explore/);
+  });
+
+  test('the bot enumerates no explore, but still finds its Attack', () => {
+    const acts = enumerateLegalActions(infectedTurn(), 1);
+    expect(acts.some(a => a.type === 'explore')).toBe(false);
+    expect(acts.some(a => a.type === 'attack')).toBe(true);
+  });
+
+  test('playWeapon (hold) is rejected', () => {
+    const v = validateAction(infectedTurn(), { type: 'playWeapon', seat: 1, instanceId: KNIFE });
+    expect(v.ok).toBe(false);
+    expect(!v.ok && v.reason).toMatch(/infected characters cannot play weapons/);
+  });
+
+  test('playItem is rejected', () => {
+    const v = validateAction(infectedTurn(), { type: 'playItem', seat: 1, instanceId: HERB });
+    expect(v.ok).toBe(false);
+    expect(!v.ok && v.reason).toMatch(/infected characters cannot play items/);
+  });
+
+  test('a forced-Explore debt cannot deadlock an Infected Character turn', () => {
+    const s = infectedTurn(p => ({ ...p, mustExplore: true }));
+    expect(validateAction(s, { type: 'endTurn', seat: 1 }).ok).toBe(true);
+  });
+
+  test('the game ends once every Character is an Infected Character (Decorations decide)', () => {
+    // Rulebook (Game End): "If every Player's Character is either Permanently
+    // Defeated and/or is an Infected Character, the game ends, and all Players
+    // total up their Decorations." Without this the all-infected table has no
+    // legal move (no Explore, no cross-type Attack) and stalls forever.
+    const s = outbreakState(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => ({
+        ...x,
+        isInfectedCharacter: true as const,
+        hp: i === 0 ? 100 : 140,
+        decorations: i === 1 ? 4 : 2,
+      })),
+    }));
+    const win = checkWin(s);
+    expect(win.gameOver).toBe(true);
+    expect(win.endReason).toBe('allInfected');
+    expect(win.winners).toEqual([1]);
+  });
+
+  test('a dead seat still waiting to reanimate keeps the game alive', () => {
+    const s = outbreakState(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => (i === 0
+        ? { ...x, isInfectedCharacter: true as const }
+        : { ...x, dead: true, hp: 0, pendingReanimate: true })),
+    }));
+    expect(checkWin(s).gameOver).toBe(false);
   });
 });
 

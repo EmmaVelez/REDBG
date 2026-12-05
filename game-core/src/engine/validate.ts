@@ -33,6 +33,10 @@ function canExploreLegally(state: GameState, seat: number): boolean {
   const player = state.seats[seat];
   if (player === undefined) return false;
   if (player.downed || player.dead) return false;
+  // Outbreak rulebook ("Infected Characters"): an Infected Character CANNOT
+  // Explore the Mansion. Its single Explore is spent on Attacking other
+  // Characters, so a forced-Explore debt must not deadlock its turn.
+  if (player.isInfectedCharacter === true) return false;
   if (player.exploresLeft < 1) return false;
   if (deckCount({ deck: state.mansionDeck }) < 1) return false;
   const leaders: readonly ('main' | 'partner')[] =
@@ -192,6 +196,11 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (player.dead) {
         return { ok: false, reason: 'playItem: player is dead' };
       }
+      // Outbreak rulebook: Infected Characters cannot play Items unless a
+      // card says otherwise.
+      if (player.isInfectedCharacter === true) {
+        return { ok: false, reason: 'playItem: infected characters cannot play items' };
+      }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'playItem: not your turn' };
       }
@@ -260,6 +269,10 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (player.dead) {
         return { ok: false, reason: 'playWeapon: player is dead' };
       }
+      // Outbreak rulebook: Infected Characters cannot play Weapons.
+      if (player.isInfectedCharacter === true) {
+        return { ok: false, reason: 'playWeapon: infected characters cannot play weapons' };
+      }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'playWeapon: not your turn' };
       }
@@ -299,6 +312,11 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       }
       if (player.dead) {
         return { ok: false, reason: 'explore: player is dead' };
+      }
+      // Outbreak rulebook: an Infected Character CANNOT Explore the Mansion.
+      // Its single Explore is used to Attack another Character instead.
+      if (player.isInfectedCharacter === true) {
+        return { ok: false, reason: 'explore: infected characters cannot explore the mansion' };
       }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'explore: not your turn' };
@@ -923,6 +941,10 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (player.dead) {
         return { ok: false, reason: 'useWeaponAbility: player is dead' };
       }
+      // Outbreak rulebook: Infected Characters cannot play or use Weapons.
+      if (player.isInfectedCharacter === true) {
+        return { ok: false, reason: 'useWeaponAbility: infected characters cannot use weapons' };
+      }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'useWeaponAbility: not your turn' };
       }
@@ -1007,6 +1029,10 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       }
       if (player.dead) {
         return { ok: false, reason: 'usePreExploreXpAbility: player is dead' };
+      }
+      // Outbreak rulebook: Infected Characters cannot use Weapons.
+      if (player.isInfectedCharacter === true) {
+        return { ok: false, reason: 'usePreExploreXpAbility: infected characters cannot use weapons' };
       }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'usePreExploreXpAbility: not your turn' };

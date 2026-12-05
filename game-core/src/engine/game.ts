@@ -1997,7 +1997,7 @@ export function sherrySeat(state: GameState): number | undefined {
   return undefined;
 }
 
-export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'scenarioInfectedDefeated' | 'sherryLastAlive' } {
+export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' } {
   const base = checkWinBase(state);
   if (!base.gameOver) return base;
   // Storeroom (loc-030): each living investor gets one final extra turn after
@@ -2012,7 +2012,7 @@ export function checkWin(state: GameState): { gameOver: boolean; winners: readon
   return base;
 }
 
-export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'scenarioInfectedDefeated' | 'sherryLastAlive' } {
+export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' } {
   // Scenario trigger (Outbreak: Tyrant T-002) - ends the game as soon as that
   // Infected is Defeated and attached to a Character.
   if (state.endInfectedCardId !== undefined) {
@@ -2053,10 +2053,31 @@ export function checkWinBase(state: GameState): { gameOver: boolean; winners: re
     return { gameOver: true, winners, endReason: 'uroborosDefeated' };
   }
 
-  // A dead seat waiting to reanimate as an Infected Character is not out
-  // of the game — its zombie turn returns it to play.
-  if (state.seats.every(seat => seat.dead && seat.pendingReanimate !== true)) {
-    return { gameOver: true, winners: [], endReason: 'allPlayersDead' };
+  // Outbreak rulebook (Game End): "If every Player's Character is either
+  // Permanently Defeated and/or is an Infected Character, the game ends, and
+  // all Players total up their Decorations." Infected Characters cannot
+  // Explore the Mansion or attack each other, so once every seat has
+  // reanimated there is no legal way to progress. A dead seat still waiting
+  // to reanimate is NOT out yet — its zombie turn returns it to play.
+  const allPermanentlyOut = state.seats.every(seat =>
+    seat.isInfectedCharacter === true
+    || (seat.dead && seat.pendingReanimate !== true));
+  if (allPermanentlyOut) {
+    // Plain all-dead is the existing "no one survived" ending with no winner.
+    if (!state.seats.some(seat => seat.isInfectedCharacter === true)) {
+      return { gameOver: true, winners: [], endReason: 'allPlayersDead' };
+    }
+    // Every survivor is an Infected Character: rank by Decorations, Health
+    // breaking an exact tie (the Outbreak end conditions all rank this way).
+    const ranked = state.seats
+      .map((seat, i) => ({ index: i, decorations: scoreTotal(state, seat.seat), hp: seat.hp }))
+      .sort((a, b) => b.decorations - a.decorations || b.hp - a.hp);
+    const top = ranked[0];
+    const winners = (top === undefined ? [] : ranked
+      .filter(w => w.decorations === top.decorations && w.hp === top.hp)
+      .map(w => w.index)
+      .sort((a, b) => a - b));
+    return { gameOver: true, winners, endReason: 'allInfected' };
   }
 
   // FCH-008 Sherry Birkin: when she is the LAST living Character the
