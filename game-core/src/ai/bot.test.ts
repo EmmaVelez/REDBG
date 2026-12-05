@@ -129,7 +129,22 @@ describe('chooseBotAction', () => {
     expect(normal1).toEqual(normal2);
   });
 
-  // Test 10: rand is called exactly once per invocation
+  // Test 10: every difficulty resolves an open prompt first
+  test('an open prompt is resolved first on every difficulty', () => {
+    const prompted = baseState({
+      seats: [player(0, { hand: [] }), player(1)],
+      prompts: [{
+        id: 'p1', seat: 0, text: 'Reorder the top 3', options: ['Continue'],
+        payload: { kind: 'lookAtMansionTop3AndReorder' },
+      }],
+    });
+    const expected = { type: 'chooseOption', seat: 0, promptId: 'p1', option: 0 } as const;
+    // r=0 forces the noisy easy branch — it must not pick an illegal explore.
+    expect(chooseBotAction(prompted, 0, 'easy', () => 0)).toEqual(expected);
+    expect(chooseBotAction(prompted, 0, 'hard', () => 0)).toEqual(expected);
+  });
+
+  // Test 11: rand is called exactly once per invocation
   test('rand is called exactly once per invocation', () => {
     // Easy mode (should call rand)
     let calls = 0;

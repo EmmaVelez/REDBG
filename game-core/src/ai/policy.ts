@@ -1,6 +1,6 @@
 
 import type { Action, GameState } from '../types';
-import { enumerateLegalActions } from './enumerate';
+import { enumerateLegalActions, type EnumerateOptions } from './enumerate';
 import { evaluateState, MAX_INFECTION_LEVEL_AI, MAX_INFECTION_PENALTY, HIGH_INFECTION_AT, HIGH_INFECTION_PENALTY, INFECTION_PER_COUNTER } from './evaluate';
 import { applyAction } from '../engine/actions';
 import { checkWin } from '../engine/game';
@@ -175,8 +175,17 @@ function mustForceProgress(state: GameState, seat: number): boolean {
  * enumerated for human seats — bots get the direct per-card `attachToPartner`
  * actions instead — but the greedy policies are bot-only and must never pick it.
  */
-function greedyCandidates(state: GameState, seat: number): Action[] {
-  return enumerateLegalActions(state, seat).filter((a) => a.type !== 'attachToPartnerStart');
+function greedyCandidates(state: GameState, seat: number, options?: EnumerateOptions): Action[] {
+  // Prompt gating: while this seat has an open prompt, the engine only accepts
+  // that prompt's chooseOption (see validateAction). Keeping the other
+  // enumerated actions would make the 1-ply loop call applyAction on an illegal
+  // move and throw. That is reachable through the stall/dead-end delegation
+  // below (a seat with an open prompt and no usable Weapon), so resolve the
+  // prompt first.
+  if (state.prompts.some((p) => p.seat === seat)) {
+    return enumerateLegalActions(state, seat, options).filter((a) => a.type === 'chooseOption');
+  }
+  return enumerateLegalActions(state, seat, options).filter((a) => a.type !== 'attachToPartnerStart');
 }
 
 /**
@@ -195,7 +204,7 @@ function greedyCandidates(state: GameState, seat: number): Action[] {
  * @param seat The seat ID for which to choose an action.
  * @returns The chosen Action.
  */
-export function chooseGreedyAction(state: GameState, seat: number): Action {
+export function chooseGreedyAction(state: GameState, seat: number, options?: EnumerateOptions): Action {
   // Terminal board: every seat dead (or none alive). The game is over — no
   // action can advance it, and simulating endTurn would throw inside
   // nextAliveSeat('no alive seats'). Defensively return the fallback; callers
@@ -204,7 +213,7 @@ export function chooseGreedyAction(state: GameState, seat: number): Action {
     return { type: 'endTurn', seat };
   }
 
-  const legal = greedyCandidates(state, seat);
+  const legal = greedyCandidates(state, seat, options);
 
   // A seat that can never arm itself, or that keeps passing, must be pushed to
   // explore: otherwise it loops playAmmo/endTurn and the game never ends (see
@@ -222,8 +231,15 @@ export function chooseGreedyAction(state: GameState, seat: number): Action {
   let progressExplore: { action: Action; score: number } | undefined = undefined;
 
   for (const action of legal) {
-    // a. Simulate the action
-    const next = applyAction(state, action);
+    // a. Simulate the action. applyAction rejects illegal moves by throwing;
+    // an enumeration/validation mismatch must not crash a bot turn, so skip
+    // the candidate (matching the playout loop below).
+    let next: GameState;
+    try {
+      next = applyAction(state, action);
+    } catch {
+      continue;
+    }
 
     // a2. Skip no-ops — the state did not change (generic ability uses are
     // pass-throughs). Without this the bot would choose the same non-move
@@ -407,7 +423,7 @@ interface RolloutOutcome {
  * advances the seat, or when the step cap is hit. A won game adds WIN_BONUS
  * minus a small per-step cost, so among winning lines the fastest win wins.
  */
-function rollout(state: GameState, seat: number, first: Action): RolloutOutcome {
+function rollout(state: GameState, seat: number, first: Action, options?: EnumerateOptions): RolloutOutcome {
   let current: GameState;
   try {
     current = applyAction(state, first);
@@ -421,7 +437,7 @@ function rollout(state: GameState, seat: number, first: Action): RolloutOutcome 
   while (!turnOver && steps < ROLLOUT_MAX_STEPS) {
     if (checkWin(current).gameOver) break;
 
-    const action = chooseGreedyAction(current, seat);
+    const action = chooseGreedyAction(current, seat, options);
     if (action.type === 'endTurn') {
       try {
         current = applyAction(current, action);
@@ -465,12 +481,12 @@ function rollout(state: GameState, seat: number, first: Action): RolloutOutcome 
  *
  * Deterministic: no rng is consumed, and every simulation runs on copies.
  */
-export function choosePlayoutAction(state: GameState, seat: number): Action {
+export function choosePlayoutAction(state: GameState, seat: number, options?: EnumerateOptions): Action {
   if (state.seats.every(s => s.dead)) {
     return { type: 'endTurn', seat };
   }
 
-  const legal = greedyCandidates(state, seat);
+  const legal = greedyCandidates(state, seat, options);
   if (legal.length === 0) {
     return { type: 'endTurn', seat };
   }
@@ -478,7 +494,7 @@ export function choosePlayoutAction(state: GameState, seat: number): Action {
   // Stuck or idle seat: every rollout line is equally dead, so delegate — the
   // 1-ply policy carries the explore override that keeps the game moving.
   if (mustForceProgress(state, seat)) {
-    return chooseGreedyAction(state, seat);
+    return chooseGreedyAction(state, seat, options);
   }
 
   // 1-ply score every candidate (cheap) and keep the best of each kind.
@@ -517,7 +533,7 @@ export function choosePlayoutAction(state: GameState, seat: number): Action {
   for (const candidate of shortlist) {
     let outcome: RolloutOutcome;
     try {
-      outcome = rollout(state, seat, candidate.action);
+      outcome = rollout(state, seat, candidate.action, options);
     } catch {
       continue;
     }

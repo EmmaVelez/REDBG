@@ -5,11 +5,175 @@ import { explorableWeapons, remainingWeaponUses } from '../engine/weaponReuse';
 import { characterAbilities, weaponCostCap, attachEligibleHandCards } from '../engine/abilities';
 
 import { skillXpRequired, skillXpOn, activeSkillIds } from '../engine/skill';
-import { grantedExploresFor } from '../engine/explore';
+import { exploreDamage, grantedExploresFor } from '../engine/explore';
 import { canInvest, readingRoomInvested, storeroomRearrangeInvested, greenhouseInvested, cardXp, elevatorInvested } from '../engine/locations';
 import { exploreAmmoReq } from '../engine/ammo';
 
-export function enumerateLegalActions(state: GameState, seat: number): readonly Action[] {
+/**
+ * Explore-combination strategy.
+ *
+ * `none` is the exhaustive `2^n` subset list the UI needs (the picker validates
+ * arbitrary human selections against it). `topn` enumerates every subset of the
+ * N highest-damage weapons. `frontier` keeps a bounded spread of damage/cost
+ * points: every single Weapon, the all-affordable line, and damage- and
+ * efficiency-ordered prefixes plus special-effect pairs.
+ */
+export type ExplorePruning = 'none' | 'topn' | 'frontier';
+
+export interface EnumerateOptions {
+  /** Bot-only explore pruning. Defaults to `none` (keep the exhaustive list). */
+  readonly explorePruning?: ExplorePruning;
+  /** Max Weapons inside one pruned combo. Default 6. */
+  readonly maxExploreWeapons?: number;
+  /** Max distinct pruned combos kept. Default 40. */
+  readonly maxExploreCombos?: number;
+}
+
+/**
+ * Cheap per-Weapon inputs for the explore heuristic. Damage is the engine's own
+ * single-Weapon preview (so character bonuses and Weapon effects are included);
+ * ammo is what one use costs this seat.
+ */
+interface ExploreWeaponScore {
+  readonly id: string;
+  readonly damage: number;
+  readonly ammo: number;
+  /** Grants Explores, or gains from other Weapons / Knives / Infected count. */
+  readonly special: boolean;
+}
+
+function scoreExploreWeapon(state: GameState, seat: number, id: string): ExploreWeaponScore {
+  const inst = state.cards[id];
+  const def = inst === undefined ? undefined : state.cardDefs[inst.cardId];
+  let damage = def?.damage ?? 0;
+  try {
+    damage = exploreDamage(state, seat, [id]);
+  } catch {
+    // A partial fixture must not break enumeration; fall back to printed damage.
+  }
+  const ammo = def?.xAmmo === true ? 0 : exploreAmmoReq(state, seat, id, 1);
+  const special = (def?.weaponEffects ?? []).some(e =>
+    e.kind === 'grantExplores'
+    || e.kind === 'grantExploreAndSuppressLowHpInfected'
+    || e.kind === 'plusDamagePerExtraWeapon'
+    || e.kind === 'plusDamagePerKnifeUsed'
+    || e.kind === 'plusDamagePerOtherKnifeUsedThisTurn'
+    || e.kind === 'plusDamagePerInfectedBattled'
+    || e.kind === 'plusDamagePerAdditionalInfectedBattled');
+  return { id, damage, ammo, special };
+}
+
+/** Stable identity for a combo (order and duplicate uses are significant). */
+function comboKey(ids: readonly string[]): string {
+  return [...ids].sort().join('|');
+}
+
+/**
+ * The Weapon combinations to offer for an Explore.
+ *
+ * The exhaustive list mirrors the rules exactly and is what the client picker
+ * needs. Bot builds have a single Explore candidate kind in the playout
+ * shortlist, so 2^n variants buy almost nothing while costing ~quadratic
+ * simulation time — the pruned lists keep the meaningful damage/cost points.
+ */
+function exploreCombosFor(
+  state: GameState,
+  seat: number,
+  weapons: readonly string[],
+  opts: {
+    readonly pruning: ExplorePruning;
+    readonly maxWeapons: number;
+    readonly maxCombos: number;
+    readonly singleWeaponLimiter: boolean;
+    readonly turnAmmo: number;
+  },
+): string[][] {
+  if (opts.pruning === 'none') {
+    // Preserve the historical exhaustive behaviour (and its 10-Weapon cap).
+    const n = Math.min(weapons.length, 10);
+    const out: string[][] = [];
+    for (let mask = 0; mask < (1 << n); mask++) {
+      const combo: string[] = [];
+      for (let bit = 0; bit < n; bit++) {
+        if ((mask & (1 << bit)) !== 0) {
+          const weapon = weapons[bit];
+          if (weapon !== undefined) combo.push(weapon);
+        }
+      }
+      if (opts.singleWeaponLimiter && combo.length > 1) continue;
+      out.push(combo);
+    }
+    return out;
+  }
+
+  const scored = weapons.map(id => scoreExploreWeapon(state, seat, id));
+  const efficiency = (w: ExploreWeaponScore): number =>
+    w.ammo === 0 ? (w.damage > 0 ? Number.POSITIVE_INFINITY : 0) : w.damage / w.ammo;
+  const byDamage = [...scored].sort((a, b) =>
+    b.damage - a.damage || a.ammo - b.ammo || a.id.localeCompare(b.id));
+  const byEfficiency = [...scored].sort((a, b) =>
+    efficiency(b) - efficiency(a) || b.damage - a.damage || a.id.localeCompare(b.id));
+
+  const combos: string[][] = [];
+  // Mask 0: the unarmed Explore (forced-Explore obligation / dead end).
+  combos.push([]);
+  // Every single Weapon, including any beyond the maxWeapons prefix.
+  for (const w of scored) combos.push([w.id]);
+  // The whole affordable line, in damage order.
+  const affordable: string[] = [];
+  let cost = 0;
+  for (const w of byDamage) {
+    if (cost + w.ammo <= opts.turnAmmo) {
+      affordable.push(w.id);
+      cost += w.ammo;
+    }
+  }
+  if (affordable.length > 1) combos.push(affordable);
+
+  if (opts.pruning === 'topn') {
+    const top = byDamage.slice(0, Math.max(1, opts.maxWeapons)).map(w => w.id);
+    for (let mask = 1; mask < (1 << top.length); mask++) {
+      const combo: string[] = [];
+      for (let bit = 0; bit < top.length; bit++) {
+        if ((mask & (1 << bit)) !== 0) {
+          const weapon = top[bit];
+          if (weapon !== undefined) combo.push(weapon);
+        }
+      }
+      combos.push(combo);
+    }
+  } else {
+    // Prefixes along both orderings: a spread of damage levels, and the
+    // cheap-to-expensive efficient line.
+    for (const order of [byDamage, byEfficiency]) {
+      const limit = Math.min(order.length, Math.max(1, opts.maxWeapons));
+      for (let k = 2; k <= limit; k++) combos.push(order.slice(0, k).map(w => w.id));
+    }
+    // Special-effect Weapons (extra Explores, multi-Weapon/Knife bonuses) paired
+    // with the hardest hitter, so their synergy is reachable.
+    const bestDamage = byDamage[0]?.id;
+    if (bestDamage !== undefined) {
+      for (const w of scored) {
+        if (w.special && w.id !== bestDamage) combos.push([w.id, bestDamage]);
+      }
+    }
+  }
+
+  const seen = new Set<string>();
+  const out: string[][] = [];
+  const cap = Math.max(1, opts.maxCombos);
+  for (const combo of combos) {
+    if (opts.singleWeaponLimiter && combo.length > 1) continue;
+    const key = comboKey(combo);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(combo);
+    if (out.length >= cap) break;
+  }
+  return out;
+}
+
+export function enumerateLegalActions(state: GameState, seat: number, options?: EnumerateOptions): readonly Action[] {
   // 0. Guard
   const player = state.seats[seat];
   if (!player) {
@@ -94,26 +258,19 @@ export function enumerateLegalActions(state: GameState, seat: number): readonly 
     });
     const singleWeaponLimiter = characterAbilities(state, seat).some(a => a.kind === 'singleWeaponLimiter');
 
-    // 4b. Generate candidates: every non-empty subset of the pool.
-    // The rules place no cap on weapons per explore (each weapon used once,
-    // ammo from the cumulative pool), so a 3-knife hand must offer the
-    // 3-weapon explore. Subsets are bitmask-enumerated; hands are small
-    // (<=10 cards typical), and validate filters ammo-illegal combos.
-    const maxSubsetWeapons = Math.min(weaponsAvailable.length, 10);
-    // mask 0 is the unarmed explore (zero Weapons) — always legal, and
-    // the only way a weaponless player can meet a forced-Explore obligation.
-    for (let mask = 0; mask < (1 << maxSubsetWeapons); mask++) {
-      const combo: string[] = [];
-      if (singleWeaponLimiter) {
-        let pc = 0; let m = mask; while (m) { pc += m & 1; m >>= 1; }
-        if (pc > 1) continue;
-      }
-      for (let bit = 0; bit < maxSubsetWeapons; bit++) {
-        if ((mask & (1 << bit)) !== 0) {
-          const weapon = weaponsAvailable[bit];
-          if (weapon !== undefined) combo.push(weapon);
-        }
-      }
+    // 4b. Generate candidates. The exhaustive list is every subset of the pool
+    // (the human picker needs it); bot builds receive a bounded damage/cost
+    // frontier instead — see exploreCombosFor. Mask 0 is the unarmed explore
+    // (zero Weapons) — always legal, and the only way a weaponless player can
+    // meet a forced-Explore obligation.
+    const combosForExplore = exploreCombosFor(state, seat, weaponsAvailable, {
+      pruning: options?.explorePruning ?? 'none',
+      maxWeapons: options?.maxExploreWeapons ?? 6,
+      maxCombos: options?.maxExploreCombos ?? 40,
+      singleWeaponLimiter,
+      turnAmmo: player.turnAmmo,
+    });
+    for (const combo of combosForExplore) {
       // Leon L2 double use (official FAQ): a weapon with uses left may be
       // declared TWICE in one explore — pay its ammo requirement twice and its
       // effect and damage apply twice. Offer one doubled variant per combo so

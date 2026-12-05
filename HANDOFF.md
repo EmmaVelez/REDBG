@@ -1,4 +1,48 @@
 # HANDOFF — resume here
+## FLAGGED CHANGE — bot Explore pruning ON by default (2026-12-05) — MAY NEED UNDO
+
+Bot Explore enumeration is now **pruned by default** (`frontier`). This is a
+deliberate, flagged AI-performance change: if bot behaviour looks wrong, revert
+it independently of any card work.
+
+- **Revert point:** `game-core/src/ai/bot.ts` → `BOT_EXPLORE_PRUNING = 'frontier'`.
+  Set it to `'none'` (the exhaustive `2^n` list returns; nothing else in the bot
+  changes), or call `chooseBotAction(..., { explorePruning: 'none' })`.
+- **What changed:** `enumerateLegalActions(state, seat, options?)` gained a
+  bot-only `explorePruning` option (`'none' | 'topn' | 'frontier'`). The human
+  Explore picker keeps the default `'none'` exhaustive list. `frontier` keeps:
+  unarmed, every single Weapon, the all-affordable line, damage/efficiency
+  prefixes (≤6 Weapons), and special-effect pairs. Options are threaded through
+  `chooseBotAction` / `chooseGreedyAction` / `choosePlayoutAction` and rollouts.
+- **Why:** 10-Weapon hand benchmark: 2,070 → 72 legal Explore actions, hard
+  decision 1,152 ms → 60 ms. Also fixes the old silent drop of Weapons past the
+  10th in the `2^10` subset cap.
+- **Measured impact on current play:** none observed. Across First Timer,
+  Classic Horror, Mercenaries, Outbreak, Nightmare and Alliance bot games, usable
+  Weapons peaked at 4 (Alliance mean 2.1), so the pruned path never triggered;
+  400-action outcomes were identical in the seeds tested.
+- **Tests:** `ai/enumeratePruning.test.ts` pins the flag, proves the pruned list
+  validates, keeps every single Weapon (including the 11th), and that the
+  default/UI list stays exhaustive. `ai/policy.test.ts` and `ai/bot.test.ts` add
+  open-prompt priority regressions (see below).
+- **Prompt-gating fix found by the full suite:** the first full run failed
+  `soak` at `classicHorror/seed 2` with `explore: resolve pending prompt first`.
+  Cause was latent, not pruning-specific: a seat with an open prompt and no
+  usable Weapon hit the stall/dead-end override, which called
+  `applyAction(explore)`; validation rejects every non-`chooseOption` while a
+  prompt is open. `greedyCandidates` now restricts candidates to the prompt's
+  `chooseOption`, `chooseBotAction` applies the same filter to the easy/normal
+  noisy branch, and `chooseGreedyAction` skips candidates whose `applyAction`
+  throws (matching the playout loop). No hard-bot behaviour change in normal
+  prompt states (the playout loop already skipped illegal actions).
+- **Verification:** all AI tests pass (53 across the five files plus the 6
+  pruning tests), workspace typecheck passes, and the full `soak` file passes:
+  **25/30 games ended naturally** (floor 0.55), including `classicHorror 2/3`.
+  The first full-suite run had 115/116 files passing; this was the only failure.
+- **Not done / next:** commit this change. If the flag is later reverted,
+  update/remove the flag assertion and the "prunes" assertions in
+  `enumeratePruning.test.ts` together; the prompt-gating fix should stay.
+
 ## CARD (custom) — B4MC-CH-023 Jake Muller (fan character, prints CH-002) (2026-12-05)
 
 JP-2025 "not for sale" Jake Muller print, 80 Health, gates 2 / 6. Printed

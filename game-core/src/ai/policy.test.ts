@@ -1,5 +1,5 @@
 
-import { chooseGreedyAction, EXPLORE_BIAS, isUnarmedDeadEnd, idleTurnsInARow, STALL_TURNS } from './policy';
+import { chooseGreedyAction, choosePlayoutAction, EXPLORE_BIAS, isUnarmedDeadEnd, idleTurnsInARow, STALL_TURNS } from './policy';
 import { enumerateLegalActions } from './enumerate';
 import { evaluateState } from './evaluate';
 import { applyAction } from '../engine/actions';
@@ -157,7 +157,25 @@ describe('chooseGreedyAction', () => {
       expect(a).toEqual({ type: 'endTurn', seat: 0 });
     });
 
-  // 10. 'does not mutate the state'
+  // 10. open-prompt priority (regression: soak classicHorror/seed 2)
+  test('resolves an open prompt before exploring (no throw)', () => {
+    // An unarmed seat with an open prompt used to hit the stall override and
+    // call applyAction(explore), which throws "resolve pending prompt first".
+    // Only the prompt's chooseOption is legal while it is open.
+    const s = baseState({
+      seats: [player(0, { hand: [], inventory: [] }), player(1)],
+      prompts: [{
+        id: 'p-ecl-0', seat: 0, text: 'Reorder the top 3', options: ['Continue'],
+        payload: { kind: 'lookAtMansionTop3AndReorder' },
+      }],
+    });
+    expect(isUnarmedDeadEnd(s, 0)).toBe(true);
+    const expected = { type: 'chooseOption', seat: 0, promptId: 'p-ecl-0', option: 0 } as const;
+    expect(chooseGreedyAction(s, 0)).toEqual(expected);
+    expect(choosePlayoutAction(s, 0)).toEqual(expected);
+  });
+
+  // 11. 'does not mutate the state'
   test('does not mutate the state', () => {
     const s = baseState({ seats: [player(0, { hand: ['we-3#1'] }), player(1)] });
     const before = JSON.stringify(s);
