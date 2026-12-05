@@ -1619,6 +1619,8 @@ function startTurnInternal(state: GameState): GameState {
     usedWeaponEffectsThisTurn: undefined,
     // B4MC-CH-005 L1: the Stun Rod charge lasts "this turn" only.
     stunRodCharged: undefined,
+    // CH-017 L2 / b4mc-ch-021 L1: the reveal-time +10 lasts this turn only.
+    helenaRevealBonus: undefined,
     // CAC-015 / CW-034 / CW-035: per-turn weapon effects.
     weaponsGainedGoToPlayArea: undefined,
     firstWeaponToPlayAreaInstanceId: undefined,

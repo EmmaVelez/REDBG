@@ -904,9 +904,19 @@ export type CharacterAbility =
   /** CH-017 L2: once per round, when an Infected with 50+ Health is
    *  revealed, may discard a card for +amount Damage this turn. */
   | { readonly kind: "revealHighHpDiscardForDamage"; readonly amount: number; readonly threshold: number; readonly level: 1 | 2 }
+  /** b4mc-ch-021 Piers Nivans L1: once per round, when an Infected is
+   *  revealed, may discard a Weapon from hand for +amount Damage this turn. */
+  | { readonly kind: "revealDiscardWeaponForDamage"; readonly amount: number; readonly level: 1 | 2 }
   /** CH-018: during your turn, if her Health is at most `hpThreshold`,
    *  you may get +1 card (once per turn). */
   | { readonly kind: "drawOncePerTurnIfHpAtMost"; readonly hpThreshold: number; readonly level: 1 | 2 }
+  /** b4mc-ch-021 Piers Nivans L2: during your turn, while your Inventory has
+   *  at least `count` cards, you may get +1 card (once per turn). */
+  | { readonly kind: "drawOncePerTurnIfInventoryAtLeast"; readonly count: number; readonly level: 1 | 2 }
+  /** b4mc-ch-022 Piers Nivans L1: at the end of your turn, look at the top
+   *  `count` cards of the Mansion (only the top card when there are at most
+   *  `smallPlayerCount` Players). */
+  | { readonly kind: "endOfTurnLookAtMansionTop"; readonly count: number; readonly smallPlayerCount: number; readonly level: 1 | 2 }
   /** CH-016 L2: when you Defeat an Infected, choose a Player; they get +1 card. */
   | { readonly kind: "choosePlayerOnDefeatForCard"; readonly level: 1 | 2 } // ch-005p Jill Valentine L2: when she would take any Damage, may Trash 1 card to negate the Damage
   // --- Promo characters (PR-003..PR-008) ---
@@ -938,9 +948,9 @@ export type CharacterAbility =
   | { readonly kind: "buyOnHerbGain"; readonly level: 1 | 2 }
   /** PR-008 L2: at turn start, if at full Health, +`amount` Damage this turn. */
   | { readonly kind: "fullHpDamageBonusAtTurnStart"; readonly amount: number; readonly level: 1 | 2 }
-  /** b4m-ch-001 Piers Nivans L1: Ammunition cards cost `amount` less to Buy. */
+  /** b4mc-ch-020 Piers Nivans L1: Ammunition cards cost `amount` less to Buy. */
   | { readonly kind: "ammoBuyCostReduction"; readonly amount: number; readonly level: 1 | 2 }
-  /** b4m-ch-001 Piers Nivans L1: during your turn, when you Buy Ammunition,
+  /** b4mc-ch-020 Piers Nivans L1: during your turn, when you Buy Ammunition,
    *  get +1 Buy this turn (the printed "can" is always taken — there is no
    *  downside). Applies to every purchase path, including the Bar's XP buy. */
   | { readonly kind: "buyOnAmmoBuy"; readonly level: 1 | 2 }
@@ -1197,7 +1207,9 @@ export interface PlayerState {
   readonly cac005HealUsedThisTurn?: boolean;
   /** CAC-004 Resupply: the next Item gain routes to Hand this turn. */
   readonly nextItemToHand?: boolean;
-  /** CH-017 L2: the reveal-time +10 Damage is armed for this explore. */
+  /** Reveal-time damage bonus armed for this explore (CH-017 L2 Helena and
+   *  b4mc-ch-021 Piers: discard at reveal for +10). -1 means "offered,
+   *  awaiting an answer"; reset at turn start. */
   readonly helenaRevealBonus?: number;
   /** CH-023 David King L2: true while his Discard-Pile Knife window is open or
    *  its answer is being applied, so the parked explore is not re-offered. */

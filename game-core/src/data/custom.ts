@@ -1572,9 +1572,10 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   },
   {
     // Fan character (JP 2025 print, code CH-012). Printed CH-012 is the
-    // official Alliance Josh Stone (`ch-012`), so this starts the `b4m-ch`
-    // fan family. The card prints only one level (L1 at 3 Decorations).
-    id: 'b4m-ch-001',
+    // official Alliance Josh Stone (`ch-012`), so this joins the `b4mc-ch`
+    // fan family at the next free id. The card prints only one level
+    // (L1 at 3 Decorations).
+    id: 'b4mc-ch-020',
     name: 'Piers Nivans',
     type: 'character',
     set: 'custom',
@@ -1588,6 +1589,51 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     abilities: [
       { kind: 'ammoBuyCostReduction', amount: 10, level: 1 },
       { kind: 'buyOnAmmoBuy', level: 1 },
+    ],
+  },
+  {
+    // Fan character (JP 2025 print, code CH-011). Piers Nivans at 70 Health,
+    // gates 4 / 8. The printed code collides with official Carlos Oliveira
+    // (`ch-011`), so this uses the `b4mc-ch` fan prefix.
+    id: 'b4mc-ch-021',
+    name: 'Piers Nivans',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: Once per round, when an Infected is Revealed, you can Discard a Weapon. In that case, the Exploring Character does +10 Damage this turn.\nLevel 2: During your turn, when you have 7 or more cards in your Inventory, you can get +1 card.',
+    copies: 1,
+    maxHp: 70,
+    level1At: 4,
+    level2At: 8,
+    levels: [
+      { level: 1, text: 'Once per round, when an Infected is Revealed, you can Discard a Weapon. In that case, the Exploring Character does +10 Damage this turn.' },
+      { level: 2, text: 'During your turn, when you have 7 or more cards in your Inventory, you can get +1 card.' },
+    ],
+    abilities: [
+      { kind: 'revealDiscardWeaponForDamage', amount: 10, level: 1 },
+      { kind: 'drawOncePerTurnIfInventoryAtLeast', count: 7, level: 2 },
+    ],
+  },
+  {
+    // Fan character (JP 2025 print, code CH-010). Piers Nivans at 70 Health,
+    // gates 1 / 7. The printed code collides with official Rebecca Chambers
+    // (`ch-010`), so this uses the `b4mc-ch` fan prefix.
+    id: 'b4mc-ch-022',
+    name: 'Piers Nivans',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: At the end of your turn, look at the top 2 cards of the Mansion. If there are 3 or fewer Players, look at the top card instead.\nLevel 2: All your "Rifle" weapons get -10 Ammo Requirement and +10 Damage.',
+    copies: 1,
+    maxHp: 70,
+    level1At: 1,
+    level2At: 7,
+    levels: [
+      { level: 1, text: 'At the end of your turn, look at the top 2 cards of the Mansion. If there are 3 or fewer Players, look at the top card instead.' },
+      { level: 2, text: 'All your "Rifle" weapons get -10 Ammo Requirement and +10 Damage.' },
+    ],
+    abilities: [
+      { kind: 'endOfTurnLookAtMansionTop', count: 2, smallPlayerCount: 3, level: 1 },
+      { kind: 'ammoReqReduction', tag: 'rifle', amount: 10, level: 2 },
+      { kind: 'weaponTagPlusDamage', tag: 'rifle', amount: 10, level: 2 },
     ],
   },
 

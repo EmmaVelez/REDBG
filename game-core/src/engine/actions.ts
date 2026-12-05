@@ -102,8 +102,8 @@ import { requiredAmmoForExplore, exploreAmmoReq } from './ammo';
 import { makeRng, shuffle, nextInt } from '../util/rng';
 
 import { resolveAllyExplore, allyExploreUsedWeaponIds } from './allyExplore';
-import { leonTrashClaimAvailable, markLeonTrashClaimUsed, helenaRevealDiscardAvailable,
-  markHelenaRevealUsed, helenaLowHpDrawAvailable, hasChoosePlayerOnDefeat } from './abilities';
+import { leonTrashClaimAvailable, markLeonTrashClaimUsed, revealDiscardForDamageAbility,
+  markRevealDiscardForDamageUsed, helenaLowHpDrawAvailable, hasChoosePlayerOnDefeat } from './abilities';
 import { advanceDraft, moveXp, applyUseSkill, resolveSkillXpAmount, activeSkillEffects, exploreSkillDamageBonus, exploreExplosiveDamage, skillDamageReduction, skillGiantKillingThreshold, skillLethalReplacementAmount, skillHealAmountBonus, skillHealTrashFromDiscard, consumeNegateDamage, consumeInfectedEffectReaction, removePartnerSkill } from './skill';
 import { applyMercenariesRevealEffects, applyMercenariesDefeatEffects, applyMercenariesNotDefeatedEffects, applyMercenariesOnDefeatAbilities, ammoUpgradePrompt, recycleAmmoPrompt, gainAmmoCard, gainCopy, gainCopyTracked, dealDamageToCharacter, removeInstanceEverywhere, ownerSeatOf, decorationDelta } from './mercenaries';
 
@@ -696,6 +696,8 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         infectionCards: infectionCardsOut,
         // CW-028 Machine Gun w/ Launcher: the armed mode lasts one turn.
         armedLauncherInstanceId: undefined,
+        // CH-017 L2 / b4mc-ch-021 L1: the reveal-time +10 is "this turn" only.
+        helenaRevealBonus: undefined,
         // Off-turn targeting notices: consumed when THIS seat's own turn
         // ENDS, not when it starts — in bot games the client only receives
         // a snapshot AFTER the bot stretch (which ends at the human's turn
@@ -801,6 +803,39 @@ function applyRecallAnswer(base: GameState, seat: number, instanceId: string, ac
         ? base.cards
         : { ...base.cards, [instanceId]: { ...inst, location: { zone: 'inventory', index: 0, seat } } };
     })(),
+  };
+}
+
+/**
+ * b4mc-ch-022 L1: "At the end of your turn, look at the top 2 cards of the
+ * Mansion. If there are 3 or fewer Players, look at the top card instead."
+ *
+ * A pure peek — the cards stay on top. Raised once per turn before the
+ * recall/cleanup chain; answering `endOfTurnMansionPeek` resumes that chain.
+ */
+function endOfTurnMansionPeek(
+  state: GameState,
+  seat: number,
+): { readonly prompt: Prompt; readonly ids: readonly string[] } | undefined {
+  const player = state.seats[seat];
+  if (player === undefined || player.dead || player.downed) return undefined;
+  if (Number(player.roundUsedAbilities?.endOfTurnLookAtMansionTop ?? -1) === state.turnNumber) return undefined;
+  const ability = characterAbilities(state, seat).find(a => a.kind === 'endOfTurnLookAtMansionTop');
+  if (ability === undefined || ability.kind !== 'endOfTurnLookAtMansionTop') return undefined;
+  const livingPlayers = state.seats.filter(s => !s.dead).length;
+  const count = livingPlayers <= ability.smallPlayerCount ? 1 : ability.count;
+  const ids = state.mansionDeck.slice(0, count);
+  if (ids.length === 0) return undefined;
+  const names = ids.map(id => state.cardDefs[state.cards[id]?.cardId ?? '']?.name ?? 'an unknown card');
+  return {
+    ids,
+    prompt: {
+      id: `eot-mansion-peek-${seat}-v${state.version}`,
+      seat,
+      text: `Piers Nivans: look at the top ${ids.length === 1 ? 'card' : `${ids.length} cards`} of the Mansion — ${names.join(', ')}.`,
+      options: ['OK'],
+      payload: { kind: 'endOfTurnMansionPeek', instanceIds: ids.join(',') },
+    },
   };
 }
 
@@ -1314,7 +1349,7 @@ function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Actio
     : x)) };
 }
 
-/** b4m-ch-001 Piers Nivans L1: "During your turn, when you Buy Ammunition, you
+/** b4mc-ch-020 Piers Nivans L1: "During your turn, when you Buy Ammunition, you
  *  can get +1 Buy this turn." Applies to every purchase path (market Buy and
  *  the Bar's XP-token purchase); the printed "can" is always taken because it
  *  has no downside. */
@@ -3018,17 +3053,22 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             throw new Error('applyAction: explore: the Bedroom blocks Mansion reveals this turn');
           }
 
-          // CH-017 L2: once per round, when an Infected with 50+ Health is
-          // Revealed, may discard a card for +10 Damage this turn.
-          if (player.helenaRevealBonus === undefined && helenaRevealDiscardAvailable(state, seat)) {
+          // CH-017 L2 / b4mc-ch-021 L1: once per round, when a qualifying
+          // Infected is Revealed, may discard for +10 Damage this turn.
+          //   Helena: Infected with 50+ Health, any hand card.
+          //   Piers:  any Infected, a Weapon from hand.
+          if (player.helenaRevealBonus === undefined) {
+            const revealAbility = revealDiscardForDamageAbility(state, seat);
             // Peek past any Locations on top (Clock mode): they enter play
             // without consuming the Explore, so the bonus checks the first
             // real Mansion card.
             let peekDeck = state.mansionDeck;
             while (peekDeck.length > 0 && cardDef(state, peekDeck[0])?.type === 'location') peekDeck = peekDeck.slice(1);
             const topId = peekDeck[0];
-            const topHp = topId !== undefined ? (state.cardDefs[state.cards[topId]?.cardId ?? '']?.hp ?? 0) : 0;
-            if (topHp >= 50) {
+            const topDef = topId !== undefined ? state.cardDefs[state.cards[topId]?.cardId ?? ''] : undefined;
+            const topHp = topDef?.hp ?? 0;
+            if (revealAbility?.kind === 'revealHighHpDiscardForDamage'
+              && topDef?.type === 'infected' && topHp >= revealAbility.threshold && player.hand.length > 0) {
               return {
                 ...state,
                 // -1 = "asked, awaiting an answer": blocks a re-offer on a
@@ -3042,6 +3082,22 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   payload: { kind: 'helenaRevealChoice' },
                 }],
               };
+            }
+            if (revealAbility?.kind === 'revealDiscardWeaponForDamage' && topDef?.type === 'infected') {
+              const weaponsInHand = player.hand.filter(id => cardDef(state, id)?.type === 'weapon');
+              if (weaponsInHand.length > 0) {
+                return {
+                  ...state,
+                  seats: state.seats.map(x => (x.seat === seat ? { ...x, helenaRevealBonus: -1 } : x)),
+                  prompts: [...state.prompts, {
+                    id: `piers-reveal-${seat}-v${state.version}`,
+                    seat,
+                    text: `Piers Nivans: discard a Weapon to give the Exploring Character +${revealAbility.amount} Damage this turn?`,
+                    options: [...weaponsInHand, 'Decline'],
+                    payload: { kind: 'piersRevealDiscardWeapon', amount: String(revealAbility.amount) },
+                  }],
+                };
+              }
             }
           }
 
@@ -6593,6 +6649,25 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   : s)),
               };
             }
+            case 'drawOncePerTurnIfInventoryAtLeast': {
+              // b4mc-ch-021 Piers L2: +1 card while the Inventory has at least
+              // `count` cards. The Inventory gate lives in validate; the log
+              // scan makes it once per turn.
+              const d = drawWithReshuffle({
+                deck: player.inventory,
+                discard: player.discard,
+                count: 1,
+                rngState: state.rngState,
+              });
+              return {
+                ...state,
+                ...nextBase,
+                rngState: d.rngState,
+                seats: state.seats.map(s => (s.seat === seat
+                  ? { ...player, hand: [...player.hand, ...d.hand], inventory: d.deck, discard: d.discard }
+                  : s)),
+              };
+            }
             case 'exploreOncePerTurnIfMaxHpAtMost': {
               // PR-005 Albert Wesker L2: +1 Explore (same Maximum-Health gate).
               return {
@@ -7700,6 +7775,26 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           };
         }
       }
+      // b4mc-ch-022 L1: look at the top of the Mansion at the end of the
+      // turn. The peek prompt finishes the turn when answered.
+      const peek = endOfTurnMansionPeek(state, seat);
+      if (peek !== undefined) {
+        recordCardReveals(peek.ids.map(instanceId => ({ instanceId, pile: 'mansion' as const })));
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(x => (x.seat === seat
+            ? {
+                ...x,
+                roundUsedAbilities: {
+                  ...(x.roundUsedAbilities ?? {}),
+                  endOfTurnLookAtMansionTop: state.turnNumber,
+                },
+              }
+            : x)),
+          prompts: [...state.prompts, peek.prompt],
+        };
+      }
       // AM-007 Ammo x30: "you can move this Ammunition to the top of your
       // Inventory" — a CHOICE, so ask BEFORE the turn ends (the Play Area is
       // still populated). The resolver finishes the turn.
@@ -8162,7 +8257,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           ? { ...x, hand: x.hand.filter(id => id !== instanceId), discard: [...x.discard, instanceId] }
           : x)),
       };
-      const marked = markHelenaRevealUsed(withDiscard, seat);
+      const marked = markRevealDiscardForDamageUsed(withDiscard, seat);
       return {
         ...marked,
         seats: marked.seats.map(x => (x.seat === seat ? { ...x, helenaRevealBonus: 10 } : x)),
@@ -11347,12 +11442,57 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             ? { ...x, hand: x.hand.filter(id => id !== chosen), discard: [...x.discard, chosen] }
             : x)),
         };
-        const marked = markHelenaRevealUsed(withDiscard, seat);
+        const marked = markRevealDiscardForDamageUsed(withDiscard, seat);
         return {
           ...marked,
           prompts: newPrompts,
           seats: marked.seats.map(x => (x.seat === seat ? { ...x, helenaRevealBonus: 10 } : x)),
         };
+      }
+
+      if (kind === 'piersRevealDiscardWeapon') {
+        // b4mc-ch-021 L1: discard a Weapon from hand for the reveal bonus.
+        const chosen = prompt.options[option];
+        if (chosen === undefined || chosen === 'Decline') {
+          return {
+            ...state,
+            ...nextBase,
+            prompts: newPrompts,
+            seats: state.seats.map(x => (x.seat === seat ? { ...x, helenaRevealBonus: 0 } : x)),
+          };
+        }
+        const inst = state.cards[chosen];
+        const def = inst === undefined ? undefined : state.cardDefs[inst.cardId];
+        if (inst === undefined || def?.type !== 'weapon'
+          || inst.location.zone !== 'hand' || inst.location.seat !== seat) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        const moved: GameState['cards'] = {
+          ...state.cards,
+          [chosen]: { instanceId: inst.instanceId, cardId: inst.cardId, xp: inst.xp, location: { zone: 'discard', index: 0, seat } },
+        };
+        const withDiscard: GameState = {
+          ...state,
+          ...nextBase,
+          cards: moved,
+          seats: state.seats.map(x => (x.seat === seat
+            ? { ...x, hand: x.hand.filter(id => id !== chosen), discard: [...x.discard, chosen] }
+            : x)),
+        };
+        const amount = Number(prompt.payload?.amount ?? 10);
+        const marked = markRevealDiscardForDamageUsed(withDiscard, seat);
+        return {
+          ...marked,
+          prompts: newPrompts,
+          seats: marked.seats.map(x => (x.seat === seat ? { ...x, helenaRevealBonus: amount } : x)),
+        };
+      }
+
+      if (kind === 'endOfTurnMansionPeek') {
+        // b4mc-ch-022 L1: the peek is informational; resume the end-of-turn
+        // chain (recall choices, then cleanup and the seat advance).
+        const base: GameState = { ...state, ...nextBase, prompts: newPrompts };
+        return endTurnWithRecallChoice(base, seat, { version: nextBase.version, log: nextBase.log });
       }
 
       if (kind === 'helenaDefeatChoice') {

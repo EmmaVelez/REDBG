@@ -670,6 +670,11 @@ export function validateAction(state: GameState, action: Action): ValidationResu
           return { ok: false, reason: 'useCharacterAbility: Maximum Health is above the threshold' };
         }
       }
+      // b4mc-ch-021 Piers L2: "when you have 7 or more cards in your Inventory".
+      if (ability.kind === 'drawOncePerTurnIfInventoryAtLeast'
+          && player.inventory.length < ability.count) {
+        return { ok: false, reason: 'useCharacterAbility: too few cards in Inventory' };
+      }
 
       switch (ability.kind) {
         case 'plusDamageThisTurn':
@@ -677,6 +682,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
         case 'attachCardFaceDownToCharacter':
         case 'nameTypeRevealInventoryTop':
         case 'drawOncePerTurnIfMaxHpAtMost':
+        case 'drawOncePerTurnIfInventoryAtLeast':
         case 'exploreOncePerTurnIfMaxHpAtMost':
         case 'exchangeHandWithInventoryTop':
         case 'revealMansionTopNoEffect':

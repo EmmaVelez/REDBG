@@ -212,7 +212,7 @@ export function requiredAmmoForWeapons(
  */
 export function buyCostAfterReduction(abilities: readonly CharacterAbility[], def: CardDef | undefined): number {
   if (def === undefined || def.cost === undefined) return def?.cost ?? 0;
-  // b4m-ch-001 Piers Nivans L1: Ammunition cards cost 10 less to Buy.
+  // b4mc-ch-020 Piers Nivans L1: Ammunition cards cost 10 less to Buy.
   if (def.type === 'ammunition') {
     const ammoReduction = abilities.find(a => a.kind === 'ammoBuyCostReduction');
     if (ammoReduction === undefined || ammoReduction.kind !== 'ammoBuyCostReduction') return def.cost;
@@ -513,17 +513,24 @@ export function knifeWeaponsUsedThisTurn(state: GameState, seat: number): number
   return count;
 }
 
-/** CH-017 L2: is the reveal-time discard available this round? */
-export function helenaRevealDiscardAvailable(state: GameState, seat: number): boolean {
+/** CH-017 L2 / b4mc-ch-021 L1: the reveal-time discard ability, if unused
+ *  this round. The caller decides whether the revealed card qualifies and
+ *  which cards the prompt may offer. */
+export function revealDiscardForDamageAbility(
+  state: GameState,
+  seat: number,
+): CharacterAbility | undefined {
   const player = state.seats[seat];
-  if (player === undefined || player.dead || player.downed) return false;
-  if (player.hand.length === 0) return false;
-  if (player.roundUsedAbilities?.revealHighHpDiscardForDamage === true) return false;
-  return characterAbilities(state, seat).some(a => a.kind === 'revealHighHpDiscardForDamage');
+  if (player === undefined || player.dead || player.downed) return undefined;
+  if (player.roundUsedAbilities?.revealHighHpDiscardForDamage === true) return undefined;
+  return characterAbilities(state, seat).find(a =>
+    a.kind === 'revealHighHpDiscardForDamage' || a.kind === 'revealDiscardWeaponForDamage');
 }
 
-/** Mark CH-017 L2 as used for the rest of the round. */
-export function markHelenaRevealUsed(state: GameState, seat: number): GameState {
+
+
+/** Mark the reveal-time discard as used for the rest of the round. */
+export function markRevealDiscardForDamageUsed(state: GameState, seat: number): GameState {
   return {
     ...state,
     seats: state.seats.map(s => (s.seat === seat

@@ -34,7 +34,7 @@ export function Board({ state, mySeat, onAction, disabled = false, overlayOpen =
   // engine + validator already honour it; the button must too, or a player
   // who can afford the discounted price is locked out of buying.
   const buyDiscount = canBuy ? locationBuyCostReduction(state, mySeat) : 0;
-  // Character buy discounts (Mikhail/Billy weapons, b4m-ch-001 Piers ammo).
+  // Character buy discounts (Mikhail/Billy weapons, b4mc-ch-020 Piers ammo).
   // Priced through the same helper as validate/apply so the button is never
   // disabled at a price the engine would accept.
   const buyAbilities = canBuy ? characterAbilities(state, mySeat) : [];

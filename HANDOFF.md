@@ -1,14 +1,48 @@
 # HANDOFF — resume here
-## CARD (custom) — B4M-CH-001 Piers Nivans (fan character, prints CH-012) (2026-12-02)
+## CARDS (custom) — B4MC-CH-021 / B4MC-CH-022 Piers Nivans (fan characters, print CH-011 / CH-010) (2026-12-05)
+
+Two more JP-2025 "not for sale" Piers Nivans prints, both 70 Health. Printed
+CH-011 collides with official Carlos Oliveira (`ch-011`); printed CH-010
+collides with official Rebecca Chambers (`ch-010`) — both use the `b4mc-ch`
+fan prefix.
+
+- **`b4mc-ch-021` (CH-011):** gates 4 / 8.
+  - L1: once per round, when an Infected is Revealed, you may Discard a
+    Weapon; the Exploring Character does +10 Damage this turn.
+  - L2: during your turn, while your Inventory has 7+ cards, you may get
+    +1 card (once per turn).
+  - **Engine:** new `revealDiscardWeaponForDamage` reuses the Helena reveal
+    window (`helenaRevealBonus`) but offers only Weapon cards from hand and
+    triggers on any Infected. New `drawOncePerTurnIfInventoryAtLeast` is a
+    manual `useCharacterAbility`: validate checks the Inventory gate and the
+    shared log scan enforces once per turn.
+- **`b4mc-ch-022` (CH-010):** gates 1 / 7.
+  - L1: at the end of your turn, look at the top 2 Mansion cards (top card
+    instead with 3 or fewer Players).
+  - L2: all your "Rifle" weapons get -10 Ammo Requirement and +10 Damage.
+  - **Engine:** new `endOfTurnLookAtMansionTop` raises `endOfTurnMansionPeek`
+    before the recall/cleanup chain, logs the reveals for the client overlay,
+    and resumes the end-of-turn chain when answered. L2 reuses
+    `ammoReqReduction` + `weaponTagPlusDamage` (`rifle`).
+- **Art:** `CARD-ART/B4MC-CH-021.png` and `B4MC-CH-022.png` (320x448,
+  P-mode), scaled from the 750x1050 scans to match the other B4MC faces.
+- **Tests:** `engine/customPiers2.test.ts` (14) — print/def/code collisions,
+  weapon-only reveal offer, pay/decline/once-per-round, Inventory draw gate +
+  once-per-turn, end-of-turn 1-vs-2 card peek for player counts, and the Rifle
+  ammo/damage bonus at L2 only.
+
+## CARD (custom) — B4MC-CH-020 Piers Nivans (fan character, prints CH-012) (2026-12-02)
 
 Manny's Piers Nivans: CHARACTER, 80 Health, Level 1 at 3 Decorations, printed
 code CH-012, footer "JP 2025 not for sale". Text: "Ammunition cards cost you
 10 less to Buy. During your turn, when you Buy Ammunition, you can get +1 Buy
 this turn."
 
-- **Id:** `b4m-ch-001` / art `CARD-ART/B4M-CH-001.png`. Printed CH-012 is the
-  official Alliance Josh Stone (`ch-012`), so this starts the `b4m-ch` fan
-  family; the official card is untouched.
+- **Id:** `b4mc-ch-020` / art `CARD-ART/B4MC-CH-020.png`. Renamed from
+  `b4m-ch-001`, then renumbered from the already-taken `b4mc-ch-001` slot to
+  `b4mc-ch-020` on 2026-12-05. Printed CH-012 is the official Alliance Josh
+  Stone (`ch-012`), so the fan print uses the `b4mc-ch` family; the official
+  card is untouched.
 - **Data:** `data/custom.ts` — character, `set: 'custom'`, copies 1, maxHp 80,
   `level1At: 3`, one level with the exact printed text, abilities
   `ammoBuyCostReduction` (10) + `buyOnAmmoBuy`.
@@ -33,10 +67,9 @@ this turn."
   spends the Buy, 0-cost Ammo with a finite pile. `ui.test.tsx` (+2) — Ammo x20
   shows 20g and is clickable at 20 gold for Piers L1; shows printed 30g and is
   disabled below L1.
-- **Art: PENDING.** The scan was not attached to this session (it is not in the
-  conversation payload or any on-disk upload cache). Drop it at
-  `game-core/src/data/CARD-ART/B4M-CH-001.png` (~320px wide, letterboxed on
-  `#141414` if the ratio differs) and rebuild the client to hash it in.
+- **Art:** `CARD-ART/B4MC-CH-020.png` (320x448, P-mode, ~100 KB), scaled from
+  the 750x1050 scan to match the other B4MC character faces. Rebuild the client
+  to hash the new asset in.
 
 ## CARD (custom) — B4M-WE-001 Remote Bomb (fan weapon, prints WE-026) (2026-12-02)
 

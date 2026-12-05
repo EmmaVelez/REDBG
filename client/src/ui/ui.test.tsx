@@ -2246,7 +2246,7 @@ describe('B4M-WE-001 Remote Bomb UI', () => {
   });
 });
 
-describe('b4m-ch-001 Piers Nivans market pricing', () => {
+describe('b4mc-ch-020 Piers Nivans market pricing', () => {
   function piersBoard(level: 0 | 1, gold: number): GameState {
     const s = startTurn(
       setup(
@@ -2261,7 +2261,7 @@ describe('b4m-ch-001 Piers Nivans market pricing', () => {
         FIRST_TIMER_PILES,
       ),
     );
-    const piersDef = CUSTOM_CARDS.find(c => c.id === 'b4m-ch-001');
+    const piersDef = CUSTOM_CARDS.find(c => c.id === 'b4mc-ch-020');
     const ammoDef = PREMIER_CARDS.find(c => c.id === 'am-002');
     if (piersDef === undefined || ammoDef === undefined) throw new Error('missing fixture defs');
     const charInst = s.seats[0]?.characterInstanceId as string;
