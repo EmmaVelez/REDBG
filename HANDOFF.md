@@ -1,4 +1,86 @@
 # HANDOFF — resume here
+## CARD (custom) — B4M-CH-001 Piers Nivans (fan character, prints CH-012) (2026-12-02)
+
+Manny's Piers Nivans: CHARACTER, 80 Health, Level 1 at 3 Decorations, printed
+code CH-012, footer "JP 2025 not for sale". Text: "Ammunition cards cost you
+10 less to Buy. During your turn, when you Buy Ammunition, you can get +1 Buy
+this turn."
+
+- **Id:** `b4m-ch-001` / art `CARD-ART/B4M-CH-001.png`. Printed CH-012 is the
+  official Alliance Josh Stone (`ch-012`), so this starts the `b4m-ch` fan
+  family; the official card is untouched.
+- **Data:** `data/custom.ts` — character, `set: 'custom'`, copies 1, maxHp 80,
+  `level1At: 3`, one level with the exact printed text, abilities
+  `ammoBuyCostReduction` (10) + `buyOnAmmoBuy`.
+- **Discount:** `buyCostAfterReduction` (engine/abilities.ts) now has an
+  ammunition branch before the weapon branch, so validate, applyAction, the AI
+  evaluator and the client all price Ammo through one helper. It never goes
+  below 0 and stacks with Tiger Statue Room's location reduction.
+- **+1 Buy:** `applyBuyOnAmmoBonus` in actions.ts fires after BOTH purchase
+  paths — the normal market Buy (via `completeBuy`) and the Bar's XP-token
+  purchase — only for `type === 'ammunition'` and only while Piers has the
+  ability at his current level. The printed "can" is always taken (no
+  downside), so one purchase refunds exactly the Buy it spent (0-cost Ammo x10
+  therefore keeps the Buy and is limited only by the pile).
+- **Client:** `Board.tsx` now prices every market buy with
+  `buyCostAfterReduction(characterAbilities(...), def) - locationBuyCostReduction`
+  (previously only the location discount), and the price label/title show the
+  effective gold. `buyCostAfterReduction` + `characterAbilities` are exported
+  from `game-core/src/index.ts`.
+- **Tests:** `engine/customPiers.test.ts` (10) — print/def/code collision,
+  level gate, discounts on Ammo x10/x20/x30, other card types untouched,
+  validation at the reduced price, reduced charge + refunded Buy, non-Ammo
+  spends the Buy, 0-cost Ammo with a finite pile. `ui.test.tsx` (+2) — Ammo x20
+  shows 20g and is clickable at 20 gold for Piers L1; shows printed 30g and is
+  disabled below L1.
+- **Art: PENDING.** The scan was not attached to this session (it is not in the
+  conversation payload or any on-disk upload cache). Drop it at
+  `game-core/src/data/CARD-ART/B4M-CH-001.png` (~320px wide, letterboxed on
+  `#141414` if the ratio differs) and rebuild the client to hash it in.
+
+## CARD (custom) — B4M-WE-001 Remote Bomb (fan weapon, prints WE-026) (2026-12-02)
+
+Manny's Remote Bomb: WEAPON, cost 50, Ammo Requirement 0, Damage 25,
+"Explosive", printed code WE-026, footer "JP 2025 not for sale". Text:
+"(TRASH ONCE USED) When you put this Weapon into your Play Area, you can choose
+not to use it this turn. In that case, do not Discard it at the end of your turn
+& you must use it next turn."
+
+- **Id:** `b4m-we-001` / art `CARD-ART/B4M-WE-001.png`. Printed WE-026 is
+  already the official Outbreak Standard Sidearm (`we-026` in
+  `data/outbreak.ts`), so the card starts a `b4m-we` fan family (same pattern
+  as `bfmm-*`/`cac-*`) and the official card is untouched.
+- **Data:** `data/custom.ts` — weapon, `set: 'custom'`, copies 1, cost 50,
+  ammoReq 0, damage 25, `weaponType: 'explosive'`, `weaponTags: ['explosive']`,
+  effect `{ kind: 'holdInsteadOfUseThisTurn' }`.
+- **Engine:** `PlayerState.heldWeaponTurns` maps instanceId → turn held.
+  `playWeapon` is now a real action (was validated but never applied): it moves
+  the Bomb from hand to the Play Area unused and records the turn. Validation
+  only allows it for weapons with the hold effect, and only when a leader can
+  actually use it (cannotUseWeapons / cost cap / tag ban) so the next turn's
+  obligation is never impossible.
+- **Held turn:** the Bomb is excluded from Explore (`canReuseWeapon`) and may
+  not Attack either. `applyEndOfTurn` keeps held-this-turn copies out of the
+  Play Area discard and carries them (plus the ledger) into the next turn;
+  every other Play Area card still discards as before.
+- **Next turn:** `isHeldWeaponDue` exposes it to `explorableWeapons`, Explore
+  requires it, and `endTurn` is blocked while it is due and an Explore is
+  possible. Used via Explore or Attack it follows the normal Explosive rule:
+  Trashed (or Discarded under Jill L2 / WE-018 Grenade Launcher). A stale-entry
+  cleanup drops the ledger marker once the card leaves the Play Area.
+- **Client:** `playWeapon` is offered as an "Other actions" button ("Hold
+  Remote Bomb until next turn"), the explore picker shows a `held — must use`
+  badge, and turn history reads "held Remote Bomb for next turn".
+- **Tests:** `engine/customRemoteBomb.test.ts` (14) — print/def, code
+  collision, hold action, unusable same turn (Explore and Attack), end-of-turn
+  retention, due/explorable next turn, forced Explore, endTurn block, trash
+  after Explore, Jill L2 + Grenade Launcher discard, non-holdable weapon
+  rejected. `ui.test.tsx` (+2) covers the "Other actions" hold button, the
+  picker's `held` flag and the must-use note.
+- **Art: PENDING.** The scan was not attached to this session. Drop it at
+  `game-core/src/data/CARD-ART/B4M-WE-001.png` (~320px wide, letterboxed on
+  `#141414` if the ratio differs) and run the client build to hash it in.
+
 ## MOBILE UI — smaller card faces + long-press to read a card (2026-12-01)
 
 Manny: on a mobile browser the card faces should be smaller so the card rows sit

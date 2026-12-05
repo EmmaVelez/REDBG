@@ -212,6 +212,12 @@ export function requiredAmmoForWeapons(
  */
 export function buyCostAfterReduction(abilities: readonly CharacterAbility[], def: CardDef | undefined): number {
   if (def === undefined || def.cost === undefined) return def?.cost ?? 0;
+  // b4m-ch-001 Piers Nivans L1: Ammunition cards cost 10 less to Buy.
+  if (def.type === 'ammunition') {
+    const ammoReduction = abilities.find(a => a.kind === 'ammoBuyCostReduction');
+    if (ammoReduction === undefined || ammoReduction.kind !== 'ammoBuyCostReduction') return def.cost;
+    return Math.max(0, def.cost - ammoReduction.amount);
+  }
   if (def.type !== 'weapon') return def.cost;
   const reduction = abilities.find(a => a.kind === 'weaponBuyCostReduction');
   if (reduction === undefined || reduction.kind !== 'weaponBuyCostReduction') return def.cost;

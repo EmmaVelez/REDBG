@@ -4,7 +4,7 @@ export { canBePartner, isSelectableCharacter } from "./engine/characters";
 export { applyAction, MAX_INFECTION_LEVEL } from "./engine/actions";
 export { validateAction } from "./engine/validate";
 export { exploreDamage, grantedExploresFor } from "./engine/explore";
-export { requiredAmmoForWeapons, ammoReqForWeapon, leaderAbilities } from "./engine/abilities";
+export { requiredAmmoForWeapons, ammoReqForWeapon, leaderAbilities, buyCostAfterReduction, characterAbilities } from "./engine/abilities";
 export { xAmmoAllocationError } from "./engine/ammo";
 export {
   explorableWeapons,
@@ -14,6 +14,7 @@ export {
   weaponUsesThisTurn,
   canUseWeaponTimes,
   isPartnerWeapon,
+  isHeldWeaponDue,
 } from "./engine/weaponReuse";
 export { sanitize, viewForSeat } from "./engine/view";
 export { locationBuyCostReduction, cardXp } from "./engine/locations";

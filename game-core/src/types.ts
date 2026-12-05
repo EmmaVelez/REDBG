@@ -277,6 +277,7 @@ export type WeaponEffect =
   // --- Fan "JP 2025" weapon set (CW-034..) ---
   | { readonly kind: "armedCoinFlipDefeatNextInfected" } // CW-034 Crossbow: the next Infected Revealed this turn is coin-flipped; heads = defeated + 1 Explore
   | { readonly kind: "payXpForFirstRevealedBuff" } // CW-035 Scoped Colt Anaconda: pay XP before Exploring; the first Infected Revealed gets +1 Decoration, +5 Health, +5 Damage per XP
+  | { readonly kind: "holdInsteadOfUseThisTurn" } // B4M-WE-001 Remote Bomb: put it into the Play Area unused; it survives the end of the turn and must be used next turn
 export type InfectedEffect =
   | { readonly kind: "shuffleBackIfNotDefeated" }                            // Uroboros Aheri
   | { readonly kind: "skipNextTurnOfAPlayerOnDefeat" }                       // Executioner: on defeat, attacker chooses a player (Prompt) who skips their next turn
@@ -937,6 +938,12 @@ export type CharacterAbility =
   | { readonly kind: "buyOnHerbGain"; readonly level: 1 | 2 }
   /** PR-008 L2: at turn start, if at full Health, +`amount` Damage this turn. */
   | { readonly kind: "fullHpDamageBonusAtTurnStart"; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-001 Piers Nivans L1: Ammunition cards cost `amount` less to Buy. */
+  | { readonly kind: "ammoBuyCostReduction"; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-001 Piers Nivans L1: during your turn, when you Buy Ammunition,
+   *  get +1 Buy this turn (the printed "can" is always taken — there is no
+   *  downside). Applies to every purchase path, including the Bar's XP buy. */
+  | { readonly kind: "buyOnAmmoBuy"; readonly level: 1 | 2 }
   // --- Fan characters (JP prints, CH-006): Excella Gionne / Aya Brea ---
   /** ch-006e Excella Gionne L1: once per turn, Trash 1 Ammunition from hand to
    *  Gain another Ammunition costing up to `amount` Gold more than the trashed
@@ -1174,6 +1181,10 @@ export interface PlayerState {
   /** Weapons that will be Trashed at the end of this turn (Custom Standard
    *  Sidearm, Reliable Blade). */
   readonly trashAtEndOfTurn?: readonly string[];
+  /** B4M-WE-001 Remote Bomb: instance ids put into the Play Area unused, mapped
+   *  to the turn number they were held on. They are NOT discarded at the end
+   *  of that turn and must be used in an Explore on the following turn. */
+  readonly heldWeaponTurns?: Readonly<Record<string, number>>;
   /** Weapon instances whose manual ("can") effect already fired this turn. */
   readonly usedWeaponEffectsThisTurn?: readonly string[];
   /** CW-028 Machine Gun w/ Launcher: the instance armed this turn for the

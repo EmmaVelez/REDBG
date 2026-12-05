@@ -10,6 +10,7 @@ import {
   isPartnerWeapon,
   leaderAbilities,
   xAmmoAllocationError,
+  isHeldWeaponDue,
 } from '@re/game-core';
 import { defForInstance } from './cards';
 
@@ -33,6 +34,9 @@ export interface ExploreWeaponOption {
   /** True when the weapon sits in the play area and an ability lets it be
    *  used again this turn (Leon L2 pistolsTwicePerTurn). */
   readonly reusable: boolean;
+  /** True when the weapon is a B4M-WE-001 Remote Bomb held on an earlier turn:
+   *  it is mandatory in this turn's Explore. */
+  readonly held: boolean;
   /** Uses still available this turn beyond those already spent. */
   readonly remainingUses: number;
   /** True when the weapon is attached to the seat's Partner (Alliance). */
@@ -59,6 +63,7 @@ export function exploreWeaponOptions(
       damage: def?.type === 'weapon' ? def.damage ?? 0 : 0,
       ammo: requiredAmmoForWeapons(state, seat, [instanceId], wid => defForInstance(state, wid) ?? undefined, abilities),
       reusable: canReuseWeapon(state, seat, instanceId),
+      held: isHeldWeaponDue(state, seat, instanceId),
       remainingUses: remainingWeaponUses(state, seat, instanceId),
       partner: isPartnerWeapon(state, seat, instanceId),
       xAmmo: def?.xAmmo === true,

@@ -1570,6 +1570,26 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
       { kind: 'healAtTurnStartOrElseDamageThisTurn', heal: 10, amount: 10, level: 1 },
     ],
   },
+  {
+    // Fan character (JP 2025 print, code CH-012). Printed CH-012 is the
+    // official Alliance Josh Stone (`ch-012`), so this starts the `b4m-ch`
+    // fan family. The card prints only one level (L1 at 3 Decorations).
+    id: 'b4m-ch-001',
+    name: 'Piers Nivans',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: Ammunition cards cost you 10 less to Buy. During your turn, when you Buy Ammunition, you can get +1 Buy this turn.',
+    copies: 1,
+    maxHp: 80,
+    level1At: 3,
+    levels: [
+      { level: 1, text: 'Ammunition cards cost you 10 less to Buy. During your turn, when you Buy Ammunition, you can get +1 Buy this turn.' },
+    ],
+    abilities: [
+      { kind: 'ammoBuyCostReduction', amount: 10, level: 1 },
+      { kind: 'buyOnAmmoBuy', level: 1 },
+    ],
+  },
 
   // ── Custom Mercenaries Skills (SK-034..SK-036, Bomber line) ──────────────
   // Fan-designed Skill cards. Selecting them in the room's Custom Cards adds
@@ -1783,6 +1803,29 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     damage: 20,
     weaponTags: ['gun', 'rifle'],
     weaponEffects: [{ kind: 'plusDamagePerActionPlayedThisTurn', amount: 5 }],
+  },
+
+  // ── Fan weapon: B4M-WE-001 Remote Bomb (prints WE-026, JP 2025) ─────────
+  // Manny's card print: WEAPON, cost 50, Ammo Requirement 0, Damage 25,
+  // "Explosive". The printed code WE-026 collides with the OFFICIAL Outbreak
+  // Standard Sidearm (`we-026`), so this starts the `b4m-we` fan family.
+  // The Bomb can be put into the Play Area unused; it survives that turn's
+  // end-of-turn discard and must be used in an Explore on the following turn.
+  // Once used it follows the normal Explosive rule (trash, or discard under
+  // Jill L2 / Grenade Launcher).
+  {
+    id: 'b4m-we-001',
+    name: 'Remote Bomb',
+    type: 'weapon',
+    set: 'custom',
+    text: '(TRASH ONCE USED) When you put this Weapon into your Play Area, you can choose not to use it this turn. In that case, do not Discard it at the end of your turn & you must use it next turn.',
+    copies: 1,
+    cost: 50,
+    ammoReq: 0,
+    damage: 25,
+    weaponType: 'explosive',
+    weaponTags: ['explosive'],
+    weaponEffects: [{ kind: 'holdInsteadOfUseThisTurn' }],
   },
 
   // ── Fan "Locations" line (LOC-001..) ──────────────────────────────

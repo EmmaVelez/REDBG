@@ -50,6 +50,48 @@ function cardDef(state: GameState, instanceId: string): CardDef | undefined {
   return state.cardDefs[inst.cardId];
 }
 
+/**
+ * B4M-WE-001 Remote Bomb: play-area weapons put down unused on an EARLIER turn.
+ * They must be used during this turn, so Explore requires them and endTurn is
+ * blocked until one is spent (or can no longer be used at all).
+ */
+function dueHeldWeaponIds(state: GameState, seat: number): readonly string[] {
+  const player = state.seats[seat];
+  if (player === undefined) return [];
+  return Object.entries(player.heldWeaponTurns ?? {})
+    .filter(([id, heldTurn]) => heldTurn < state.turnNumber && player.playArea.includes(id))
+    .map(([id]) => id);
+}
+
+/**
+ * True when at least one currently available leader could use this weapon in an
+ * Explore (same gates as the explore case: cannotUseWeapons, weaponCostCap and
+ * cannotUseWeaponTag). Used to avoid creating an unfulfillable Remote Bomb
+ * obligation — e.g. Josh's cost cap, or a Partner who cannot use weapons.
+ */
+function seatCanUseWeapon(state: GameState, seat: number, def: CardDef): boolean {
+  const player = state.seats[seat];
+  if (player === undefined) return false;
+  const leaders: readonly ('main' | 'partner')[] =
+    player.partnerInstanceId !== undefined ? ['main', 'partner'] : ['main'];
+  return leaders.some(leader => {
+    const abils = leaderAbilities(state, seat, leader);
+    if (abils.some(a => a.kind === 'cannotUseWeapons')) return false;
+    const cap = weaponCostCap(abils);
+    if (cap !== undefined && (def.cost ?? 0) >= cap) return false;
+    return !abils.some(a => a.kind === 'cannotUseWeaponTag'
+      && (def.weaponTags ?? []).includes(a.tag));
+  });
+}
+
+/** Due held Bombs the seat can still actually use this turn. */
+function usableDueHeldWeaponIds(state: GameState, seat: number): readonly string[] {
+  return dueHeldWeaponIds(state, seat).filter(id => {
+    const d = cardDef(state, id);
+    return d !== undefined && seatCanUseWeapon(state, seat, d);
+  });
+}
+
 export function validateAction(state: GameState, action: Action): ValidationResult {
   const player = 'seat' in action ? state.seats[action.seat] : undefined;
 
@@ -231,6 +273,17 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (weaponCardDef.type !== 'weapon') {
         return { ok: false, reason: `playWeapon: not a weapon card: ${action.instanceId}` };
       }
+      // B4M-WE-001 Remote Bomb is the ONLY card played this way: putting it into
+      // the Play Area unused is its printed hold effect. Every other weapon is
+      // played as part of an Explore.
+      if (!(weaponCardDef.weaponEffects ?? []).some(e => e.kind === 'holdInsteadOfUseThisTurn')) {
+        return { ok: false, reason: 'playWeapon: this weapon cannot be held' };
+      }
+      // The Bomb must still be usable on the NEXT turn (it becomes a mandatory
+      // Explore weapon), so never allow a hold the seat could not honour.
+      if (!seatCanUseWeapon(state, action.seat, weaponCardDef)) {
+        return { ok: false, reason: 'playWeapon: this seat cannot use the weapon' };
+      }
       return { ok: true };
 
     case 'explore':
@@ -286,6 +339,15 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       // singleWeaponLimiter: cannot use >1 weapon in one explore.
       if (action.weapons.length > 1 && leaderAbils.some(a => a.kind === 'singleWeaponLimiter')) {
         return { ok: false, reason: 'explore: single weapon limiter' };
+      }
+      // B4M-WE-001 Remote Bomb held on an earlier turn: the card says it MUST be
+      // used, so every Explore this turn has to include it. (Holding it again
+      // or exploring around it would break the printed obligation.)
+      const heldDue = usableDueHeldWeaponIds(state, action.seat);
+      for (const heldId of heldDue) {
+        if (!action.weapons.includes(heldId)) {
+          return { ok: false, reason: `explore: must use the held Weapon first: ${heldId}` };
+        }
       }
       // weaponCostCap (Josh L1): cannot use weapons costing maxCost or more.
       const costCap = weaponCostCap(leaderAbils);
@@ -458,6 +520,13 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       const attackWeaponDef = cardDef(state, attackWeaponId);
       if (attackWeaponDef === undefined || attackWeaponDef.type !== 'weapon') {
         return { ok: false, reason: 'attack: not a weapon' };
+      }
+      // B4M-WE-001 Remote Bomb held into the Play Area THIS turn was explicitly
+      // not used this turn (the card's own choice), so it cannot be fired
+      // either — not just excluded from Explore.
+      const heldTurn = player.heldWeaponTurns?.[attackWeaponId];
+      if (heldTurn !== undefined && heldTurn >= state.turnNumber) {
+        return { ok: false, reason: 'attack: this Weapon is held until next turn' };
       }
       if (player.turnAmmo < (attackWeaponDef.ammoReq ?? 0)) {
         return { ok: false, reason: 'attack: insufficient ammo' };
@@ -1281,6 +1350,14 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'endTurn: not your turn' };
+      }
+      // B4M-WE-001 Remote Bomb held last turn must be used this turn. Only block
+      // while an Explore can actually happen: a Bedroom lock, no Explores left
+      // or an unusable leader lets the turn end (the Bomb is discarded then).
+      if (usableDueHeldWeaponIds(state, action.seat).length > 0
+        && canExploreLegally(state, action.seat)
+        && state.mansionRevealBlockedSeat !== action.seat) {
+        return { ok: false, reason: 'endTurn: must use the held Weapon first (Remote Bomb)' };
       }
       if (mustExploreNow(state, action.seat) && canExploreLegally(state, action.seat)) {
         const debt = player.exploresRequiredThisTurn ?? 0;

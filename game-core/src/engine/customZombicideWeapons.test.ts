@@ -182,10 +182,9 @@ describe('CW-025 Elephant Killer — recall an unused weapon', () => {
   });
 
   it('is reachable today only via a play-area copy no explore used', () => {
-    // NOTE: in the current engine a weapon reaches the play area only by being
-    // used in an explore (`playWeapon` is validated but not implemented), so
-    // the "was not used" branch is dormant until something plays a weapon
-    // without exploring. The rule is implemented as printed regardless.
+    // NOTE: only B4M-WE-001 Remote Bomb can be put into the play area without
+    // exploring (its hold action), so the "was not used" branch stays dormant
+    // for normal weapons. The rule is implemented as printed regardless.
     const { state, id } = place(game({ level: 1 }), 0, 'cw-025', 'playArea');
     expect(validateAction(state, { type: 'explore', seat: 0, weapons: [id], exploreCount: 1 }).ok).toBe(false);
   });

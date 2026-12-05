@@ -2213,3 +2213,88 @@ describe('ZonePile hover fan (discard contents)', () => {
     expect(html).not.toContain('data-zone-fan');
   });
 });
+
+describe('B4M-WE-001 Remote Bomb UI', () => {
+  const BOMB = 'b4m-we-001#ui';
+
+  function bombState(): GameState {
+    const s = startTurn(
+      setup(
+        { seed: 11, players: [{ name: 'Me', controller: 'human' }] },
+        [...PREMIER_CARDS, ...CUSTOM_CARDS],
+        FIRST_TIMER_PILES,
+      ),
+    );
+    return withWeapon(s, 'b4m-we-001', BOMB);
+  }
+
+  it('offers holding the Bomb as an "Other actions" button', () => {
+    const state = bombState();
+    const html = renderToStaticMarkup(<ActionBar state={state} seat={0} onAction={() => {}} />);
+    expect(html).toContain('data-extra-action="playWeapon"');
+    expect(html).toContain('Hold Remote Bomb until next turn');
+  });
+
+  it('marks the held Bomb as mandatory in the explore picker next turn', () => {
+    const held = applyAction(bombState(), { type: 'playWeapon', seat: 0, instanceId: BOMB });
+    const ended = applyAction(held, { type: 'endTurn', seat: 0 });
+    const opt = exploreWeaponOptions(ended, 0).find(o => o.instanceId === BOMB);
+    expect(opt?.held).toBe(true);
+    expect(opt?.reusable).toBe(true);
+    const html = renderToStaticMarkup(<ActionBar state={ended} seat={0} onAction={() => {}} />);
+    expect(html).toContain('Remote Bomb must be used this turn');
+  });
+});
+
+describe('b4m-ch-001 Piers Nivans market pricing', () => {
+  function piersBoard(level: 0 | 1, gold: number): GameState {
+    const s = startTurn(
+      setup(
+        {
+          seed: 11,
+          players: [
+            { name: 'Piers', controller: 'human', characterCardId: 'ch-002' },
+            { name: 'Bot', controller: 'bot' },
+          ],
+        },
+        [...PREMIER_CARDS, ...CUSTOM_CARDS],
+        FIRST_TIMER_PILES,
+      ),
+    );
+    const piersDef = CUSTOM_CARDS.find(c => c.id === 'b4m-ch-001');
+    const ammoDef = PREMIER_CARDS.find(c => c.id === 'am-002');
+    if (piersDef === undefined || ammoDef === undefined) throw new Error('missing fixture defs');
+    const charInst = s.seats[0]?.characterInstanceId as string;
+    const ammoInst = 'am-002#market';
+    return {
+      ...s,
+      phase: 'main',
+      activeSeat: 0,
+      cardDefs: { ...s.cardDefs, [piersDef.id]: piersDef },
+      cards: {
+        ...s.cards,
+        [charInst]: { instanceId: charInst, cardId: piersDef.id, location: { zone: 'hand', index: 0, seat: 0 } },
+        [ammoInst]: { instanceId: ammoInst, cardId: ammoDef.id, location: { zone: 'marketPile', index: 0, pileId: 'test' } },
+      },
+      seats: s.seats.map((p, i) => (i === 0
+        ? { ...p, level, decorations: level === 1 ? 3 : 0, turnGold: gold, buysLeft: 1 }
+        : p)),
+      marketPiles: { test: { pileId: 'test', cards: [ammoInst] } },
+    };
+  }
+
+  it('prices Ammo x20 at 20 gold for Piers L1 (button enabled at 20 gold)', () => {
+    const html = renderToStaticMarkup(<Board state={piersBoard(1, 20)} mySeat={0} onAction={() => {}} />);
+    const tag = html.match(/<button[^>]*data-pile="test"[^>]*>/)?.[0] ?? '';
+    expect(tag).not.toBe('');
+    expect(tag).not.toContain('disabled');
+    expect(html).toContain('20g');
+  });
+
+  it('keeps the printed 30 gold price while Piers is below Level 1', () => {
+    const html = renderToStaticMarkup(<Board state={piersBoard(0, 20)} mySeat={0} onAction={() => {}} />);
+    const tag = html.match(/<button[^>]*data-pile="test"[^>]*>/)?.[0] ?? '';
+    expect(tag).toContain('disabled');
+    expect(html).toContain('30g');
+  });
+});

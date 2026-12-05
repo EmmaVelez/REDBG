@@ -63,6 +63,20 @@ export function enumerateLegalActions(state: GameState, seat: number): readonly 
     }
   }
 
+  // --- 3b. playWeapon (B4M-WE-001 Remote Bomb) ---
+  // Putting the Bomb into the Play Area unused is a free placement, not an
+  // Explore. It is offered only for cards printed with the hold effect (the
+  // server rejects every other weapon).
+  for (const instanceId of player.hand) {
+    const cardData = state.cards[instanceId];
+    if (cardData === undefined) continue;
+    const cardDef = state.cardDefs[cardData.cardId];
+    if (cardDef?.type === 'weapon'
+      && (cardDef.weaponEffects ?? []).some(e => e.kind === 'holdInsteadOfUseThisTurn')) {
+      generatedActions.push({ type: 'playWeapon', seat, instanceId });
+    }
+  }
+
   // --- 4. explore ---
     // 4a. Build the usable weapon pool: hand weapons PLUS any play-area weapon
     // an ability lets this seat use again (Leon L2 pistolsTwicePerTurn). The

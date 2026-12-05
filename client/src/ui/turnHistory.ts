@@ -24,7 +24,7 @@ const VERBS: Record<Action['type'], string> = {
   playActionCard: 'played action',
   playItem: 'used item',
   playAmmo: 'played ammo',
-  playWeapon: 'equipped weapon for exploring',
+  playWeapon: 'held a Weapon for next turn',
   explore: 'explored the Mansion',
   attack: 'attacked',
   buy: 'bought',
@@ -79,6 +79,10 @@ function describe(state: GameState, action: Action): string {
     case 'playAmmo': {
       const name = cardName(state, action.instanceId);
       return name !== null ? `${VERBS[action.type]} ${name}` : VERBS[action.type];
+    }
+    case 'playWeapon': {
+      const name = cardName(state, action.instanceId);
+      return name !== null ? `held ${name} for next turn` : VERBS.playWeapon;
     }
     case 'buy': {
       // Prefer the physical card the engine recorded on the log entry: a

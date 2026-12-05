@@ -7,7 +7,7 @@ import type { MultiExploreTarget, ExploreParams, ExploreWeapon } from './explore
 import { isNemesisPursuit, withNemesisPursuitBuff, applyNemesisPursuit, nemesisPursuitBuff, NEMESIS_PURSUIT_ID } from './nemesisPursuit';
 import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDamage, applyDamageWithKevlar } from './outbreak';
 import { flipDown, levelForDecorations, abilitiesForLevel } from './characters';
-import { canPlayFromDiscard, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
+import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
 import {
   characterAbilities,
   cardsOnDamageTakenDuringTurn,
@@ -521,8 +521,16 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
       // unused card.
       const recalledOrRecycled = new Set<string>();
 
+      // B4M-WE-001 Remote Bomb: a copy put into the Play Area unused THIS turn is
+      // exempt from the end-of-turn Play Area discard. It stays on the table
+      // and becomes a mandatory Explore weapon next turn.
+      const heldThisTurn = Object.entries(player.heldWeaponTurns ?? {})
+        .filter(([id, heldTurn]) => heldTurn === state.turnNumber && player.playArea.includes(id))
+        .map(([id]) => id);
+      const heldThisTurnSet = new Set(heldThisTurn);
+
       const dh = discardHand({ hand: player.hand.filter(id => !keptIds.includes(id)), discard: player.discard });
-      const dh2 = discardHand({ hand: player.playArea.filter(id => !recalledOrRecycled.has(id)), discard: dh.discard });
+      const dh2 = discardHand({ hand: player.playArea.filter(id => !recalledOrRecycled.has(id) && !heldThisTurnSet.has(id)), discard: dh.discard });
 
       // Mercenaries: weapons that were given "+X damage, Trash at the end of
       // this turn" (Custom Standard Sidearm, Reliable Blade) leave the game.
@@ -648,6 +656,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           hand: [],
           discard: discardAfterTrash,
           playArea: [],
+          heldWeaponTurns: undefined,
           infectionCards: infectionCardsOut,
         };
         return {
@@ -679,7 +688,10 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         hand: [...keptIds, ...d.hand],
         inventory: d.deck,
         discard: d.discard,
-        playArea: [],
+        playArea: heldThisTurn,
+        heldWeaponTurns: heldThisTurn.length > 0
+          ? Object.fromEntries(heldThisTurn.map(id => [id, state.turnNumber]))
+          : undefined,
         pendingKeepEndOfTurn: undefined,
         infectionCards: infectionCardsOut,
         // CW-028 Machine Gun w/ Launcher: the armed mode lasts one turn.
@@ -1110,6 +1122,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   final = applyHelipadHook(state, final);
   final = applyExhibitionDamageTake(state, final, action);
   final = applyWeaponTypeTracking(state, final, action);
+  final = applyHeldWeaponCleanup(final);
   final = applyDiningHallAmmoGain(state, final);
   final = applyEntranceHallWeaponBuy(state, final, action);
   // Aya Brea L2: a borrowed activation spends the grant. Runs LAST so it sees
@@ -1299,6 +1312,38 @@ function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Actio
   return { ...next, seats: next.seats.map(x => (x.seat === seat
     ? { ...x, weaponTypesUsedThisTurn: [...new Set([...(x.weaponTypesUsedThisTurn ?? []), ...tags])] }
     : x)) };
+}
+
+/** b4m-ch-001 Piers Nivans L1: "During your turn, when you Buy Ammunition, you
+ *  can get +1 Buy this turn." Applies to every purchase path (market Buy and
+ *  the Bar's XP-token purchase); the printed "can" is always taken because it
+ *  has no downside. */
+function applyBuyOnAmmoBonus(state: GameState, seat: number, def: CardDef | undefined): GameState {
+  if (def?.type !== 'ammunition') return state;
+  if (!characterAbilities(state, seat).some(a => a.kind === 'buyOnAmmoBuy')) return state;
+  return {
+    ...state,
+    seats: state.seats.map(s => (s.seat === seat ? { ...s, buysLeft: s.buysLeft + 1 } : s)),
+  };
+}
+
+/** B4M-WE-001 Remote Bomb: a held marker only means something while the card is
+ *  still in the Play Area. Once the weapon is used, trashed, discarded or
+ *  recalled, drop the stale entry so the mandatory-use checks never point at a
+ *  card that no longer exists in that zone. */
+function applyHeldWeaponCleanup(next: GameState): GameState {
+  let changed = false;
+  const seats = next.seats.map(s => {
+    const held = s.heldWeaponTurns;
+    if (held === undefined) return s;
+    const live = Object.fromEntries(
+      Object.entries(held).filter(([id]) => s.playArea.includes(id)),
+    );
+    if (Object.keys(live).length === Object.keys(held).length) return s;
+    changed = true;
+    return { ...s, heldWeaponTurns: Object.keys(live).length > 0 ? live : undefined };
+  });
+  return changed ? { ...next, seats } : next;
 }
 
 /** Dining Hall (loc-049): when anyone gains an ammo card, move 1 XP from that
@@ -2916,6 +2961,28 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             };
 
         }
+
+          case 'playWeapon': {
+            // B4M-WE-001 Remote Bomb: "When you put this Weapon into your Play
+            // Area, you can choose not to use it this turn. In that case, do
+            // not Discard it at the end of your turn & you must use it next
+            // turn." The card enters the Play Area unused; `heldWeaponTurns`
+            // records this turn so end-of-turn retention and the next turn's
+            // mandatory Explore can find it.
+            const { seat, instanceId } = action;
+            return {
+              ...state,
+              ...nextBase,
+              seats: state.seats.map(s => (s.seat === seat
+                ? {
+                    ...s,
+                    hand: s.hand.filter(id => id !== instanceId),
+                    playArea: [...s.playArea, instanceId],
+                    heldWeaponTurns: { ...(s.heldWeaponTurns ?? {}), [instanceId]: state.turnNumber },
+                  }
+                : s)),
+            };
+          }
 
     case 'explore': {
           // A deferred explore (AC-042 / AC-018 / Las Plagas reactive window)
@@ -6366,7 +6433,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
       // completeBuy charges the gold/Buy, pops the pile and gains the card
       // (instance-preserving, so the physical card keeps its identity).
-      let s: GameState = completeBuy(state);
+      let s: GameState = applyBuyOnAmmoBonus(completeBuy(state), seat, boughtDef);
       // The log entry only carries the pileId, and a single-card pile is empty
       // by the time the history is rendered — record the physical card so the
       // line can still name it (the custom EX piles are all single-card).
@@ -7446,8 +7513,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             damage = computeDamage({ weapons: [{ damage: wDef.damage ?? 0, ammoReq: req }], ammo: turnAmmoAfter, bonusDamage: 0 })
               + baseDamageBonusIfHpAtMost(characterAbilities(state, seat), player.hp);
             // WE-001 Grenade: "Trashed after use" — it also leaves the game when
-            // used to Attack, not just when Exploring.
-            const trashWeaponAfterUse = wDef?.weaponEffects?.some(e => e.kind === 'trashAfterUse') === true;
+            // used to Attack, not just when Exploring. A held Remote Bomb
+            // (B4M-WE-001) is single-use too, so attacking with it consumes it.
+            const trashWeaponAfterUse = wDef?.weaponEffects?.some(e => e.kind === 'trashAfterUse') === true
+              || isHeldWeaponDue(state, seat, wId);
             if (player.hand.includes(wId)) {
               newHand = player.hand.filter(id => id !== wId);
               newDiscard = trashWeaponAfterUse ? newDiscard : [...newDiscard, wId];
@@ -11430,7 +11499,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           destination: 'discard',
           reason: 'buy',
         });
-        return out;
+        return applyBuyOnAmmoBonus(out, seat, def);
       }
 
       if (kind === 'bedroomGainChoice') {

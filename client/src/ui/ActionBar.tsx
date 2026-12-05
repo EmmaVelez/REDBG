@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { JSX, ButtonHTMLAttributes } from 'react';
 import type { Action, CardDef, GameState } from '@re/game-core';
-import { enumerateLegalActions } from '@re/game-core';
+import { enumerateLegalActions, isHeldWeaponDue } from '@re/game-core';
 import type { ConnectionStatus } from '../net/ws';
 import { ActionBarStats } from './ActionBarStats';
 import { CharacterCards } from './CharacterCards';
@@ -266,6 +266,10 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
       const def = defForInstance(state, a.instanceId);
       return `Attach ${def?.name ?? a.instanceId} to Partner${a.replaceIndex !== undefined ? ` (replace slot ${a.replaceIndex + 1})` : ''}`;
     }
+    if (a.type === 'playWeapon') {
+      const def = defForInstance(state, a.instanceId);
+      return `Hold ${def?.name ?? 'Weapon'} until next turn`;
+    }
     if (a.type === 'attachCardFaceDown') {
       const def = defForInstance(state, a.instanceId);
       return `Attach ${def?.name ?? a.instanceId} to Helena (face down)`;
@@ -303,10 +307,21 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
     const def = abilityDef(a);
     return def?.levels?.find(l => l.level === abilityLevel(a))?.text ?? abilityLabel(a);
   };
+  // B4M-WE-001 Remote Bomb held last turn: the endTurn gate blocks until it is
+  // used, so name it in the band above the buttons (the explore picker repeats
+  // the warning on the weapon row itself).
+  const heldDueName = state.activeSeat === seat
+    ? (state.seats[seat]?.playArea ?? [])
+      .filter(id => isHeldWeaponDue(state, seat, id))
+      .map(id => defForInstance(state, id)?.name ?? 'Weapon')[0]
+    : undefined;
   const phaseNote = state.phase === 'gameOver' ? 'Game over'
     : state.phase === 'turnEnd' ? 'Resolving turn end…'
-    : state.activeSeat === seat ? undefined
-    : `Waiting for ${state.seats[state.activeSeat]?.name ?? `seat ${state.activeSeat}`}…`;
+    : state.activeSeat !== seat
+      ? `Waiting for ${state.seats[state.activeSeat]?.name ?? `seat ${state.activeSeat}`}…`
+      : heldDueName !== undefined
+        ? `${heldDueName} must be used this turn`
+        : undefined;
 
   // The decision card is the contextual action surface: it is rendered only
   // when there is something to decide (a prompt, a legal explore, or any legal
@@ -532,7 +547,15 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
                                 partner
                               </span>
                             )}
-                            {opt.reusable && (
+                            {opt.held && (
+                              <span
+                                className="explore-option-reuse"
+                                title="Held in your Play Area last turn. It must be used in this turn's Explore."
+                              >
+                                held — must use
+                              </span>
+                            )}
+                            {opt.reusable && !opt.held && (
                               <span
                                 className="explore-option-reuse"
                                 title="This weapon is in your play area and an ability lets you use it again this turn."
