@@ -6668,6 +6668,73 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   : s)),
               };
             }
+            case 'spendActionDrawOneAndGrantActionNextTurn': {
+              // b4mc-ch-023 Jake L1: pay 1 Action, draw 1 card, and give
+              // another Player +1 Action at the start of their next turn.
+              const d = drawWithReshuffle({
+                deck: player.inventory,
+                discard: player.discard,
+                count: 1,
+                rngState: state.rngState,
+              });
+              const others = state.seats.filter(s => s.seat !== seat && !s.dead && !s.downed);
+              const selfAfter = {
+                ...player,
+                hand: [...player.hand, ...d.hand],
+                inventory: d.deck,
+                discard: d.discard,
+                actionsLeft: player.actionsLeft - 1,
+              };
+              let seats = state.seats.map(s => (s.seat === seat ? selfAfter : s));
+              if (others.length === 1) {
+                // Only one possible recipient: no choice to make.
+                const targetSeat = others[0]!.seat;
+                seats = seats.map(s => (s.seat === targetSeat
+                  ? { ...s, bonusActionsAtTurnStart: (s.bonusActionsAtTurnStart ?? 0) + 1 }
+                  : s));
+                return { ...state, ...nextBase, rngState: d.rngState, seats };
+              }
+              return {
+                ...state,
+                ...nextBase,
+                rngState: d.rngState,
+                seats,
+                prompts: [
+                  ...state.prompts,
+                  {
+                    id: promptId,
+                    seat,
+                    text: 'Jake Muller: choose a Player to get +1 Action at the start of their next turn.',
+                    options: others.map(s => String(s.seat)),
+                    payload: { kind: 'jakeGiveActionNextTurn' },
+                  },
+                ],
+              };
+            }
+            case 'meleeWeaponFromDiscardToHand': {
+              // b4mc-ch-023 Jake L2: choose a "Melee" Weapon in the Discard
+              // Pile and move it to hand. The availability gate lives in
+              // validate; the log scan makes it once per turn.
+              const melee = player.discard.filter(id => {
+                const def = cardDef(state, id);
+                return def?.type === 'weapon' && (def.weaponTags ?? []).includes('melee');
+              });
+              if (melee.length === 0) return { ...state, ...nextBase };
+              return {
+                ...state,
+                ...nextBase,
+                prompts: [
+                  ...state.prompts,
+                  {
+                    id: promptId,
+                    seat,
+                    text: 'Jake Muller: move a "Melee" Weapon from your Discard Pile to your Hand.',
+                    options: melee,
+                    payload: { kind: 'jakeMeleeFromDiscard' },
+                  },
+                ],
+              };
+            }
             case 'exploreOncePerTurnIfMaxHpAtMost': {
               // PR-005 Albert Wesker L2: +1 Explore (same Maximum-Health gate).
               return {
@@ -11485,6 +11552,47 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           ...marked,
           prompts: newPrompts,
           seats: marked.seats.map(x => (x.seat === seat ? { ...x, helenaRevealBonus: amount } : x)),
+        };
+      }
+
+      if (kind === 'jakeGiveActionNextTurn') {
+        // b4mc-ch-023 L1: the chosen player banks +1 Action for their next
+        // turn start (consumed by startTurn).
+        const chosen = prompt.options[option];
+        if (chosen === undefined) return { ...state, ...nextBase, prompts: newPrompts };
+        const targetSeat = Number(chosen);
+        const target = state.seats[targetSeat];
+        if (target === undefined || target.dead || target.downed) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        return {
+          ...state,
+          ...nextBase,
+          prompts: newPrompts,
+          seats: state.seats.map(s => (s.seat === targetSeat
+            ? { ...s, bonusActionsAtTurnStart: (s.bonusActionsAtTurnStart ?? 0) + 1 }
+            : s)),
+        };
+      }
+
+      if (kind === 'jakeMeleeFromDiscard') {
+        // b4mc-ch-023 L2: the chosen "Melee" Weapon moves from the Discard
+        // Pile to the hand.
+        const chosen = prompt.options[option];
+        const inst = chosen === undefined ? undefined : state.cards[chosen];
+        const def = inst === undefined ? undefined : state.cardDefs[inst.cardId];
+        if (chosen === undefined || inst === undefined || def?.type !== 'weapon'
+          || !(def.weaponTags ?? []).includes('melee') || !player.discard.includes(chosen)) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        return {
+          ...state,
+          ...nextBase,
+          cards: { ...state.cards, [chosen]: { ...inst, location: { zone: 'hand', index: 0, seat } } },
+          seats: state.seats.map(s => (s.seat === seat
+            ? { ...s, discard: s.discard.filter(id => id !== chosen), hand: [...s.hand, chosen] }
+            : s)),
+          prompts: newPrompts,
         };
       }
 

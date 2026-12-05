@@ -675,6 +675,27 @@ export function validateAction(state: GameState, action: Action): ValidationResu
           && player.inventory.length < ability.count) {
         return { ok: false, reason: 'useCharacterAbility: too few cards in Inventory' };
       }
+      // b4mc-ch-023 Jake L1: costs 1 Action and needs another Player to hand
+      // the delayed Action to.
+      if (ability.kind === 'spendActionDrawOneAndGrantActionNextTurn') {
+        if (player.actionsLeft < 1) {
+          return { ok: false, reason: 'useCharacterAbility: no Action to spend' };
+        }
+        const others = state.seats.filter(s => s.seat !== action.seat && !s.dead && !s.downed);
+        if (others.length === 0) {
+          return { ok: false, reason: 'useCharacterAbility: no other players' };
+        }
+      }
+      // b4mc-ch-023 Jake L2: needs a "Melee" Weapon in the Discard Pile.
+      if (ability.kind === 'meleeWeaponFromDiscardToHand') {
+        const hasMelee = player.discard.some(id => {
+          const d = cardDef(state, id);
+          return d?.type === 'weapon' && (d.weaponTags ?? []).includes('melee');
+        });
+        if (!hasMelee) {
+          return { ok: false, reason: 'useCharacterAbility: no "Melee" Weapon in discard' };
+        }
+      }
 
       switch (ability.kind) {
         case 'plusDamageThisTurn':
@@ -683,6 +704,8 @@ export function validateAction(state: GameState, action: Action): ValidationResu
         case 'nameTypeRevealInventoryTop':
         case 'drawOncePerTurnIfMaxHpAtMost':
         case 'drawOncePerTurnIfInventoryAtLeast':
+        case 'spendActionDrawOneAndGrantActionNextTurn':
+        case 'meleeWeaponFromDiscardToHand':
         case 'exploreOncePerTurnIfMaxHpAtMost':
         case 'exchangeHandWithInventoryTop':
         case 'revealMansionTopNoEffect':

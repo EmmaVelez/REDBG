@@ -1636,6 +1636,28 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
       { kind: 'weaponTagPlusDamage', tag: 'rifle', amount: 10, level: 2 },
     ],
   },
+  {
+    // Fan character (JP 2025 print, code CH-002). Jake Muller at 80 Health,
+    // gates 2 / 6. The printed code collides with official Leon S. Kennedy
+    // (`ch-002`), so this uses the `b4mc-ch` fan prefix.
+    id: 'b4mc-ch-023',
+    name: 'Jake Muller',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: During your turn, you can get -1 Action. In that case, get +1 card and another Player gets +1 Action at the start of their next turn.\nLevel 2: During your turn, you can move 1 "Melee" Weapon from your Discard Pile to your Hand.',
+    copies: 1,
+    maxHp: 80,
+    level1At: 2,
+    level2At: 6,
+    levels: [
+      { level: 1, text: 'During your turn, you can get -1 Action. In that case, get +1 card and another Player gets +1 Action at the start of their next turn.' },
+      { level: 2, text: 'During your turn, you can move 1 "Melee" Weapon from your Discard Pile to your Hand.' },
+    ],
+    abilities: [
+      { kind: 'spendActionDrawOneAndGrantActionNextTurn', level: 1 },
+      { kind: 'meleeWeaponFromDiscardToHand', level: 2 },
+    ],
+  },
 
   // ── Custom Mercenaries Skills (SK-034..SK-036, Bomber line) ──────────────
   // Fan-designed Skill cards. Selecting them in the room's Custom Cards adds

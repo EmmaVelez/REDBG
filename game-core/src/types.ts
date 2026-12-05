@@ -917,6 +917,12 @@ export type CharacterAbility =
    *  `count` cards of the Mansion (only the top card when there are at most
    *  `smallPlayerCount` Players). */
   | { readonly kind: "endOfTurnLookAtMansionTop"; readonly count: number; readonly smallPlayerCount: number; readonly level: 1 | 2 }
+  /** b4mc-ch-023 Jake Muller L1: during your turn, spend 1 Action to get
+   *  +1 card and give another Player +1 Action at the start of their next turn. */
+  | { readonly kind: "spendActionDrawOneAndGrantActionNextTurn"; readonly level: 1 | 2 }
+  /** b4mc-ch-023 Jake Muller L2: during your turn, move 1 "Melee" Weapon from
+   *  your Discard Pile to your Hand (once per turn). */
+  | { readonly kind: "meleeWeaponFromDiscardToHand"; readonly level: 1 | 2 }
   /** CH-016 L2: when you Defeat an Infected, choose a Player; they get +1 card. */
   | { readonly kind: "choosePlayerOnDefeatForCard"; readonly level: 1 | 2 } // ch-005p Jill Valentine L2: when she would take any Damage, may Trash 1 card to negate the Damage
   // --- Promo characters (PR-003..PR-008) ---
@@ -1095,6 +1101,9 @@ export interface PlayerState {
   /** PR-002 Jill: set when she skips a turn; her NEXT turn start grants the
    *  super-turn bonuses (+5 cards, +1 Buy/Action/Explore) and clears it. */
   readonly skipRewardPending?: boolean;
+  /** b4mc-ch-023 Jake L1: +N Actions granted by another player at the start
+   *  of this seat's next turn. Consumed by startTurn. */
+  readonly bonusActionsAtTurnStart?: number;
 
   /** Instance ids of defeated Infected attached under the Character (trophies). */
   readonly attached: readonly string[];

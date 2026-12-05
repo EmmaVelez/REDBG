@@ -1,4 +1,31 @@
 # HANDOFF — resume here
+## CARD (custom) — B4MC-CH-023 Jake Muller (fan character, prints CH-002) (2026-12-05)
+
+JP-2025 "not for sale" Jake Muller print, 80 Health, gates 2 / 6. Printed
+CH-002 collides with official Leon S. Kennedy (`ch-002`), so it uses the
+`b4mc-ch` fan prefix.
+
+- **Id:** `b4mc-ch-023` / art `CARD-ART/B4MC-CH-023.png`.
+- **Data:** `data/custom.ts` — character, `set: 'custom'`, copies 1, maxHp 80,
+  `level1At: 2`, `level2At: 6`, exact printed text, abilities
+  `spendActionDrawOneAndGrantActionNextTurn` + `meleeWeaponFromDiscardToHand`.
+- **L1:** manual `useCharacterAbility` (once per turn, like every manual
+  character trigger). Validate requires 1 Action and another living Player;
+  apply spends the Action, draws 1, then either grants the only opponent
+  automatically or raises `jakeGiveActionNextTurn` for a target choice. The
+  grant is stored on the target seat as `bonusActionsAtTurnStart` and consumed
+  by `startTurn` (added to `actionsLeft`, then cleared; a skipped turn loses
+  it). Prompts: `jakeGiveActionNextTurn`.
+- **L2:** validate needs a Weapon with the `melee` tag in the Discard Pile;
+  apply raises `jakeMeleeFromDiscard` with only those instances, and the
+  resolver moves the chosen instance to hand (card location updated).
+- **Art:** `CARD-ART/B4MC-CH-023.png` (320x448, P-mode), cropped from the
+  supplied 725x1568 screenshot and scaled to match the other B4MC faces.
+- **Tests:** `engine/customJakeCh002.test.ts` (11) — print/def/code collisions,
+  art presence, 1-Action cost + draw + auto-grant, 3+ player target choice,
+  once-per-turn and no-Action gates, banked Action consumed at the recipient's
+  turn start, Melee-only discard offer/move, and the L2 gate/latch.
+
 ## CARDS (custom) — B4MC-CH-021 / B4MC-CH-022 Piers Nivans (fan characters, print CH-011 / CH-010) (2026-12-05)
 
 Two more JP-2025 "not for sale" Piers Nivans prints, both 70 Health. Printed

@@ -1557,7 +1557,10 @@ function startTurnInternal(state: GameState): GameState {
       // Final Action: cap actions at N (overrides other caps if lower).
       const faCap = finalActionBonus(state).actionsCap;
       if (faCap > 0) capped = Math.min(capped, faCap);
-      return capped + adaBonus;
+      // b4mc-ch-023 Jake L1: banked Actions from another player are added at
+      // the start of this seat's next turn (a skipped turn loses them).
+      const delayedActionBonus = player.skipNextTurn ? 0 : (player.bonusActionsAtTurnStart ?? 0);
+      return capped + adaBonus + delayedActionBonus;
     })(),
     // CR-001 Claire Redfield L1 (TACTICIAN): flat +amount Buy.
     buysLeft: 1 + plusBuyBonus(seatAbils),
@@ -1603,6 +1606,8 @@ function startTurnInternal(state: GameState): GameState {
     // +amount Ammo THIS turn (the "next turn" the ability named).
     ammoReqIncreaseThisTurn: player.ammoReqIncreaseNextTurn,
     ammoReqIncreaseNextTurn: undefined,
+    // b4mc-ch-023 Jake L1: the banked Action was just granted above.
+    bonusActionsAtTurnStart: undefined,
     actionsDiscardedThisTurn: 0,
     pendingKeepEndOfTurn: undefined,
     // Off-turn targeting notices live through the seat's own turn (they clear
