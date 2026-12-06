@@ -677,6 +677,14 @@ export function applyMercenariesOnDefeatAbilities(state: GameState, ctx: Mercena
           payload: { kind: 'we050Choose', amount: String(e.amount), weaponInstanceId: weaponId },
         }];
       }
+      if (e.kind === 'onDefeatDrawCardAtEndOfTurn') {
+        s = {
+          ...s,
+          seats: s.seats.map(x => (x.seat === ctx.seat
+            ? { ...x, pendingEndOfTurnDraws: (x.pendingEndOfTurnDraws ?? 0) + e.count }
+            : x)),
+        };
+      }
     }
   }
 

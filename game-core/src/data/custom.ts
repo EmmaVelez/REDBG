@@ -1896,6 +1896,28 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     weaponEffects: [{ kind: 'holdInsteadOfUseThisTurn' }],
   },
 
+  {
+    // Manny's card print: WEAPON, cost 70, Ammo Requirement 40, Damage 30,
+    // "Pistol", printed code WE-009, footer "JP 2025 not for sale". The
+    // official premier we-009 is the starting Handgun, so the card continues
+    // the b4m-we fan family (b4m-we-001 is the Remote Bomb).
+    id: 'b4m-we-002',
+    name: 'Albert 01-R',
+    type: 'weapon',
+    set: 'custom',
+    text: 'You can give this Weapon +20 Ammo for +10 Damage. Then When you Defeat an Infected with this Weapon, Get +1 Card at the end of your turn.',
+    copies: 1,
+    cost: 70,
+    ammoReq: 40,
+    damage: 30,
+    weaponType: 'pistol',
+    weaponTags: ['gun', 'pistol'],
+    weaponEffects: [
+      { kind: 'payAmmoForDamage', ammoCost: 20, amount: 10 },
+      { kind: 'onDefeatDrawCardAtEndOfTurn', count: 1 },
+    ],
+  },
+
   // ── Fan "Locations" line (LOC-001..) ──────────────────────────────
   // Three kinds: GLOBAL (active on reveal, unpurchasable), 1X (a one-shot buy,
   // repeatable while gold and Buys last), and INVEST (a Buy + gold places an

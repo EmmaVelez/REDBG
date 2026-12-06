@@ -278,6 +278,7 @@ export type WeaponEffect =
   | { readonly kind: "armedCoinFlipDefeatNextInfected" } // CW-034 Crossbow: the next Infected Revealed this turn is coin-flipped; heads = defeated + 1 Explore
   | { readonly kind: "payXpForFirstRevealedBuff" } // CW-035 Scoped Colt Anaconda: pay XP before Exploring; the first Infected Revealed gets +1 Decoration, +5 Health, +5 Damage per XP
   | { readonly kind: "holdInsteadOfUseThisTurn" } // B4M-WE-001 Remote Bomb: put it into the Play Area unused; it survives the end of the turn and must be used next turn
+  | { readonly kind: "onDefeatDrawCardAtEndOfTurn"; readonly count: number } // B4M-WE-002 Albert 01-R: Defeat an Infected with it -> draw N extra cards at end of turn
 export type InfectedEffect =
   | { readonly kind: "shuffleBackIfNotDefeated" }                            // Uroboros Aheri
   | { readonly kind: "skipNextTurnOfAPlayerOnDefeat" }                       // Executioner: on defeat, attacker chooses a player (Prompt) who skips their next turn

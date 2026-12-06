@@ -1,4 +1,38 @@
 # HANDOFF — resume here
+## CARD (custom) — B4M-WE-002 Albert 01-R (fan weapon, prints WE-009) (2026-12-05)
+
+Manny's Albert 01-R: WEAPON, cost 70, Ammo Requirement 40, Damage 30,
+"Pistol", printed code WE-009, footer "JP 2025 not for sale". Text:
+"You can give this Weapon +20 Ammo for +10 Damage. Then When you Defeat an
+Infected with this Weapon, Get +1 Card at the end of your turn."
+
+- **Id:** `b4m-we-002` / art `CARD-ART/B4M-WE-002.png`. Printed WE-009 is the
+  official Premier starting Handgun (`we-009`), so the card continues the
+  `b4m-we` fan family (Remote Bomb is `b4m-we-001`) and the official card is
+  untouched.
+- **Data:** `data/custom.ts` — weapon, `set: 'custom'`, copies 1, cost 70,
+  ammoReq 40, damage 30, `weaponType: 'pistol'`, tags `['gun', 'pistol']`.
+- **+20 Ammo for +10 Damage:** reuses the `payAmmoForDamage` weapon effect
+  (WE-043 Ibex Standard). `useWeaponAbility` spends 20 `turnAmmo`, adds +10 to
+  `weaponDamageBonusById` for the turn, once per turn; the existing client
+  button ("Weapon: Albert 01-R"), bot enumeration and explore preview all pick
+  it up with no UI/AI changes.
+- **Defeat -> +1 Card at end of turn:** new `WeaponEffect` kind
+  `onDefeatDrawCardAtEndOfTurn` (types.ts), handled in
+  `applyMercenariesOnDefeatAbilities` (mercenaries.ts) — it increments the
+  existing `pendingEndOfTurnDraws`, so the normal end-of-turn draw is 5 + 1 and
+  the counter clears at the next turn start. The effect fires only when the
+  weapon was used in the explore that defeated an Infected.
+- **Tests:** `engine/customAlbert01r.test.ts` (8) — printed stats/text, WE-009
+  collision, art existence, +10 for 20 Ammo, once-per-turn, not enough Ammo,
+  +1 end-of-turn card after a defeat (hand 6), no extra card when the Infected
+  survives (hand 5). `engine/mercenaries.test.ts` (63) stays green.
+- **Art:** `CARD-ART/B4M-WE-002.png` — 320x456 P-mode, 113,080 bytes. 375x523
+  scan scaled to 320x446 (LANCZOS), letterboxed 5px top/bottom on `#141414`,
+  quantized to 256 colours (same recipe as B4M-WE-001).
+- **Client:** the Vite glob needs no manifest change; `npm run build` emits
+  `B4M-WE-002-<hash>.png`.
+
 ## ART — NYX + B4M-WE-001 Remote Bomb card faces added (2026-12-05)
 
 The last two cards without CARD-ART now have faces (Manny attached both scans
