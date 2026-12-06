@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import type { ServerMessage, ClientMessage } from '@re/server';
-import type { CardDef, GameState, TargetReason } from '@re/game-core';
+import type { CardDef, GameState, TargetReason, Action } from '@re/game-core';
 import { seatAwaitingAction } from '@re/game-core';
 import { useGameStore } from './store';
 import { createGameSocket } from './net/ws';
@@ -12,7 +12,7 @@ import { Lobby } from './ui/Lobby';
 import { MansionReveal } from './ui/MansionReveal';
 import { SeatSwap } from './ui/SeatSwap';
 import { YouDiedOverlay } from './ui/YouDiedOverlay';
-import { detectCardReveals, detectPlayerDowned, detectFreshExplores, revealsForExplore } from './ui/anims';
+import { detectCardReveals, detectPlayerDowned, detectFreshExplores, detectFreshAttacks, revealForAttack, revealsForExplore } from './ui/anims';
 import type { CardRevealBatch } from './ui/anims';
 import { CardRevealOverlay } from './ui/CardRevealOverlay';
 import { shouldShowGameOverOverlay } from './ui/overlayOrder';
@@ -23,12 +23,20 @@ import type { RevealPartyMember } from './ui/MansionReveal';
 
 /** One step of the mansion-door reveal: a revealed card plus its outcome. */
 interface RevealEntry {
+  /** Explore reveal or a PvP attack (the same battle-line panel is reused). */
+  readonly kind: 'explore' | 'attack';
   readonly def: CardDef;
   readonly resultText: string;
   readonly damage: number;
   /** Effective Health of the revealed Infected, when it is not the printed
    *  value (CI-011 Queen Leech's Health equals the leader's Max Health). */
   readonly hp?: number;
+  /** Target Character Health for an attack. */
+  readonly targetHp?: number;
+  readonly targetMaxHp?: number;
+  readonly targetDefeated?: boolean;
+  /** "Weapons used:" (default) or "Infection cards:" for an Infected attacker. */
+  readonly usedCardsLabel?: string;
   readonly weapons: readonly CardDef[];
   readonly explorerSeat: number;
   readonly explorerName: string;
@@ -184,23 +192,14 @@ export function App(): JSX.Element {
     if (prev === null || state === null || prev.version === state.version) return;
     const downed = detectPlayerDowned(prev, state, mySeat);
     // The server may deliver a whole bot stretch as ONE snapshot, so collect
-    // EVERY fresh explore action (not just the newest log entry) and queue
-    // each one's cards — the viewing player watches every player's reveals.
+    // EVERY fresh explore/attack action (not just the newest log entry) and
+    // queue each one — the viewing player watches every player's combat.
     const freshExplores = detectFreshExplores(prev, state);
-    const detected = freshExplores.flatMap(f => revealsForExplore(prev, state, f.action));
+    const freshAttacks = detectFreshAttacks(prev, state);
     // Ability/effect reveal (separate overlay): show it once, and keep it
     // queued behind a mansion-door reveal if both landed on the same step.
     const revealBatch = detectCardReveals(prev, state, mySeat);
     if (revealBatch !== null) setCardReveal(revealBatch);
-    if (downed !== null && detected.length > 0) {
-      // Both on the same step: show the reveal first, then YOU DIED.
-      pendingDeathRef.current = downed;
-    } else if (downed !== null) {
-      setYouDied(downed === 'dead');
-      pendingDeathRef.current = null;
-      return;
-    }
-    if (freshExplores.length === 0) return;
 
     const partyFor = (explorerSeat: number, leader: 'main' | 'partner'): RevealPartyMember[] => {
       const explorer = state.seats[explorerSeat];
@@ -233,36 +232,90 @@ export function App(): JSX.Element {
       return party;
     };
 
+    type FreshCombat =
+      | { readonly seq: number; readonly kind: 'explore'; readonly action: Action & { type: 'explore' } }
+      | { readonly seq: number; readonly kind: 'attack'; readonly action: Action & { type: 'attack' } };
+    const fresh: FreshCombat[] = [
+      ...freshExplores.map(f => ({ seq: f.seq, kind: 'explore' as const, action: f.action })),
+      ...freshAttacks.map(a => ({ seq: a.seq, kind: 'attack' as const, action: a.action })),
+    ].sort((a, b) => a.seq - b.seq);
+
     const queue: RevealEntry[] = [];
-    for (const { action } of freshExplores) {
-      const reveals = revealsForExplore(prev, state, action);
-      if (reveals.length === 0) continue;
-      const party = partyFor(action.seat, action.leader ?? 'main');
-      for (const r of reveals) {
-        const def = defForInstance(state, r.instanceId);
-        if (def === null) continue;
-        const resultText =
-          r.outcomeZone === 'attached'
-            ? `Defeated! ${def.name} is attached to your character (+${def.decorations ?? 0} ★).`
-            : r.outcomeZone === 'removed'
-              ? `${def.name} was removed from the Mansion.`
-              : r.outcomeZone === 'mansion'
-                ? `${def.name} was returned to the Mansion deck.`
-                : `${def.name} is revealed — answer the choice below to continue.`;
-        // Resolve the explore's weapon instances to defs for the reveal panel.
-        const weaponDefs = r.weapons
-          .map(id => defForInstance(state, id))
-          .filter((d): d is CardDef => d !== null);
-        // CI-011 Queen Leech: its Health is the leading exploring Character's
-        // Maximum Health, which is not the value printed on the card.
-        const revealedHp = (def.infectedEffects ?? []).some(e => e.kind === 'onRevealHpEqualsExploringCharacterMaxHp')
-          ? party.find(m => m.leader)?.maxHp
-          : undefined;
-        const explorerName = state.seats[r.explorerSeat]?.name ?? `Player ${r.explorerSeat + 1}`;
-        queue.push({ def, resultText, damage: r.damage, hp: revealedHp, weapons: weaponDefs, explorerSeat: r.explorerSeat, explorerName, party });
+    for (const f of fresh) {
+      if (f.kind === 'explore') {
+        const reveals = revealsForExplore(prev, state, f.action);
+        if (reveals.length === 0) continue;
+        const party = partyFor(f.action.seat, f.action.leader ?? 'main');
+        for (const r of reveals) {
+          const def = defForInstance(state, r.instanceId);
+          if (def === null) continue;
+          const resultText =
+            r.outcomeZone === 'attached'
+              ? `Defeated! ${def.name} is attached to your character (+${def.decorations ?? 0} ★).`
+              : r.outcomeZone === 'removed'
+                ? `${def.name} was removed from the Mansion.`
+                : r.outcomeZone === 'mansion'
+                  ? `${def.name} was returned to the Mansion deck.`
+                  : `${def.name} is revealed — answer the choice below to continue.`;
+          // Resolve the explore's weapon instances to defs for the reveal panel.
+          const weaponDefs = r.weapons
+            .map(id => defForInstance(state, id))
+            .filter((d): d is CardDef => d !== null);
+          // CI-011 Queen Leech: its Health is the leading exploring Character's
+          // Maximum Health, which is not the value printed on the card.
+          const revealedHp = (def.infectedEffects ?? []).some(e => e.kind === 'onRevealHpEqualsExploringCharacterMaxHp')
+            ? party.find(m => m.leader)?.maxHp
+            : undefined;
+          const explorerName = state.seats[r.explorerSeat]?.name ?? `Player ${r.explorerSeat + 1}`;
+          queue.push({ kind: 'explore', def, resultText, damage: r.damage, hp: revealedHp, weapons: weaponDefs, explorerSeat: r.explorerSeat, explorerName, party });
+        }
+        continue;
       }
+
+      // PvP attack: reuse the mansion-door battle line with the TARGET as the
+      // right-hand card. The engine recorded the resolved hit on the log entry.
+      const reveal = revealForAttack(prev, state, f.action);
+      if (reveal === null) continue;
+      const def = defForInstance(state, reveal.targetInstanceId);
+      if (def === null) continue;
+      const attacker = state.seats[reveal.attackerSeat];
+      const target = state.seats[reveal.targetSeat];
+      const usedDefs = reveal.usedCardIds
+        .map(id => defForInstance(state, id))
+        .filter((d): d is CardDef => d !== null);
+      const targetDead = target?.dead === true;
+      const counterText = reveal.counterDamage > 0
+        ? ` The infected strikes back for ${reveal.counterDamage}.`
+        : '';
+      const resultText = reveal.targetDefeated
+        ? `${def.name} was ${targetDead ? 'defeated' : 'downed'}!${counterText}`
+        : `${def.name} took ${reveal.damage} damage.${counterText}`;
+      queue.push({
+        kind: 'attack',
+        def,
+        resultText,
+        damage: reveal.damage,
+        targetHp: reveal.targetHp,
+        targetMaxHp: reveal.targetMaxHp,
+        targetDefeated: reveal.targetDefeated,
+        weapons: usedDefs,
+        usedCardsLabel: reveal.usedKind === 'infection' ? 'Infection cards:' : 'Weapons used:',
+        explorerSeat: reveal.attackerSeat,
+        explorerName: attacker?.name ?? `Player ${reveal.attackerSeat + 1}`,
+        party: partyFor(reveal.attackerSeat, 'main'),
+      });
     }
-    if (queue.length === 0) return;
+    if (queue.length === 0) {
+      if (downed !== null) {
+        setYouDied(downed === 'dead');
+        pendingDeathRef.current = null;
+      }
+      return;
+    }
+    if (downed !== null) {
+      // Both on the same step: show the reveal first, then YOU DIED.
+      pendingDeathRef.current = downed;
+    }
     // APPEND to any queue already showing (a new bot explore that lands while
     // the previous reveal is up joins the line instead of replacing it).
     setRevealQueue(prevQueue => [...(prevQueue ?? []), ...queue]);
@@ -280,8 +333,8 @@ export function App(): JSX.Element {
   // NOTE: this effect must stay ABOVE the Lobby early-return — a hook after
   // a conditional return breaks the Rules of Hooks (React #310).
   const revealLocked = revealCurrent !== null
-    && revealCurrent.explorerSeat === mySeat
-    && ((view?.state.prompts.some(p => p.seat === mySeat)) ?? false);
+    && ((view?.state.prompts.some(p => p.seat === mySeat)) ?? false)
+    && (revealCurrent.kind === 'attack' || revealCurrent.explorerSeat === mySeat);
   useEffect(() => {
     if (revealQueue === null || revealLocked) return;
     const timer = setTimeout(() => {
@@ -453,19 +506,32 @@ export function App(): JSX.Element {
       </footer>
       {revealCurrent !== null && (
         <MansionReveal
+          kind={revealCurrent.kind}
           def={revealCurrent.def}
           resultText={revealCurrent.resultText}
           damage={revealCurrent.damage}
           hp={revealCurrent.hp}
+          targetHp={revealCurrent.targetHp}
+          targetMaxHp={revealCurrent.targetMaxHp}
+          targetDefeated={revealCurrent.targetDefeated}
+          usedCardsLabel={revealCurrent.usedCardsLabel}
           weapons={revealCurrent.weapons}
           damageLabel={revealCurrent.explorerSeat === mySeat ? 'Your damage' : 'Damage dealt'}
-          explorerName={revealCurrent.explorerSeat === mySeat ? 'Your explore' : `${revealCurrent.explorerName}'s explore`}
+          explorerName={
+            revealCurrent.explorerSeat === mySeat
+              ? (revealCurrent.kind === 'attack' ? 'Your attack' : 'Your explore')
+              : `${revealCurrent.explorerName}'s ${revealCurrent.kind === 'attack' ? 'attack' : 'explore'}`
+          }
           explorerChanged={revealIndex === 0 || (revealQueue?.[revealIndex - 1]?.explorerSeat !== revealCurrent.explorerSeat)}
           forcedByLabel={forcedByLabel}
           party={revealCurrent.party}
           index={revealIndex}
           total={revealQueue?.length ?? 1}
-          prompts={revealCurrent.explorerSeat === mySeat ? gameState.prompts.filter(p => p.seat === mySeat) : []}
+          prompts={
+            revealCurrent.kind === 'attack' || revealCurrent.explorerSeat === mySeat
+              ? gameState.prompts.filter(p => p.seat === mySeat)
+              : []
+          }
           state={gameState}
           onChooseOption={(promptId, option) =>
             dispatchClient({ kind: 'sendAction', action: { type: 'chooseOption', seat: mySeat, promptId, option } })

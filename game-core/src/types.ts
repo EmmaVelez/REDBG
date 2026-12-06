@@ -1613,6 +1613,27 @@ export interface LoggedAction {
   readonly reveals?: readonly CardReveal[];
 }
 
+/**
+ * ENGINE-FILLED: the resolved outcome of an Outbreak attack, recorded on the
+ * logged `attack` action so the client can show the same battle-line reveal it
+ * uses for an explore (attacker party + cards used + the target Character).
+ */
+export interface AttackResult {
+  /** Health the target actually lost to this hit. */
+  readonly damage: number;
+  /** Target Health after the hit (pre-hit while a damage-reduction prompt is
+   *  still open — the amount is held until the choice is answered). */
+  readonly targetHp: number;
+  readonly targetMaxHp: number;
+  /** True when the hit reduced the target to 0 Health (it is downed). */
+  readonly targetDefeated: boolean;
+  /** Damage the attacker took back from a surviving Infected Character. */
+  readonly counterDamage: number;
+  /** The Weapon actually used when the action omitted `weaponInstanceId`
+   *  (the engine falls back to the first Weapon in hand). */
+  readonly usedWeaponId?: string;
+}
+
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
@@ -1627,7 +1648,7 @@ export type Action =
    *  revealing the Mansion). Non-Infected attackers must name a weapon.
    *  Infected attackers deal their base Damage.
    */
-  | { readonly type: "attack"; readonly seat: number; readonly targetSeat: number; readonly weaponInstanceId?: string; readonly infectionCardIds?: readonly string[] }
+  | { readonly type: "attack"; readonly seat: number; readonly targetSeat: number; readonly weaponInstanceId?: string; readonly infectionCardIds?: readonly string[]; /** ENGINE-FILLED, never client-sent: the resolved hit, for the client's battle reveal. */ readonly attackResult?: AttackResult }
     | { readonly type: "playWeapon"; readonly seat: number; readonly instanceId: string } // move weapon from hand to play area for later explore
   | { readonly type: "buy"; readonly seat: number; readonly pileId: string; readonly instanceId?: string }
   | { readonly type: "useCharacterAbility"; readonly seat: number; readonly abilityIndex: number; readonly character?: "main" | "partner"; /** Aya Brea L2: the id of the OTHER character whose ability this seat is borrowing. */

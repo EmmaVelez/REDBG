@@ -331,6 +331,35 @@ describe('Outbreak mode', () => {
     expect(atk.seats[0]!.exploresLeft).toBe(0);
   });
 
+  test('the logged attack records the resolved hit and the Weapon used', () => {
+    const s = outbreakState(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) return { ...x, hand: ['we-009#1'], turnAmmo: 20, exploresLeft: 1 };
+        return { ...x, isInfectedCharacter: true, characterInstanceId: 'ch-033#1', hp: 140, maxHp: 140 };
+      }),
+      cards: {
+        ...st.cards,
+        'we-009#1': { instanceId: 'we-009#1', cardId: 'we-009', location: { zone: 'hand', index: 0 } },
+        'ch-033#1': { instanceId: 'ch-033#1', cardId: 'ch-033', location: { zone: 'hand', index: 0 } },
+      },
+    }));
+    // The action omits weaponInstanceId: the engine picks the only Weapon in
+    // hand, and the logged result must name it for the client's reveal.
+    const atk = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1 });
+    const logged = atk.log[atk.log.length - 1]?.action;
+    expect(logged?.type).toBe('attack');
+    if (logged?.type !== 'attack') return;
+    expect(logged.attackResult).toEqual({
+      damage: 10,
+      targetHp: 130,
+      targetMaxHp: 140,
+      targetDefeated: false,
+      counterDamage: 10,
+      usedWeaponId: 'we-009#1',
+    });
+  });
+
   test('Attacking an Infected Character counts as Exploring for the Infection check', () => {
     const s = outbreakState(st => ({
       ...st,

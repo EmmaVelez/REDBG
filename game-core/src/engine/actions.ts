@@ -1,4 +1,4 @@
-import type { GameState, Action, PlayerState, CardDef, CardInstance, WeaponEffect, Prompt, CardReveal, TargetReason, WeaponTag, ItemEffect } from '../types';
+import type { GameState, Action, PlayerState, CardDef, CardInstance, WeaponEffect, Prompt, CardReveal, TargetReason, WeaponTag, ItemEffect, AttackResult } from '../types';
 import { validateAction } from './validate';
 import { draw, drawWithReshuffle, discardHand } from './deck';
 import { revealTop, revealBottom, sendToBottom, shuffleBack, insertAt, deckCount } from './mansion';
@@ -2039,6 +2039,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
     nextBase.log = nextBase.log.map(entry =>
       entry.seq === seq && entry.action.type === 'explore'
         ? { ...entry, action: { ...entry.action, revealedInstanceIds: instanceIds } }
+        : entry,
+    );
+  };
+
+  // The attack case records the hit it just resolved so the client can reuse
+  // the mansion-door battle line for PvP (Outbreak attacks have no revealed
+  // Mansion card, so there is nothing for a zone diff to observe).
+  const recordAttackResult = (result: AttackResult): void => {
+    const seq = state.log.length + 1;
+    nextBase.log = nextBase.log.map(entry =>
+      entry.seq === seq && entry.action.type === 'attack'
+        ? { ...entry, action: { ...entry.action, attackResult: result } }
         : entry,
     );
   };
@@ -7620,6 +7632,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           let newDiscard = player.discard;
           let turnAmmoAfter = player.turnAmmo;
           const trashedWeaponIds: string[] = [];
+          /** The Weapon that actually dealt this attack (absent for an
+           *  Infected attacker, who fights with Infection cards). */
+          let usedWeaponId: string | undefined;
 
           if (infectedAttacker) {
             // Infected Characters deal their base Damage (Zombie A/B/C: 0/5/10)
@@ -7646,6 +7661,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             if (wDef === undefined) {
               throw new Error('applyAction: attack: unknown weapon');
             }
+            usedWeaponId = wId;
             attackWeaponCost = wDef?.cost ?? 0;
             const req = wDef.ammoReq ?? 0;
             if (player.turnAmmo < req) {
@@ -7775,9 +7791,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             ...(healSelf > 0 ? { hp: Math.min(player.hp + healSelf, player.maxHp) } : {}),
           };
           // An Infected Character that survives deals its base Damage back.
+          let counterDamage = 0;
           if (targetSurvives && target.isInfectedCharacter === true) {
             const ric = applyRicardoDamage(state, seat, finalPlayer.hp, targetDef?.baseDamage ?? 0);
             state = ric.state;
+            counterDamage = Math.max(0, finalPlayer.hp - ric.hp);
             finalPlayer = { ...finalPlayer, hp: ric.hp };
           }
           // CH-031 Zombie A: when this infected character attacks, all other
@@ -7800,6 +7818,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           });
           const removedAfterAttack = [...state.removed, ...trashedWeaponIds, ...frenzyTrashed]
             .filter((id, i, arr) => arr.indexOf(id) === i);
+          recordAttackResult({
+            damage: Math.max(0, target.hp - ricTarget.hp),
+            targetHp: newTarget.hp,
+            targetMaxHp: target.maxHp,
+            targetDefeated: newTarget.hp <= 0,
+            counterDamage,
+            ...(usedWeaponId !== undefined ? { usedWeaponId } : {}),
+          });
           const postAttackState: GameState = {
             ...state,
             ...nextBase,

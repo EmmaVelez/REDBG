@@ -819,6 +819,56 @@ describe('MansionReveal', () => {
     expect(html).not.toContain('data-reveal-weapons');
   });
 
+  it('reuses the battle line for a PvP attack on a Character target', () => {
+    const target = PREMIER_CARDS.find(c => c.id === 'ch-001');
+    const knife = PREMIER_CARDS.find(c => c.id === 'we-004');
+    expect(target).toBeDefined();
+    expect(knife).toBeDefined();
+    if (target === undefined || knife === undefined) return;
+    const html = renderToStaticMarkup(
+      <MansionReveal
+        kind="attack"
+        def={target}
+        resultText={`${target.name} took 30 damage.`}
+        damage={30}
+        targetHp={70}
+        targetMaxHp={100}
+        weapons={[knife]}
+        onContinue={() => {}}
+      />
+    );
+    expect(html).toContain('data-reveal-kind="attack"');
+    expect(html).toContain('Attack!');
+    expect(html).toContain('Weapons used:');
+    expect(html).toContain(target.name);
+    expect(html).toContain('took 30 damage');
+  });
+
+  it('labels Infection cards and flashes a downed attack target', () => {
+    const target = PREMIER_CARDS.find(c => c.id === 'ch-001');
+    const card = PREMIER_CARDS.find(c => c.type === 'action');
+    expect(target).toBeDefined();
+    if (target === undefined || card === undefined) return;
+    const html = renderToStaticMarkup(
+      <MansionReveal
+        kind="attack"
+        def={target}
+        resultText={`${target.name} was downed!`}
+        damage={70}
+        targetHp={0}
+        targetMaxHp={100}
+        targetDefeated
+        weapons={[card]}
+        usedCardsLabel="Infection cards:"
+        onContinue={() => {}}
+      />
+    );
+    expect(html).toContain('Infection cards:');
+    expect(html).toContain('has-defeated-target');
+    expect(html).toContain('The strike lands');
+    expect(html).toContain('was downed');
+  });
+
   it('renders the exploring character and Partner to the left of the weapons', () => {
     const monster = PREMIER_CARDS.find(c => c.type === 'infected');
     const leon = PREMIER_CARDS.find(c => c.id === 'ch-001');

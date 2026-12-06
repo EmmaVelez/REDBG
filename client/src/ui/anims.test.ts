@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { CardReveal, GameState } from '@re/game-core';
-import { detectCardReveals, detectFreshExplores, detectPlayerDowned, detectReveal, detectReveals, diffCardMoves } from './anims';
+import { detectCardReveals, detectFreshAttacks, detectFreshExplores, detectPlayerDowned, detectReveal, detectReveals, diffCardMoves, revealForAttack } from './anims';
 import { flightPath, splitFlightPhases } from './CardFlightLayer';
 
 /** Minimal GameState-shaped fixture with the zones animation cares about. */
 function makeState(over: {
   seats?: ReadonlyArray<{
     seat: number;
+    characterInstanceId?: string;
     hand?: readonly string[];
     inventory?: readonly string[];
     discard?: readonly string[];
     playArea?: readonly string[];
     attached?: readonly string[];
     hp?: number;
+    maxHp?: number;
     downed?: boolean;
     dead?: boolean;
   }>;
@@ -34,9 +36,9 @@ function makeState(over: {
       seat: s.seat,
       name: `p${s.seat}`,
       controller: 'human' as const,
-      characterInstanceId: '',
+      characterInstanceId: s.characterInstanceId ?? '',
       hp: s.hp ?? 100,
-      maxHp: 100,
+      maxHp: s.maxHp ?? 100,
       decorations: 0,
       level: 0 as const,
       turnAmmo: 0,
@@ -444,6 +446,95 @@ it('reports a bot explore buried under the stretch\'s trailing actions in one ba
     });
     expect(detectReveal(prev, next, 2)?.instanceId).toBe('ma-001#7');
     expect(detectReveal(prev, next, 2)?.explorerSeat).toBe(1);
+  });
+});
+
+describe('detectFreshAttacks / revealForAttack', () => {
+  const recorded = {
+    type: 'attack' as const,
+    seat: 0,
+    targetSeat: 1,
+    attackResult: {
+      damage: 30,
+      targetHp: 70,
+      targetMaxHp: 100,
+      targetDefeated: false,
+      counterDamage: 5,
+      usedWeaponId: 'we-009#1',
+    },
+  };
+
+  it('collects every fresh attack in log order and ignores seen ones', () => {
+    const prev = makeState({
+      seats: [{ seat: 0 }, { seat: 1 }, { seat: 2 }],
+      log: [{ seq: 1, action: { type: 'endTurn', seat: 0 } }],
+    });
+    const next = makeState({
+      version: 2,
+      seats: [{ seat: 0 }, { seat: 1 }, { seat: 2 }],
+      log: [
+        { seq: 1, action: { type: 'endTurn', seat: 0 } },
+        { seq: 2, action: { type: 'attack', seat: 1, targetSeat: 0 } },
+        { seq: 3, action: { type: 'attack', seat: 2, targetSeat: 0 } },
+      ],
+    });
+    expect(detectFreshAttacks(prev, next).map(f => f.action.seat)).toEqual([1, 2]);
+  });
+
+  it('resolves the recorded hit and the Weapon actually used', () => {
+    const prev = makeState({ seats: [{ seat: 0 }, { seat: 1, characterInstanceId: 'ch-031#1' }] });
+    const next = makeState({
+      version: 2,
+      seats: [{ seat: 0 }, { seat: 1, characterInstanceId: 'ch-031#1' }],
+      log: [{ seq: 1, action: recorded }],
+    });
+    expect(revealForAttack(prev, next, recorded)).toEqual({
+      attackerSeat: 0,
+      targetSeat: 1,
+      targetInstanceId: 'ch-031#1',
+      damage: 30,
+      targetHp: 70,
+      targetMaxHp: 100,
+      targetDefeated: false,
+      counterDamage: 5,
+      usedCardIds: ['we-009#1'],
+      usedKind: 'weapon',
+    });
+  });
+
+  it('uses the Infection cards an Infected Character spent', () => {
+    const action = {
+      type: 'attack' as const,
+      seat: 0,
+      targetSeat: 1,
+      infectionCardIds: ['in-001#1', 'in-003#1'],
+      attackResult: {
+        damage: 25,
+        targetHp: 75,
+        targetMaxHp: 100,
+        targetDefeated: false,
+        counterDamage: 0,
+      },
+    };
+    const prev = makeState({ seats: [{ seat: 0 }, { seat: 1, characterInstanceId: 'ch-001#1' }] });
+    const next = makeState({ version: 2, seats: [{ seat: 0 }, { seat: 1, characterInstanceId: 'ch-001#1' }] });
+    expect(revealForAttack(prev, next, action)).toMatchObject({
+      usedCardIds: ['in-001#1', 'in-003#1'],
+      usedKind: 'infection',
+      damage: 25,
+    });
+  });
+
+  it('falls back to the Health difference on logs without a recorded result', () => {
+    const prev = makeState({ seats: [{ seat: 0 }, { seat: 1, hp: 100, characterInstanceId: 'ch-031#1' }] });
+    const next = makeState({ version: 2, seats: [{ seat: 0 }, { seat: 1, hp: 70, characterInstanceId: 'ch-031#1' }] });
+    const action = { type: 'attack' as const, seat: 0, targetSeat: 1, weaponInstanceId: 'we-009#1' };
+    expect(revealForAttack(prev, next, action)).toMatchObject({
+      damage: 30,
+      targetHp: 70,
+      targetDefeated: false,
+      usedCardIds: ['we-009#1'],
+    });
   });
 });
 

@@ -1417,7 +1417,8 @@ h1, h2 { margin: 0 0 8px; }
 /* Defeated Infected — shake + crimson border flash after entrance.
    The damage burst layers on top of the entrance transform via
    matching origin; the border overlay appears mid-entrance. */
-.mansion-door-card.has-defeated-infected {
+.mansion-door-card.has-defeated-infected,
+.mansion-door-card.has-defeated-target {
   animation: infected-dmg-shake 0.9s ease-in-out 1.6s;
   transform-origin: center center;
 }

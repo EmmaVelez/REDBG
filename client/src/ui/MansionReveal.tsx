@@ -67,6 +67,17 @@ export interface MansionRevealProps {
   readonly state?: GameState;
   readonly onChooseOption?: (promptId: string, option: number) => void;
   readonly onContinue: () => void;
+  /** Explore (default) or PvP attack: an attack has no Mansion card, so the
+   *  right-hand card is the target Character and the panel reads as a battle. */
+  readonly kind?: 'explore' | 'attack';
+  /** Target Character Health for an attack. Characters track current and max
+   *  Health separately (an Infected's `hp` is its printed Health). */
+  readonly targetHp?: number;
+  readonly targetMaxHp?: number;
+  readonly targetDefeated?: boolean;
+  /** Label for the card row beside the party ("Weapons used:" by default;
+   *  "Infection cards:" when an Infected Character attacks). */
+  readonly usedCardsLabel?: string;
 }
 
 export function MansionReveal({
@@ -86,19 +97,28 @@ export function MansionReveal({
   state,
   onChooseOption,
   onContinue,
+  kind = 'explore',
+  targetHp,
+  targetMaxHp,
+  targetDefeated = false,
+  usedCardsLabel = 'Weapons used:',
 }: MansionRevealProps): JSX.Element {
   const isInfected = def.type === 'infected';
+  const isAttack = kind === 'attack';
   const art = cardArtUrl(def.id);
   const isLast = index >= total - 1;
   const locked = prompts !== undefined && prompts.length > 0;
+  const title = isAttack
+    ? (targetDefeated ? 'The strike lands…' : 'Attack!')
+    : (isInfected ? 'The door creaks open…' : 'You found something…');
   return (
     <div className="mansion-door-backdrop" data-mansion-door>
-      <div className="mansion-door-panel" data-reveal-type={def.type}>
+      <div className="mansion-door-panel" data-reveal-type={def.type} data-reveal-kind={kind}>
         {explorerName !== undefined && explorerName !== '' && (
           <div className="mansion-door-explorer" data-reveal-explorer={explorerName}>{explorerName}</div>
         )}
         {explorerChanged && <div className="mansion-door-divider" data-reveal-divider />}
-        <span className="mansion-door-title">{isInfected ? 'The door creaks open…' : 'You found something…'}</span>
+        <span className="mansion-door-title">{title}</span>
         {forcedByLabel !== undefined && forcedByLabel !== '' && (
           <div className="mansion-door-forced" data-forced-by>{forcedByLabel}</div>
         )}
@@ -133,7 +153,7 @@ export function MansionReveal({
           )}
           {weapons !== undefined && weapons.length > 0 && (
             <div className="mansion-door-weapons" data-reveal-weapons>
-              <span className="mansion-door-weapons-label">Weapons used:</span>
+              <span className="mansion-door-weapons-label">{usedCardsLabel}</span>
               <div className="mansion-door-weapons-row">
                 {weapons.map((w, i) => (
                   <div className="mansion-door-weapon" key={`${w.id}-${i}`}>
@@ -144,7 +164,7 @@ export function MansionReveal({
             </div>
           )}
           <div
-            className={`mansion-door-card${isInfected && damage > 0 ? ' has-defeated-infected' : ''}`}
+            className={`mansion-door-card${isInfected && damage > 0 ? ' has-defeated-infected' : ''}${isAttack && targetDefeated ? ' has-defeated-target' : ''}`}
             key={`${def.id}-${index}`}
           >
             {/* The card starts FACE DOWN (the mansion-door back) and flips
@@ -155,7 +175,12 @@ export function MansionReveal({
                   className="mansion-door-art"
                   style={art !== undefined ? { backgroundImage: `url(${art})` } : undefined}
                 />
-                <CardView def={def} hideCost hp={hp} maxHp={hp} />
+                <CardView
+                  def={def}
+                  hideCost
+                  hp={isAttack ? targetHp ?? hp : hp}
+                  maxHp={isAttack ? targetMaxHp ?? hp : hp}
+                />
               </div>
               <div className="mansion-door-back">
                 <CardBack />

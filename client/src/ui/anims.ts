@@ -150,6 +150,26 @@ export function detectFreshExplores(prev: GameState, next: GameState): readonly 
 }
 
 /**
+ * The PvP attack actions that are NEW since `prev`, in log order. Mirrors
+ * `detectFreshExplores`: a bot stretch can arrive as one snapshot containing
+ * several attacks, and every viewer watches every attack resolve.
+ */
+export function detectFreshAttacks(prev: GameState, next: GameState): readonly { seq: number; action: Action & { type: 'attack' } }[] {
+  const prevLastSeq = prev.log[prev.log.length - 1]?.seq ?? 0;
+  const out: { seq: number; action: Action & { type: 'attack' } }[] = [];
+  for (let i = next.log.length - 1; i >= 0; i--) {
+    const entry = next.log[i];
+    if (entry === undefined) break;
+    if (entry.seq <= prevLastSeq) break;
+    if (entry.action.type === 'attack' && entry.action.seat !== undefined) {
+      out.push({ seq: entry.seq, action: entry.action });
+      if (out.length >= 8) break;
+    }
+  }
+  return out.reverse();
+}
+
+/**
  * The cards a single explore action revealed, in REVEAL ORDER (the order they
  * came out of the Mansion — top card first). A multi-explore
  * (`exploreCount > 1`), a CI-002 Crow chain or a MA-039/MA-072 event expansion
@@ -235,6 +255,62 @@ export function revealsForExplore(prev: GameState, next: GameState, action: Acti
         (revealOrder.get(a.instanceId) ?? Number.MAX_SAFE_INTEGER) -
         (revealOrder.get(b.instanceId) ?? Number.MAX_SAFE_INTEGER),
     );
+}
+
+/**
+ * One PvP attack, resolved into the fields the mansion-door battle line needs.
+ * The engine records `attackResult` on the logged action, so a bot stretch
+ * with several attacks reports each hit's exact damage / target Health rather
+ * than deriving it from the FINAL snapshot (which would smear later actions
+ * over earlier attacks). Older logs without that field fall back to the Health
+ * difference.
+ */
+export interface AttackReveal {
+  readonly attackerSeat: number;
+  readonly targetSeat: number;
+  readonly targetInstanceId: string;
+  readonly damage: number;
+  readonly targetHp: number;
+  readonly targetMaxHp: number;
+  readonly targetDefeated: boolean;
+  readonly counterDamage: number;
+  /** Weapon instance used, or the Infection cards an Infected Character spent. */
+  readonly usedCardIds: readonly string[];
+  readonly usedKind: 'weapon' | 'infection';
+}
+
+export function revealForAttack(
+  prev: GameState,
+  next: GameState,
+  action: Action & { type: 'attack' },
+): AttackReveal | null {
+  const targetBefore = prev.seats[action.targetSeat];
+  const targetAfter = next.seats[action.targetSeat];
+  if (targetAfter === undefined) return null;
+  const result = action.attackResult;
+  const targetHp = result?.targetHp ?? targetAfter.hp;
+  const damage = result?.damage
+    ?? Math.max(0, (targetBefore?.hp ?? targetAfter.hp) - targetAfter.hp);
+  const infectionIds = action.infectionCardIds ?? [];
+  const usedCardIds = infectionIds.length > 0
+    ? [...infectionIds]
+    : result?.usedWeaponId !== undefined
+      ? [result.usedWeaponId]
+      : action.weaponInstanceId !== undefined
+        ? [action.weaponInstanceId]
+        : [];
+  return {
+    attackerSeat: action.seat,
+    targetSeat: action.targetSeat,
+    targetInstanceId: targetAfter.characterInstanceId,
+    damage,
+    targetHp,
+    targetMaxHp: result?.targetMaxHp ?? targetAfter.maxHp,
+    targetDefeated: result?.targetDefeated ?? targetHp <= 0,
+    counterDamage: result?.counterDamage ?? 0,
+    usedCardIds,
+    usedKind: infectionIds.length > 0 ? 'infection' : 'weapon',
+  };
 }
 
 /**

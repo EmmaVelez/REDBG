@@ -1,4 +1,43 @@
 # HANDOFF — resume here
+## UI — MANSION-DOOR REVEAL REUSED FOR OUTBREAK PvP ATTACKS (2026-12-05)
+
+Manny: "reuse the reveal screen to show attack between infection and non
+infected characters and vice versa." Outbreak attacks used to resolve with
+only a log line; they now play the same battle-line overlay as an explore,
+with the ATTACKER's party and card(s) used on the left and the TARGET Character
+on the right (works for Infected -> non-Infected and non-Infected -> Infected).
+
+- **Engine (`types.ts`, `engine/actions.ts`):** the logged `attack` action
+  gains ENGINE-FILLED `attackResult` (`AttackResult`): `damage` (Health the
+  target lost), `targetHp`, `targetMaxHp`, `targetDefeated`, `counterDamage`
+  (the base-Damage hit back from a surviving Infected), and `usedWeaponId`
+  (recorded even when the action omitted `weaponInstanceId` and the engine
+  picked the first Weapon in hand). `recordAttackResult` writes it onto
+  `nextBase.log` before the post-attack state is built. The log is public, so
+  every viewer gets it; older logs fall back to the prev/next Health diff.
+- **Client `anims.ts`:** `detectFreshAttacks` mirrors `detectFreshExplores`
+  (a bot stretch can contain several attacks), and `revealForAttack` resolves
+  one attack into the reveal fields (target character instance, hit, target
+  HP, Weapon vs Infection-card payload).
+- **App/`MansionReveal`:** the reveal queue now merges fresh explores and
+  attacks in LOG order. The panel gained `kind="attack"`, `targetHp` /
+  `targetMaxHp` (Characters track current vs max Health), `targetDefeated`
+  (adds the damage shake via `.has-defeated-target`) and `usedCardsLabel`
+  ("Weapons used:" or "Infection cards:"). The attack header reads "Attack!" /
+  "The strike lands…"; result text reports "took N damage", "was downed!", and
+  the Infected counter-hit. Prompts for the viewing seat render inside the
+  panel for attacks too (Slough Armor / AC-012), and the panel locks while one
+  is open. A downed viewer still sees the hit before YOU DIED.
+- **Known limitation:** while a damage-reduction prompt (Slough Armor, AC-012)
+  is open the engine holds the target at pre-hit Health, so the reveal shows
+  the intended damage against the pre-hit gauge until the choice resolves.
+- **Tests:** `outbreak.test.ts` +1 (logged attack records the resolved hit and
+  the auto-picked Weapon). `ui/anims.test.ts` +4 (fresh attacks in log order,
+  recorded hit/weapon, infection-card payload, legacy HP-diff fallback).
+  `ui/ui.test.tsx` +2 (attack battle line, infection label + downed flash).
+  Full: game-core 118 files / 1756 tests, client 20 files / 325 tests, server
+  8 files / 118 tests; typecheck x3 clean.
+
 ## CARD (custom) — B4M-WE-002 Albert 01-R (fan weapon, prints WE-009) (2026-12-05)
 
 Manny's Albert 01-R: WEAPON, cost 70, Ammo Requirement 40, Damage 30,
