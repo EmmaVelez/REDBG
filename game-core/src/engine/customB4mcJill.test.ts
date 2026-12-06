@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerState, CardDef } from '../types';
 import { setup, startTurn } from './game';
@@ -100,6 +101,10 @@ describe('B4MC Jill Valentine data', () => {
 
   it('is not part of ALL_CARDS — the custom-card toggle is the only way in', () => {
     expect(ALL_CARDS.some(c => c.id === CH005)).toBe(false);
+  });
+
+  it('ships CARD-ART art for the client', () => {
+    expect(existsSync(`src/data/CARD-ART/${CH005.toUpperCase()}.png`)).toBe(true);
   });
 });
 

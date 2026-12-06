@@ -1,4 +1,21 @@
 # HANDOFF — resume here
+## ART — CH-005P Jill Valentine (pirate) card face restored (2026-12-05)
+
+`ch-005p` (official custom pirate Jill) had no CARD-ART file, so the client
+rendered the placeholder. The 2026-11-15 `CH-005P.png` was actually Sherry
+Birkin's scan and was renamed to `B4MC-CH-005.png` in `903c98e`, so pirate
+Jill's art never landed.
+
+- **Source:** Manny's 514x700 JPG scan (attached this session).
+- **Output:** `CARD-ART/CH-005P.png` — 320x448 P-mode, 109,040 bytes. Scaled
+  514x700 → 320x436 (LANCZOS), letterboxed 6px top/bottom on `#141414`,
+  quantized to 256 colours. This is the recipe recorded for this card in the
+  2026-11-15 CH-005 entry and matches the B4MC character-art convention.
+- **Test:** `engine/customB4mcJill.test.ts` now asserts the art file exists
+  (alongside the existing card-data tests).
+- **Client:** `client/src/ui/cardArt.ts` globs the directory at build time — no
+  manifest change. `CH-005P-<hash>.png` is emitted by `npm run build`.
+
 ## FLAGGED CHANGE — bot Explore pruning ON by default (2026-12-05) — MAY NEED UNDO
 
 Bot Explore enumeration is now **pruned by default** (`frontier`). This is a
