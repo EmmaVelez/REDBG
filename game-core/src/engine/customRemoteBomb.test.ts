@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerState } from '../types';
 import { setup } from './game';
@@ -128,6 +129,10 @@ describe('B4M-WE-001 Remote Bomb — data', () => {
     expect(CUSTOM_CARDS.some(c => c.id === ID)).toBe(true);
     expect(CUSTOM_CARDS.some(c => c.id === 'we-026')).toBe(false);
     expect(OUTBREAK_CARDS.find(c => c.id === 'we-026')?.name).toBe('Standard Sidearm');
+  });
+
+  it('ships CARD-ART art for the client', () => {
+    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.png`)).toBe(true);
   });
 });
 

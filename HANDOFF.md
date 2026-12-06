@@ -1,4 +1,23 @@
 # HANDOFF — resume here
+## ART — NYX + B4M-WE-001 Remote Bomb card faces added (2026-12-05)
+
+The last two cards without CARD-ART now have faces (Manny attached both scans
+this session). Both are custom-toggle-only cards.
+
+- **`CARD-ART/NYX-001.png`** — 320x435 P-mode, 99,187 bytes. Full 827x1125
+  scan scaled to 320x435 (LANCZOS), quantized to 256 colours; matches the
+  `MX-001.png` (custom Infected) convention exactly, including the scan's thin
+  black side bars.
+- **`CARD-ART/B4M-WE-001.png`** — 320x456 P-mode, 113,208 bytes. 750x1050
+  scan scaled to 320x448 (LANCZOS) and letterboxed 4px top/bottom on
+  `#141414`, quantized to 256 colours; matches the `WE-001..003` weapon-art
+  size (320x456).
+- **Tests:** `engine/customRemoteBomb.test.ts` now asserts the Remote Bomb art
+  exists; new `engine/customNyx.test.ts` covers the NYX print values, the
+  MA-025 collision, custom-toggle membership and art existence.
+- **Client:** the Vite glob needs no manifest change; `npm run build` emits
+  both files.
+
 ## ART — CH-005P Jill Valentine (pirate) card face restored (2026-12-05)
 
 `ch-005p` (official custom pirate Jill) had no CARD-ART file, so the client
@@ -198,9 +217,10 @@ not to use it this turn. In that case, do not Discard it at the end of your turn
   after Explore, Jill L2 + Grenade Launcher discard, non-holdable weapon
   rejected. `ui.test.tsx` (+2) covers the "Other actions" hold button, the
   picker's `held` flag and the must-use note.
-- **Art: PENDING.** The scan was not attached to this session. Drop it at
-  `game-core/src/data/CARD-ART/B4M-WE-001.png` (~320px wide, letterboxed on
-  `#141414` if the ratio differs) and run the client build to hash it in.
+- **Art:** `CARD-ART/B4M-WE-001.png` (320x456 P-mode, 113,208 bytes). 750x1050
+  scan scaled to 320x448 (LANCZOS) and letterboxed 4px top/bottom on
+  `#141414`, quantized to 256 colours — the weapon-art convention used by
+  `WE-001..003`. Added 2026-12-05.
 
 ## MOBILE UI — smaller card faces + long-press to read a card (2026-12-01)
 
