@@ -71,6 +71,18 @@ export const CUSTOM_STARTING_INVENTORIES: ReadonlyArray<CustomStartingInventoryE
   { characterId: 'ch-049', cards: [{ cardId: 'am-010', count: 7 }, { cardId: 'am-020', count: 1 }, { cardId: 'we-047', count: 2 }], useMercenariesAmmo: true },
   { characterId: 'ch-050', cards: [{ cardId: 'am-010', count: 5 }, { cardId: 'am-020', count: 1 }, { cardId: 'ac-025', count: 1 }, { cardId: 'we-044', count: 2 }, { cardId: 'ac-041', count: 1 }], useMercenariesAmmo: true },
   { characterId: 'ch-051', cards: [{ cardId: 'am-010', count: 7 }, { cardId: 'am-020', count: 1 }, { cardId: 'we-046', count: 1 }, { cardId: 'we-045', count: 1 }], useMercenariesAmmo: true },
+
+  // PR-001 through PR-010 (custom fan characters from RESchar.pdf)
+  { characterId: 'pr-001', cards: [{ cardId: 'we-013', count: 1 }, { cardId: 'we-004', count: 2 }, { cardId: 'am-010', count: 7 }] },
+  { characterId: 'pr-002', cards: [{ cardId: 'we-003', count: 2 }, { cardId: 'we-004', count: 2 }, { cardId: 'it-003', count: 1 }, { cardId: 'am-010', count: 5 }] },
+  { characterId: 'pr-003', cards: [{ cardId: 'it-001', count: 2 }, { cardId: 'ac-026', count: 1 }, { cardId: 'ac-029', count: 1 }, { cardId: 'am-010', count: 6 }] },
+  { characterId: 'pr-004', cards: [{ cardId: 'ac-030', count: 1 }, { cardId: 'we-026', count: 2 }, { cardId: 'am-020', count: 1 }, { cardId: 'am-010', count: 6 }] },
+  { characterId: 'pr-005', cards: [{ cardId: 'ac-040', count: 1 }, { cardId: 'ac-041', count: 1 }, { cardId: 'we-032', count: 2 }, { cardId: 'am-010', count: 6 }] },
+  { characterId: 'pr-006', cards: [{ cardId: 'ac-039', count: 1 }, { cardId: 'ac-037', count: 1 }, { cardId: 'it-003', count: 1 }, { cardId: 'we-038', count: 1 }, { cardId: 'am-010', count: 6 }] },
+  { characterId: 'pr-007', cards: [{ cardId: 'we-038', count: 1 }, { cardId: 'am-020', count: 2 }, { cardId: 'ac-037', count: 1 }, { cardId: 'am-010', count: 6 }] },
+  { characterId: 'pr-008', cards: [{ cardId: 'ac-006', count: 1 }, { cardId: 'ac-003', count: 1 }, { cardId: 'we-009', count: 2 }, { cardId: 'it-003', count: 1 }, { cardId: 'ac-009', count: 1 }, { cardId: 'am-010', count: 4 }] },
+  { characterId: 'pr-009', cards: [{ cardId: 'am-005', count: 7 }, { cardId: 'we-050', count: 2 }, { cardId: 'we-043', count: 1 }, { cardId: 'ac-051', count: 1 }], useMercenariesAmmo: true },
+  { characterId: 'pr-010', cards: [{ cardId: 'we-050', count: 3 }, { cardId: 'we-049', count: 1 }, { cardId: 'ac-046', count: 2 }, { cardId: 'am-005', count: 4 }], useMercenariesAmmo: true },
 ];
 
 /**
