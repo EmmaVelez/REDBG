@@ -1092,7 +1092,7 @@ describe('ActionBar (T07)', () => {
     expect(offline).not.toContain('app-room');
   });
 
-  it('shows the turn number and the total decorations held by every player', () => {
+  it('shows the turn number and only the viewing player\'s obtained decorations', () => {
     const base = twoPlayerState();
     const state: GameState = {
       ...base,
@@ -1103,8 +1103,8 @@ describe('ActionBar (T07)', () => {
     expect(html).toContain('data-stat="turn"');
     expect(html).toMatch(/data-stat="turn"[^>]*>.*?<strong>9<\/strong>/);
     expect(html).toContain('data-stat="decorations"');
-    // 6 + 4 across both seats, not just the viewing player's 6
-    expect(html).toMatch(/data-stat="decorations"[^>]*>.*?<strong>10<\/strong>/);
+    // The viewing player's 6, NOT the 6 + 4 table sum.
+    expect(html).toMatch(/data-stat="decorations"[^>]*>.*?<strong>6<\/strong>/);
   });
 
   it('puts the character/partner cards and the deck/hand/discard between the stats and the buttons', () => {

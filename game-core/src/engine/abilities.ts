@@ -1387,6 +1387,7 @@ export function queueAc012Prompt(
   loss: number,
   cardId: string,
   targetSeat: number,
+  killerSeat?: number,
 ): GameState {
   return {
     ...state,
@@ -1395,7 +1396,14 @@ export function queueAc012Prompt(
       seat,
       text: `Discard Struggle for Survival to set this weapon's damage to 0?`,
       options: ['Set damage to 0', 'Decline'],
-      payload: { kind: 'ac012Struggle', loss: String(loss), amount: String(loss), instanceId: cardId, targetSeat: String(targetSeat) },
+      payload: {
+        kind: 'ac012Struggle',
+        loss: String(loss),
+        amount: String(loss),
+        instanceId: cardId,
+        targetSeat: String(targetSeat),
+        ...(killerSeat !== undefined ? { killerSeat: String(killerSeat) } : {}),
+      },
     }],
   };
 }
@@ -1414,6 +1422,7 @@ export function queueSloughArmorPrompt(
   loss: number,
   amount: number,
   armorId: string,
+  killerSeat?: number,
 ): GameState {
   return {
     ...state,
@@ -1422,7 +1431,13 @@ export function queueSloughArmorPrompt(
       seat,
       text: `Discard the Slough Armor to reduce this attack by ${amount}?`,
       options: [`Reduce by ${amount}`, 'Decline'],
-      payload: { kind: 'sloughArmor', loss: String(loss), amount: String(amount), instanceId: armorId },
+      payload: {
+        kind: 'sloughArmor',
+        loss: String(loss),
+        amount: String(amount),
+        instanceId: armorId,
+        ...(killerSeat !== undefined ? { killerSeat: String(killerSeat) } : {}),
+      },
     }],
   };
 }

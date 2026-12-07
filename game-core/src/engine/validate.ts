@@ -96,6 +96,118 @@ function usableDueHeldWeaponIds(state: GameState, seat: number): readonly string
   });
 }
 
+/**
+ * The EXPLORE weapon rules, mirrored for Outbreak attacks ("the attack
+ * resolves identically to an explore"): every weapon must be usable this turn,
+ * the whole set is priced with the ability-aware Ammo Requirement, and
+ * X-ammo/Blowback/Sniper/held-Bomb restrictions apply. Keep this in step with
+ * the `explore` case below. Returns the reason (unprefixed) the set is
+ * illegal, or null.
+ */
+function validateExploreStyleWeaponSet(
+  state: GameState,
+  selection: {
+    readonly seat: number;
+    readonly weapons: readonly string[];
+    readonly ammoByWeapon?: Readonly<Record<string, number>>;
+    readonly discardedPistols?: readonly string[];
+    readonly leader?: 'main' | 'partner';
+  },
+  player: GameState['seats'][number],
+): { ok: false; reason: string } | null {
+  const leader: 'main' | 'partner' = selection.leader === 'partner' ? 'partner' : 'main';
+  if (leader === 'partner' && player.partnerInstanceId === undefined) {
+    return { ok: false, reason: 'no partner' };
+  }
+  const leaderAbils = leaderAbilities(state, selection.seat, leader);
+  if (leaderAbils.some(a => a.kind === 'cannotUseWeapons')) {
+    return { ok: false, reason: 'cannot use weapons' };
+  }
+  if (selection.weapons.length > 1 && leaderAbils.some(a => a.kind === 'singleWeaponLimiter')) {
+    return { ok: false, reason: 'single weapon limiter' };
+  }
+  const heldDue = usableDueHeldWeaponIds(state, selection.seat);
+  for (const heldId of heldDue) {
+    if (!selection.weapons.includes(heldId)) {
+      return { ok: false, reason: `must use the held Weapon first: ${heldId}` };
+    }
+  }
+  const costCap = weaponCostCap(leaderAbils);
+  if (costCap !== undefined && selection.weapons.some(id => (cardDef(state, id)?.cost ?? 0) >= costCap)) {
+    return { ok: false, reason: 'weapon cost cap' };
+  }
+  for (const weaponId of selection.weapons) {
+    const uses = selection.weapons.filter(id => id === weaponId).length;
+    if (!canUseWeaponTimes(state, selection.seat, weaponId, uses)) {
+      return { ok: false, reason: `weapon already used: ${weaponId}` };
+    }
+  }
+  for (const weaponId of selection.weapons) {
+    // B4M-WE-001 Remote Bomb held into the Play Area THIS turn was explicitly
+    // not used this turn, so it cannot be fired either.
+    const heldTurn = player.heldWeaponTurns?.[weaponId];
+    if (heldTurn !== undefined && heldTurn >= state.turnNumber) {
+      return { ok: false, reason: 'this Weapon is held until next turn' };
+    }
+    if (!player.hand.includes(weaponId) && !canReuseWeapon(state, selection.seat, weaponId) && !isPartnerWeapon(state, selection.seat, weaponId) && !canPlayFromDiscard(state, selection.seat, weaponId)) {
+      return { ok: false, reason: `weapon not in hand: ${weaponId}` };
+    }
+    if (isPartnerWeapon(state, selection.seat, weaponId) && remainingWeaponUses(state, selection.seat, weaponId) < 1) {
+      return { ok: false, reason: `weapon already used: ${weaponId}` };
+    }
+    const weaponCardDef = cardDef(state, weaponId);
+    if (weaponCardDef === undefined) {
+      return { ok: false, reason: `unknown weapon: ${weaponId}` };
+    }
+    if (weaponCardDef.type !== 'weapon') {
+      return { ok: false, reason: `not a weapon: ${weaponId}` };
+    }
+    const zoeyBan = seatAbilities(state, selection.seat).some(x =>
+      x.kind === 'cannotUseWeaponTag'
+        ? effectiveWeaponTags(state, selection.seat, weaponId).includes(x.tag)
+        : false);
+    if (zoeyBan) {
+      return { ok: false, reason: `Zoey cannot use this weapon (${weaponCardDef.name ?? weaponId})` };
+    }
+  }
+  const sniperIds = selection.weapons.filter(id =>
+    cardDef(state, id)?.weaponEffects?.some(e => e.kind === 'cannotUseWithNonExplosiveWeapons') === true);
+  if (sniperIds.length > 0) {
+    const illegalCompanion = selection.weapons.some(id =>
+      !sniperIds.includes(id)
+        && (cardDef(state, id)?.weaponTags ?? []).includes('explosive') === false);
+    if (illegalCompanion) {
+      return { ok: false, reason: 'Semi-Auto Sniper Rifle cannot be used with other non-Explosive weapons' };
+    }
+  }
+  const allocationError = xAmmoAllocationError(state, selection.weapons, selection.ammoByWeapon);
+  if (allocationError !== null) {
+    return { ok: false, reason: allocationError };
+  }
+  const requiredAmmo = requiredAmmoForExplore(state, selection.seat, selection.weapons, leaderAbils, selection.ammoByWeapon);
+  if (player.turnAmmo < requiredAmmo) {
+    return { ok: false, reason: 'insufficient ammo' };
+  }
+  const blowbackArmed = selection.weapons.some(id =>
+    cardDef(state, id)?.weaponEffects?.some(e => e.kind === 'discardPistolsForDamage') === true);
+  for (const pid of selection.discardedPistols ?? []) {
+    if (!player.hand.includes(pid)) {
+      return { ok: false, reason: `discarded Pistol not in hand: ${pid}` };
+    }
+    const pdef = cardDef(state, pid);
+    if (pdef?.type !== 'weapon' || !(pdef.weaponTags ?? []).includes('pistol')) {
+      return { ok: false, reason: `not a Pistol card: ${pid}` };
+    }
+    if (selection.weapons.includes(pid)) {
+      return { ok: false, reason: `cannot discard a weapon being used: ${pid}` };
+    }
+  }
+  if (!blowbackArmed && (selection.discardedPistols ?? []).length > 0) {
+    return { ok: false, reason: 'no Blowback Pistol in use' };
+  }
+  return null;
+}
+
 export function validateAction(state: GameState, action: Action): ValidationResult {
   const player = 'seat' in action ? state.seats[action.seat] : undefined;
 
@@ -510,12 +622,14 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (player.cannotAttackSeatNextTurn === action.targetSeat) {
         return { ok: false, reason: 'attack: Drag prevents attacking back' };
       }
+      const weapons = action.weapons ?? (action.weaponInstanceId !== undefined ? [action.weaponInstanceId] : []);
       if (player.isInfectedCharacter === true) {
         // Infected Characters attack with Infection cards only — never weapons
-        // (stated ruling).
-        if (action.weaponInstanceId !== undefined) {
+        // (stated ruling). Infection cards are their Weapon cards: any number
+        // may be selected and they all resolve at once.
+        if (weapons.length > 0 || action.weaponInstanceId !== undefined) {
           return { ok: false, reason: 'attack: infected characters attack with infection cards, not weapons' };
-        }        // Only Infected Characters may use Infection cards, and only from hand.
+        }
         for (const iid of action.infectionCardIds ?? []) {
           const idef = cardDef(state, iid);
           if (idef === undefined || !idef.id.startsWith('in-')) {
@@ -530,24 +644,18 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if ((action.infectionCardIds ?? []).length > 0) {
         return { ok: false, reason: 'attack: only infected characters use infections' };
       }
-      const attackWeaponId = action.weaponInstanceId
-        ?? player.hand.find(id => cardDef(state, id)?.type === 'weapon');
-      if (attackWeaponId === undefined) {
-        return { ok: false, reason: 'attack: no weapon' };
-      }
-      const attackWeaponDef = cardDef(state, attackWeaponId);
-      if (attackWeaponDef === undefined || attackWeaponDef.type !== 'weapon') {
-        return { ok: false, reason: 'attack: not a weapon' };
-      }
-      // B4M-WE-001 Remote Bomb held into the Play Area THIS turn was explicitly
-      // not used this turn (the card's own choice), so it cannot be fired
-      // either — not just excluded from Explore.
-      const heldTurn = player.heldWeaponTurns?.[attackWeaponId];
-      if (heldTurn !== undefined && heldTurn >= state.turnNumber) {
-        return { ok: false, reason: 'attack: this Weapon is held until next turn' };
-      }
-      if (player.turnAmmo < (attackWeaponDef.ammoReq ?? 0)) {
-        return { ok: false, reason: 'attack: insufficient ammo' };
+      // Non-Infected attacks select Weapons exactly like an explore and are
+      // priced by the same ability-aware Ammo Requirement. Zero Weapons is a
+      // legal unarmed attack (the rulebook lets an explore declare none).
+      const weaponError = validateExploreStyleWeaponSet(state, {
+        seat: action.seat,
+        weapons,
+        ...(action.ammoByWeapon !== undefined ? { ammoByWeapon: action.ammoByWeapon } : {}),
+        ...(action.discardedPistols !== undefined ? { discardedPistols: action.discardedPistols } : {}),
+        ...(action.leader !== undefined ? { leader: action.leader } : {}),
+      }, player);
+      if (weaponError !== null) {
+        return { ok: false, reason: `attack: ${weaponError.reason}` };
       }
       return { ok: true };
 

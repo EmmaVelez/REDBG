@@ -1,4 +1,89 @@
 # HANDOFF — resume here
+## OUTBREAK INFECTED PLAYER CHARACTERS DIE PERMANENTLY AT 0 HEALTH (2026-12-07)
+
+Manny: infected player Characters are NOT downed when their Health reaches 0;
+they are killed permanently. Printed rule (RE3 rulebook, Infected Characters):
+"If an Infected Character dies, that Infected Character's Player is now out of
+the game." A normal Character still turns face down / revives at -20 max Health.
+
+- **Engine (`engine/actions.ts`):** `applyDownedHooks` is the choke point every
+  damage source runs through. It now branches first on
+  `seat.isInfectedCharacter === true`: instead of `flipDown`, the seat becomes
+  `hp: 0, downed: false, dead: true, pendingReanimate: undefined`. Dead is
+  permanent — no revive turn, no "Becoming the Infected" reanimation (the
+  level-10 path already excludes infected seats). The seat keeps its hand /
+  discard / inventory / attached cards, matching Permanently Defeated ("keep
+  all cards you have Gained ... until the game is over").
+- **Held-damage windows:** `settleHeldDamageLoss` (the shared tail for Slough
+  Armor IN-004, Kevlar Jacket MA-054o, Jill/Hunk/Wesker/Chris prompt losses)
+  applies the same permanent kill when the settled loss is lethal, so declining
+  a reduction prompt can never leave an infected target face down.
+- **Counter-hit:** `targetSurvives` is still computed from the resolved hit, so
+  a killed Infected does not strike back.
+- **Tests:** `outbreak.test.ts` new describe (3): lethal attack leaves
+  dead/not-downed and takes no counter-hit; the dead seat never revives on its
+  turn and keeps its cards; declining Slough Armor on a lethal hit kills it.
+- **Trophy transfer (wired):** the printed rule ALSO says the killer takes the
+  highest-Decoration Infected attached to the dead Infected and adds its value
+  to their total. `transferKillerTrophy` moves that trophy instance to the
+  killer's `attached` and MOVES the value: victim `decorations` -= value,
+  killer `decorations` += value. The engine already banked the value at attach
+  time, so adding it again would double count; the ActionBar table total is
+  unchanged. A direct lethal attack transfers in the attack reducer; a held
+  window (Slough Armor / AC-012) carries `killerSeat` in its prompt payload and
+  transfers in `settleHeldDamageLoss` (`cur.dead` guard stops a second queued
+  window from re-settling and stealing a second trophy). Tests in
+  `outbreak.test.ts`: highest-only moves (1★ stays, 3★ goes), value moves not
+  double-adds (table total constant), and the Slough decline path transfers.
+- **ActionBar stat (`client/src/ui/ActionBar.tsx`):** the ★ chip now shows the
+  viewing player's own obtained decorations (`player.decorations`), not the sum
+  across every seat. Title is "Total decorations obtained by this player";
+  `ui.test.tsx` asserts the seat-0 value (6) instead of the 6+4 table total.
+
+### ATTACKS NOW RESOLVE EXACTLY LIKE EXPLORES (2026-12-07)
+
+Manny: "the current implementation of attacks ... is wrong, it should function
+identically to exploring — the player selects what weapons and ammo
+requirements are checked ... infections cards should be treated like weapon
+cards for the infected player ... attack with all of them at once."
+
+- **Action (`types.ts`):** `attack` gained `weapons`, `ammoByWeapon`,
+  `discardedPistols`, `leader` (the explore fields). `weaponInstanceId` remains
+  as the legacy single-Weapon form. `AttackResult` gained `usedWeaponIds` and
+  `usedInfectionCardIds`; `usedWeaponId` is still written for a one-Weapon hit.
+- **Validation (`engine/validate.ts`):** new `validateExploreStyleWeaponSet`
+  applies the explore weapon rules to attacks: cannotUseWeapons,
+  singleWeaponLimiter, mandatory held Remote Bomb, weaponCostCap,
+  canUseWeaponTimes, hand/reuse/Partner/discard zones, type weapon, Zoey tag
+  ban, Sniper non-Explosive restriction, X-ammo allocations, ability-aware
+  `requiredAmmoForExplore`, Blowback Pistol discards. Zero Weapons is a legal
+  unarmed attack (like an unarmed explore). Infected attackers still use
+  Infection cards only, any number at once.
+- **Reducer (`engine/actions.ts`):** the human branch now prices the whole set
+  with `requiredAmmoForExplore`, deals `exploreDamage(...)` + CH-030-style base
+  Damage + Blowback bonus, and disposes of the weapons exactly like an explore
+  (hand -> Play Area, explosives trash/discard, Kukri from discard, WE-030
+  ammo, `trashAfterUse`, held Bomb). `exploresLeft` pays 1 and adds
+  `grantedExploresFor(weapons)`. Infected attackers sum base + EVERY selected
+  Infection card and resolve every card effect.
+- **Weapon reuse (`engine/weaponReuse.ts`, `applyWeaponTypeTracking`):** an
+  attack log counts as a weapon USE (per-turn caps, Leon L2) and records the
+  weapon types used this turn.
+- **Enumeration/UI:** `enumerate.ts` generates attack actions from the same
+  explore combo/allocation/leader set; an Infected attacker gets ONE attack
+  holding every Infection card in hand. `ActionBar` treats `attack` as
+  UI-handled: attack target buttons reuse the normal explore weapon picker,
+  and an Infected attacker gets an Infection-card checkbox list (all checked by
+  default) plus per-target Attack buttons.
+- **Tests:** `outbreak.test.ts` +4 (multi-Weapon combined Ammo/damage/disposal,
+  Leon L1 ammo discount in attacks, all Infection cards at once, bot combined
+  attack); `ActionBarPrompts.test.tsx` attack target button + infected
+  pre-selected list. Legacy `weaponInstanceId` test calls still pass.
+- **Known gap:** `exploreDamage` (the shared preview/resolver) does not include
+  a few explore-only damage terms (`pendingSkillDamage`, Maze penalty,
+  greenhouse bonus, `firstExploreDamageBonus`), so those niche modifiers do not
+  apply to attacks yet.
+
 ## UI — MANSION-DOOR REVEAL REUSED FOR OUTBREAK PvP ATTACKS (2026-12-05)
 
 Manny: "reuse the reveal screen to show attack between infection and non

@@ -30,8 +30,9 @@ export interface ActionBarStatsProps {
 
 /**
  * The action bar's stat chips: the viewing player's per-turn numbers, then the
- * game-level counters (turn, total decorations) and finally the room code and
- * connection status, which used to sit in the dock's lower-right corner.
+ * game-level counters (turn, this player's obtained decorations) and finally
+ * the room code and connection status, which used to sit in the dock's
+ * lower-right corner.
  */
 export function ActionBarStats({ hp, maxHp, gold, ammo, actions, buys, skillSystem = false, xp = 0, turn, decorations, roomCode = null, status }: ActionBarStatsProps): JSX.Element {
   return (
@@ -49,7 +50,7 @@ export function ActionBarStats({ hp, maxHp, gold, ammo, actions, buys, skillSyst
         <span
           className="action-stat action-stat-decorations"
           data-stat="decorations"
-          title="Total decorations held by all players"
+          title="Total decorations obtained by this player"
         >
           ★ <strong>{decorations}</strong>
         </span>

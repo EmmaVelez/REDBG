@@ -152,7 +152,7 @@ describe('ActionBar prompt panel', () => {
 });
 
 describe('ActionBar unhandled actions fallback', () => {
-  it('renders Outbreak attack actions as buttons', () => {
+  it('renders Outbreak attack targets as buttons that reuse the weapon picker', () => {
     const scenarioDef = SCENARIOS.find(s => s.id === 'outbreak');
     const base = startTurn(setup(
       { seed: 11, players: [
@@ -174,8 +174,47 @@ describe('ActionBar unhandled actions fallback', () => {
       seats: base.seats.map((p, i) => (i === 0 ? { ...p, hand: [knifeId, ...p.hand] } : p)),
     };
     const html = renderToStaticMarkup(<ActionBar state={s} seat={0} onAction={() => {}} />);
-    expect(html).toContain('Other actions');
-    expect(html).toContain('Attack Bot with Combat Knife');
+    // The attack is a dedicated target button using the SAME selected weapons
+    // as the explore picker, not a generic "Other actions" row.
+    expect(html).toContain('data-attack-foot');
+    expect(html).toContain('data-attack-button="1"');
+    expect(html).toContain('Attack Bot');
+  });
+
+  it('offers every Infection card in an Infected attacker\'s hand, all pre-selected', () => {
+    const scenarioDef = SCENARIOS.find(s => s.id === 'outbreak');
+    const base = startTurn(setup(
+      { seed: 11, players: [{ name: 'Me', controller: 'human' }, { name: 'Bot', controller: 'human' }], scenario: 'outbreak' },
+      cardsForScenario('outbreak'),
+      pilesForScenario('outbreak'),
+      (scenarioDef as { mansionCards?: readonly { cardId: string; count: number }[] } | undefined)?.mansionCards,
+    ));
+    const cards = { ...base.cards };
+    for (const id of ['in-001#z1', 'in-006#z2', 'ch-033#z3']) {
+      cards[id] = { instanceId: id, cardId: id.split('#')[0]!, location: { zone: 'hand', index: 0 } };
+    }
+    const s: GameState = {
+      ...base,
+      cards,
+      seats: base.seats.map((p, i) => (i === 0
+        ? {
+            ...p,
+            isInfectedCharacter: true as const,
+            characterInstanceId: 'ch-033#z3',
+            hand: ['in-001#z1', 'in-006#z2'],
+            exploresLeft: 1,
+          }
+        : p)),
+    };
+    const html = renderToStaticMarkup(<ActionBar state={s} seat={0} onAction={() => {}} />);
+    expect(html).toContain('data-attack-picker');
+    expect(html).toContain('data-attack-option="in-001#z1"');
+    expect(html).toContain('data-attack-option="in-006#z2"');
+    // One attack plays every eligible Infection card: all boxes start checked.
+    expect(html.match(/data-attack-option=/g)?.length).toBe(2);
+    expect(html.match(/checked=""/g)?.length).toBe(2);
+    expect(html).toContain('Attack Bot');
+    expect(html).toContain('2 infection cards');
   });
 
   it('renders one guided Attach to partner button for a human seat', () => {

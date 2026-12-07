@@ -1625,13 +1625,20 @@ export interface AttackResult {
    *  still open — the amount is held until the choice is answered). */
   readonly targetHp: number;
   readonly targetMaxHp: number;
-  /** True when the hit reduced the target to 0 Health (it is downed). */
+  /** True when the hit reduced the target to 0 Health (a normal Character is
+   *  downed; an Infected Character is killed permanently). */
   readonly targetDefeated: boolean;
   /** Damage the attacker took back from a surviving Infected Character. */
   readonly counterDamage: number;
-  /** The Weapon actually used when the action omitted `weaponInstanceId`
-   *  (the engine falls back to the first Weapon in hand). */
+  /** The single Weapon of a legacy one-Weapon attack (`weaponInstanceId`).
+   *  New attacks record the full list in `usedWeaponIds`. */
   readonly usedWeaponId?: string;
+  /** Every Weapon selected for this attack, in use order (an explore-style
+   *  attack can use several). Infected attackers list their Infection cards
+   *  through `usedInfectionCardIds` instead. */
+  readonly usedWeaponIds?: readonly string[];
+  /** Infection cards an Infected attacker spent on this attack (all at once). */
+  readonly usedInfectionCardIds?: readonly string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -1645,10 +1652,14 @@ export type Action =
   | { readonly type: "playAmmo"; readonly seat: number; readonly instanceId: string } 
   | { readonly type: "explore"; readonly seat: number; readonly weapons: readonly string[]; readonly exploreCount: number; readonly ammoByWeapon?: Readonly<Record<string, number>>; readonly discardedPistols?: readonly string[]; readonly leader?: "main" | "partner"; /** FCH-008 Sherry: the seat whose ability forced this explore (absent for a normal explore). */ readonly forcedBy?: number; /** ENGINE-FILLED, never client-sent: the instance ids this explore revealed, in reveal order. A CI-002 Crow chain or a MA-039 / MA-072 expansion reveals more cards than `exploreCount`, and the client cannot recover the extra ones from the deck diff — returned cards are shuffled back in, so they look like ordinary deck cards. Absent on logs written before this field existed (the client falls back to the top-`exploreCount` prefix). */ readonly revealedInstanceIds?: readonly string[] }
   /** Outbreak: spend 1 Explore to Attack another Character (instead of
-   *  revealing the Mansion). Non-Infected attackers must name a weapon.
-   *  Infected attackers deal their base Damage.
+   *  revealing the Mansion). Resolves exactly like an explore — the attacker
+   *  selects any legal Weapon set (`weapons`, `ammoByWeapon`,
+   *  `discardedPistols`) and pays the ability-aware Ammo Requirement. Infected
+   *  attackers instead select Infection cards (`infectionCardIds`) as their
+   *  "Weapons" and deal them all at once, plus their base Damage.
+   *  `weaponInstanceId` is the legacy single-Weapon form, still accepted.
    */
-  | { readonly type: "attack"; readonly seat: number; readonly targetSeat: number; readonly weaponInstanceId?: string; readonly infectionCardIds?: readonly string[]; /** ENGINE-FILLED, never client-sent: the resolved hit, for the client's battle reveal. */ readonly attackResult?: AttackResult }
+  | { readonly type: "attack"; readonly seat: number; readonly targetSeat: number; readonly weapons?: readonly string[]; readonly ammoByWeapon?: Readonly<Record<string, number>>; readonly discardedPistols?: readonly string[]; readonly leader?: "main" | "partner"; readonly weaponInstanceId?: string; readonly infectionCardIds?: readonly string[]; /** ENGINE-FILLED, never client-sent: the resolved hit, for the client's battle reveal. */ readonly attackResult?: AttackResult }
     | { readonly type: "playWeapon"; readonly seat: number; readonly instanceId: string } // move weapon from hand to play area for later explore
   | { readonly type: "buy"; readonly seat: number; readonly pileId: string; readonly instanceId?: string }
   | { readonly type: "useCharacterAbility"; readonly seat: number; readonly abilityIndex: number; readonly character?: "main" | "partner"; /** Aya Brea L2: the id of the OTHER character whose ability this seat is borrowing. */

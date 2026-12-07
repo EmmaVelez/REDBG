@@ -291,14 +291,12 @@ export function revealForAttack(
   const targetHp = result?.targetHp ?? targetAfter.hp;
   const damage = result?.damage
     ?? Math.max(0, (targetBefore?.hp ?? targetAfter.hp) - targetAfter.hp);
-  const infectionIds = action.infectionCardIds ?? [];
-  const usedCardIds = infectionIds.length > 0
-    ? [...infectionIds]
-    : result?.usedWeaponId !== undefined
+  const infectionIds = action.infectionCardIds ?? result?.usedInfectionCardIds ?? [];
+  const weaponIds = result?.usedWeaponIds
+    ?? (result?.usedWeaponId !== undefined
       ? [result.usedWeaponId]
-      : action.weaponInstanceId !== undefined
-        ? [action.weaponInstanceId]
-        : [];
+      : action.weapons ?? (action.weaponInstanceId !== undefined ? [action.weaponInstanceId] : []));
+  const usedCardIds = infectionIds.length > 0 ? [...infectionIds] : [...weaponIds];
   return {
     attackerSeat: action.seat,
     targetSeat: action.targetSeat,

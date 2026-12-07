@@ -30,7 +30,7 @@ import { HoverCard } from './HoverCard';
  *  ActionBar so no legal action is ever unreachable — currently Outbreak
  *  `attack` and Alliance `attachToPartner`. */
 const UI_HANDLED_ACTION_TYPES = new Set<Action['type']>([
-  'playActionCard', 'playItem', 'playAmmo', 'explore', 'buy',
+  'playActionCard', 'playItem', 'playAmmo', 'explore', 'attack', 'buy',
   'useCharacterAbility', 'useWeaponAbility', 'moveXp', 'useSkill',
   'removeAttachedItem', 'endTurn', 'chooseOption',
   // Alliance attach: humans get ONE guided `attachToPartnerStart` button that
@@ -186,6 +186,32 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
   // one allocator, and its allocation applies to every use).
   const selectedXWeapons = weaponOptions.filter(o => o.xAmmo && selected.includes(o.instanceId));
   const canExplore = explores.length > 0 && prompt === undefined;
+  // Outbreak: legal attack targets. The attack resolves with the SAME weapon
+  // selection as an explore (or, for an Infected attacker, the selected
+  // Infection cards treated as Weapons), so one picker drives both actions.
+  const attackTargets = [...new Set(
+    legal
+      .filter((a): a is Extract<Action, { type: 'attack' }> => a.type === 'attack' && a.seat === seat)
+      .map(a => a.targetSeat),
+  )].sort((a, b) => a - b);
+  const infectedAttacker = state.seats[seat]?.isInfectedCharacter === true;
+  const infectionOptions = infectedAttacker
+    ? (state.seats[seat]?.hand ?? []).filter(id => state.cards[id]?.cardId.startsWith('in-'))
+    : [];
+  const [selectedInfections, setSelectedInfections] = useState<readonly string[]>(() => infectionOptions);
+  const infectionKey = infectionOptions.join(',');
+  useEffect(() => {
+    // All eligible Infection cards are selected by default: one attack plays
+    // every Infection card in hand at once.
+    setSelectedInfections(infectionOptions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [infectionKey]);
+  const canAttack = attackTargets.length > 0 && prompt === undefined;
+  const toggleInfection = (instanceId: string): void => {
+    setSelectedInfections(prev => (prev.includes(instanceId)
+      ? prev.filter(id => id !== instanceId)
+      : [...prev, instanceId]));
+  };
   const exploreCounts = exploreCountOptions(state, seat, selected);
   // Explores the selected weapons grant this turn (Pump-Action Shotgun et al.) —
   // they can be spent in THIS explore (revealing that many cards at once) or
@@ -328,13 +354,18 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
   // ability/item/extra action). Its header names that decision.
   const decisionTitle = prompts.length > 0
     ? 'Resolve'
-    : canExplore
-      ? (pickerOpen ? 'Explore · Choose your weapons' : 'Explore')
-      : 'Actions';
+    : infectedAttacker && canAttack
+      ? 'Attack'
+      : canExplore
+        ? (pickerOpen ? 'Explore · Choose your weapons' : 'Explore')
+        : canAttack
+          ? 'Attack'
+          : 'Actions';
   const hasError = lastError !== undefined && lastError !== null && lastError !== '';
   const showDecisionCard = !cardHidden
     && (prompts.length > 0
       || canExplore
+      || canAttack
       || abilities.length > 0
       || weaponAbilities.length > 0
       || attachedItems.length > 0
@@ -355,7 +386,7 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
             skillSystem={state.skillSystem}
             xp={player.xp ?? 0}
             turn={state.turnNumber}
-            decorations={state.seats.reduce((sum, s) => sum + s.decorations, 0)}
+            decorations={player.decorations}
             roomCode={roomCode}
             status={status}
           />
@@ -514,6 +545,37 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
                           {extraLabel(a)}
                         </ActionButton>
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {canAttack && infectedAttacker && (
+                  <div className="explore-picker" data-attack-picker>
+                    <div className="explore-picker-list">
+                      {infectionOptions.length === 0 && (
+                        <div className="explore-picker-reason" data-attack-reason>
+                          No Infection cards in hand — the attack deals only your base Damage.
+                        </div>
+                      )}
+                      {infectionOptions.map(id => {
+                        const def = defForInstance(state, id);
+                        return (
+                          <div key={id} className="explore-option" data-attack-option={id}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={selectedInfections.includes(id)}
+                                disabled={disabled}
+                                onChange={() => toggleInfection(id)}
+                              />
+                              <span className="explore-option-name">{def?.name ?? id}</span>
+                              <span className="explore-option-stats">
+                                {(def?.damage ?? 0) > 0 ? <>DMG {def?.damage}</> : 'effect'}
+                              </span>
+                            </label>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -769,6 +831,43 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
               >
                 {pickerOpen ? 'Explore selected' : 'Explore'}
               </ActionButton>
+            </div>
+          )}
+          {canAttack && (
+            <div className="decision-card-foot" data-attack-foot>
+              <span className="decision-card-total" data-attack-total>
+                {infectedAttacker
+                  ? `${selectedInfections.length} infection card${selectedInfections.length === 1 ? '' : 's'}`
+                  : `${combo.damage} DMG · ${combo.ammo} ammo`}
+              </span>
+              {!infectedAttacker && combo.reason !== null && (
+                <span className="explore-picker-reason" data-attack-reason>{combo.reason}</span>
+              )}
+              <span className="spacer" />
+              {attackTargets.map(t => (
+                <ActionButton
+                  key={t}
+                  variant="primary"
+                  data-attack-button={t}
+                  disabled={disabled || (!infectedAttacker && selected.length > 0 && !combo.legal)}
+                  title={state.seats[t]?.name === undefined ? `seat ${t + 1}` : `Attack ${state.seats[t]?.name}`}
+                  onClick={() => onAction({
+                    type: 'attack',
+                    seat,
+                    targetSeat: t,
+                    ...(infectedAttacker
+                      ? (selectedInfections.length > 0 ? { infectionCardIds: selectedInfections } : {})
+                      : {
+                          weapons: selected,
+                          ...(effectiveLeader === 'partner' ? { leader: 'partner' as const } : {}),
+                          ...(discardPistols.length > 0 ? { discardedPistols: discardPistols } : {}),
+                          ...(Object.keys(ammoByWeapon).length > 0 ? { ammoByWeapon } : {}),
+                        }),
+                  })}
+                >
+                  Attack {state.seats[t]?.name ?? `seat ${t + 1}`}
+                </ActionButton>
+              ))}
             </div>
           )}
         </div>

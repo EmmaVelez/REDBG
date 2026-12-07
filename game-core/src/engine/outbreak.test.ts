@@ -6,7 +6,7 @@ import { validateAction } from './validate';
 import { enumerateLegalActions } from '../ai/enumerate';
 import { ALL_CARDS, OUTBREAK_PILES, OUTBREAK_MANSION } from '../data/cards';
 import { SCENARIOS } from '../data/cards';
-import type { GameState, PlayerState } from '../types';
+import type { Action, GameState, PlayerState } from '../types';
 
 function withCards(st: GameState, ids: readonly string[]): GameState {
   const cards = { ...st.cards };
@@ -344,9 +344,9 @@ describe('Outbreak mode', () => {
         'ch-033#1': { instanceId: 'ch-033#1', cardId: 'ch-033', location: { zone: 'hand', index: 0 } },
       },
     }));
-    // The action omits weaponInstanceId: the engine picks the only Weapon in
-    // hand, and the logged result must name it for the client's reveal.
-    const atk = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1 });
+    // The player selects the Weapon exactly like an explore; the logged result
+    // must name every Weapon used for the client's reveal.
+    const atk = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, weapons: ['we-009#1'] });
     const logged = atk.log[atk.log.length - 1]?.action;
     expect(logged?.type).toBe('attack');
     if (logged?.type !== 'attack') return;
@@ -357,6 +357,7 @@ describe('Outbreak mode', () => {
       targetDefeated: false,
       counterDamage: 10,
       usedWeaponId: 'we-009#1',
+      usedWeaponIds: ['we-009#1'],
     });
   });
 
@@ -697,9 +698,15 @@ describe('Outbreak mode', () => {
       }),
       cards: { ...st.cards, 'ch-033#2': { instanceId: 'ch-033#2', cardId: 'ch-033', location: { zone: 'hand' as const, index: 0 } } },
     })), ['ch-030#1']);
-    const atk = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1 });
-    // Non-Infected attackers still use a weapon; Hunk's +30 is base Damage on top.
     const weaponInHand = s.seats[0]!.hand.find(id => s.cardDefs[s.cards[id]?.cardId ?? '']?.type === 'weapon');
+    const atk = applyAction(s, {
+      type: 'attack',
+      seat: 0,
+      targetSeat: 1,
+      ...(weaponInHand !== undefined ? { weapons: [weaponInHand] } : {}),
+    });
+    // Non-Infected attackers still use the selected Weapon; Hunk's +30 is base
+    // Damage on top.
     const weaponDamage = weaponInHand !== undefined ? (s.cardDefs[s.cards[weaponInHand]?.cardId ?? '']?.damage ?? 0) : 0;
     expect(s.seats[1]!.hp - atk.seats[1]!.hp).toBe(weaponDamage + 30);
   });
@@ -944,6 +951,230 @@ describe('Outbreak mode', () => {
     // ma-041#1 is registered in the mansion deck at setup; attach it as a trophy.
     expect(checkWin(s).gameOver).toBe(true);
     expect(checkWin(s).endReason).toBe('scenarioInfectedDefeated');
+  });
+});
+
+describe('Outbreak infected player Characters are killed permanently at 0 Health', () => {
+  /**
+   * RE3 rulebook (Infected Characters): "If an Infected Character dies, that
+   * Infected Character's Player is now out of the game." Unlike a normal
+   * Character, an Infected Character is never turned face down and never
+   * revives — Health 0 kills it for good.
+   */
+  function lethalAttack(over: (s: GameState) => GameState = s => s): GameState {
+    return withCards(outbreakState(over), [
+      'we-009#1', 'ch-033#1', 'in-001#z1', 'in-002#z2', 'in-004#1', 'ma-001#t1', 'ma-006#t2',
+    ]);
+  }
+
+  test('a lethal Attack leaves the Infected Character dead, not downed', () => {
+    const s = lethalAttack(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) return { ...x, hand: [...x.hand, 'we-009#1'], turnAmmo: 20, exploresLeft: 1 };
+        return { ...x, isInfectedCharacter: true, characterInstanceId: 'ch-033#1', hp: 10, maxHp: 140, hand: ['in-001#z1'] };
+      }),
+    }));
+    const attackerBefore = s.seats[0]!.hp;
+    const after = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, weaponInstanceId: 'we-009#1' });
+    const target = after.seats[1]!;
+    expect(target.hp).toBe(0);
+    expect(target.dead).toBe(true);
+    expect(target.downed).toBe(false);
+    // A killed Infected does not strike back (it only counters when it survives).
+    expect(after.seats[0]!.hp).toBe(attackerBefore);
+  });
+
+  test('the dead Infected seat never revives and keeps its own cards', () => {
+    const s = lethalAttack(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) return { ...x, hand: [...x.hand, 'we-009#1'], turnAmmo: 20, exploresLeft: 1 };
+        return { ...x, isInfectedCharacter: true, characterInstanceId: 'ch-033#1', hp: 10, maxHp: 140, hand: ['in-001#z1'], discard: ['in-002#z2'] };
+      }),
+    }));
+    const after = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, weaponInstanceId: 'we-009#1' });
+    // Play out the attacker's end of turn: the turn cycle must skip the dead
+    // seat instead of handing it a revive turn.
+    const ended = applyAction(after, { type: 'endTurn', seat: 0 });
+    const target = ended.seats[1]!;
+    expect(target.dead).toBe(true);
+    expect(target.downed).toBe(false);
+    expect(target.maxHp).toBe(140); // no -20 revive penalty
+    // Permanently Defeated keeps its cards in front of the player.
+    expect(target.hand).toContain('in-001#z1');
+    expect(target.discard).toContain('in-002#z2');
+  });
+
+  test('the killer takes the victim\'s highest-Decoration trophy without double counting', () => {
+    const s = lethalAttack(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) {
+          return { ...x, hand: [...x.hand, 'we-009#1'], turnAmmo: 20, exploresLeft: 1, decorations: 0, attached: [] };
+        }
+        return {
+          ...x,
+          isInfectedCharacter: true,
+          characterInstanceId: 'ch-033#1',
+          hp: 10,
+          maxHp: 140,
+          // 1★ Majini + 3★ Licker, already banked into the victim's total.
+          attached: ['ma-001#t1', 'ma-006#t2'],
+          decorations: 4,
+        };
+      }),
+    }));
+    const beforeTotal = s.seats.reduce((sum, x) => sum + x.decorations, 0);
+    const after = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, weaponInstanceId: 'we-009#1' });
+    const killer = after.seats[0]!;
+    const victim = after.seats[1]!;
+    // Highest value (Licker, 3★) moves; the 1★ stays with the dead Character.
+    expect(victim.attached).not.toContain('ma-006#t2');
+    expect(victim.attached).toContain('ma-001#t1');
+    expect(killer.attached).toContain('ma-006#t2');
+    // The value MOVES off the victim onto the killer — the table total is
+    // unchanged, so the trophy is never counted twice.
+    expect(killer.decorations).toBe(3);
+    expect(victim.decorations).toBe(1);
+    expect(after.seats.reduce((sum, x) => sum + x.decorations, 0)).toBe(beforeTotal);
+  });
+
+  test('Slough Armor declining a lethal hit still kills the Infected Character permanently', () => {
+    const s = lethalAttack(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) {
+          return { ...x, hand: [...x.hand, 'we-009#1'], turnAmmo: 20, exploresLeft: 1, decorations: 0, attached: [] };
+        }
+        return {
+          ...x,
+          isInfectedCharacter: true,
+          characterInstanceId: 'ch-033#1',
+          hp: 10,
+          maxHp: 140,
+          hand: ['in-004#1'],
+          attached: ['ma-001#t1', 'ma-006#t2'],
+          decorations: 4,
+        };
+      }),
+    }));
+    const attacked = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, weaponInstanceId: 'we-009#1' });
+    // The choice holds the target at its pre-attack Health while it is open.
+    expect(attacked.seats[1]!.hp).toBe(10);
+    expect(attacked.seats[1]!.downed).toBe(false);
+    const prompt = attacked.prompts.find(p => p.payload?.kind === 'sloughArmor');
+    expect(prompt).toBeDefined();
+    const resolved = applyAction(attacked, {
+      type: 'chooseOption',
+      seat: 1,
+      promptId: prompt!.id,
+      option: prompt!.options.indexOf('Decline'),
+    });
+    const target = resolved.seats[1]!;
+    expect(target.hp).toBe(0);
+    expect(target.dead).toBe(true);
+    expect(target.downed).toBe(false);
+    // The held-window resolver carries the killer seat, so the trophy transfer
+    // happens there too.
+    expect(resolved.seats[0]!.attached).toContain('ma-006#t2');
+    expect(resolved.seats[0]!.decorations).toBe(3);
+    expect(target.decorations).toBe(1);
+  });
+});
+
+describe('Outbreak attacks resolve exactly like an explore', () => {
+  test('a multi-Weapon attack pays the combined Ammo and sums the damage', () => {
+    const s = withCards(outbreakState(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) return { ...x, hand: ['we-009#1', 'we-004#1'], turnAmmo: 20, exploresLeft: 1 };
+        return { ...x, isInfectedCharacter: true, characterInstanceId: 'ch-033#1', hp: 140, maxHp: 140 };
+      }),
+    })), ['we-009#1', 'we-004#1', 'ch-033#1']);
+    const v = validateAction(s, { type: 'attack', seat: 0, targetSeat: 1, weapons: ['we-009#1', 'we-004#1'] });
+    expect(v.ok).toBe(true);
+    const atk = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, weapons: ['we-009#1', 'we-004#1'] });
+    // Handgun 10 + Combat Knife 5, Handgun's 20 Ammo paid once.
+    expect(s.seats[1]!.hp - atk.seats[1]!.hp).toBe(15);
+    expect(atk.seats[0]!.turnAmmo).toBe(0);
+    expect(atk.seats[0]!.exploresLeft).toBe(0);
+    // Used Weapons move to the Play Area (like an explore), not the discard.
+    expect(atk.seats[0]!.hand).not.toContain('we-009#1');
+    expect(atk.seats[0]!.hand).not.toContain('we-004#1');
+    expect(atk.seats[0]!.playArea).toEqual(expect.arrayContaining(['we-009#1', 'we-004#1']));
+    expect(atk.seats[0]!.discard).not.toContain('we-009#1');
+  });
+
+  test('the Ammo check uses the character\'s discounts (Leon L1 Pistols -10)', () => {
+    const s = withCards(outbreakState(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) {
+          return {
+            ...x,
+            characterInstanceId: 'ch-002#1',
+            level: 1 as const,
+            hand: ['we-009#1'],
+            turnAmmo: 10,
+            exploresLeft: 1,
+          };
+        }
+        return { ...x, isInfectedCharacter: true, characterInstanceId: 'ch-033#1', hp: 140, maxHp: 140 };
+      }),
+    })), ['ch-002#1', 'we-009#1', 'ch-033#1']);
+    expect(validateAction(s, { type: 'attack', seat: 0, targetSeat: 1, weapons: ['we-009#1'] }).ok).toBe(true);
+    // 9 Ammo cannot pay Leon's discounted 10.
+    const poor = { ...s, seats: s.seats.map((x, i) => (i === 0 ? { ...x, turnAmmo: 9 } : x)) };
+    expect(validateAction(poor, { type: 'attack', seat: 0, targetSeat: 1, weapons: ['we-009#1'] }).ok).toBe(false);
+    const atk = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, weapons: ['we-009#1'] });
+    expect(atk.seats[0]!.turnAmmo).toBe(0);
+    expect(s.seats[1]!.hp - atk.seats[1]!.hp).toBe(10);
+  });
+
+  test('an Infected attacker plays ALL selected Infection cards at once', () => {
+    const s = withCards(outbreakState(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => {
+        if (i === 0) {
+          return {
+            ...x,
+            isInfectedCharacter: true as const,
+            characterInstanceId: 'ch-033#1',
+            hp: 100,
+            maxHp: 140,
+            exploresLeft: 1,
+            hand: ['in-001#1', 'in-006#1'],
+          };
+        }
+        return { ...x, hp: 60, maxHp: 100 };
+      }),
+    })), ['ch-033#1', 'in-001#1', 'in-006#1']);
+    const v = validateAction(s, { type: 'attack', seat: 0, targetSeat: 1, infectionCardIds: ['in-001#1', 'in-006#1'] });
+    expect(v.ok).toBe(true);
+    const atk = applyAction(s, { type: 'attack', seat: 0, targetSeat: 1, infectionCardIds: ['in-001#1', 'in-006#1'] });
+    // Zombie C base 10 + Claw 10 + Devour 5.
+    expect(s.seats[1]!.hp - atk.seats[1]!.hp).toBe(25);
+    expect(atk.seats[0]!.hand).toEqual([]);
+    expect(atk.seats[0]!.discard).toEqual(expect.arrayContaining(['in-001#1', 'in-006#1']));
+    // Both card effects resolved: Claw caps the victim's next-turn Actions and
+    // Devour heals the Infected attacker.
+    expect(atk.seats[1]!.actionsCapNextTurn).toBe(1);
+    expect(atk.seats[0]!.hp).toBe(120);
+  });
+
+  test('the bot offers one attack holding every eligible Infection card', () => {
+    const s = withCards(outbreakState(st => ({
+      ...st,
+      seats: st.seats.map((x, i) => (i === 0
+        ? { ...x, isInfectedCharacter: true as const, characterInstanceId: 'ch-033#1', hp: 140, maxHp: 140, exploresLeft: 1, hand: ['in-001#1', 'in-006#1'] }
+        : x)),
+    })), ['ch-033#1', 'in-001#1', 'in-006#1']);
+    const attacks = enumerateLegalActions(s, 0).filter(
+      (a): a is Extract<Action, { type: 'attack' }> => a.type === 'attack' && a.targetSeat === 1,
+    );
+    const combined = attacks.find(a => (a.infectionCardIds?.length ?? 0) === 2);
+    expect(combined).toBeDefined();
   });
 });
 

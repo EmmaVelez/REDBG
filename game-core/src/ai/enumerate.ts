@@ -342,8 +342,10 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
     }
 
   // --- 4c. attack (Outbreak) ---
-  // Attacking spends 1 Explore. Non-Infected attackers must name a weapon
-  // they can pay the ammo for; Infected attackers deal their base Damage.
+  // Attacking spends 1 Explore and resolves EXACTLY like an explore (same
+  // weapon pool, same ability-aware Ammo Requirement, same damage), with the
+  // chosen Character in place of a revealed Mansion card. Infected attackers
+  // treat their Infection cards as Weapons and play them ALL at once.
   if (state.infectionDeck !== undefined && player.exploresLeft >= 1) {
     const infectedAttacker = player.isInfectedCharacter === true;
     for (let t = 0; t < state.seats.length; t++) {
@@ -355,17 +357,52 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
       const targetIsInfected = target.isInfectedCharacter === true;
       if (infectedAttacker === targetIsInfected) continue;
       if (infectedAttacker) {
-        generatedActions.push({ type: 'attack', seat, targetSeat: t });
-        // Infected attackers may also play any infection cards from hand.
+        // Infection cards are the Infected Character's Weapon cards: one
+        // attack plays every eligible Infection card in hand together.
         const handInfections = player.hand.filter(id => state.cards[id]?.cardId.startsWith('in-'));
-        for (const iid of handInfections) {
-          generatedActions.push({ type: 'attack', seat, targetSeat: t, infectionCardIds: [iid] });
-        }
-      } else {
-        for (const wId of weaponsAvailable) {
-          const cd = state.cardDefs[state.cards[wId]?.cardId ?? ''];
-          if ((cd?.ammoReq ?? 0) <= player.turnAmmo) {
-            generatedActions.push({ type: 'attack', seat, targetSeat: t, weaponInstanceId: wId });
+        generatedActions.push({
+          type: 'attack',
+          seat,
+          targetSeat: t,
+          ...(handInfections.length > 0 ? { infectionCardIds: handInfections } : {}),
+        });
+        continue;
+      }
+      const leaders: readonly ('main' | 'partner')[] =
+        player.partnerInstanceId !== undefined ? ['main', 'partner'] : ['main'];
+      for (const combo of combosForExplore) {
+        const combos: string[][] = [combo];
+        const firstReusable = combo.find(id => remainingWeaponUses(state, seat, id) >= 2);
+        if (firstReusable !== undefined) combos.push([...combo, firstReusable]);
+        for (const comboOf of combos) {
+          const xIds = [...new Set(comboOf)].filter(id => {
+            const ci = state.cards[id];
+            return ci !== undefined && state.cardDefs[ci.cardId]?.xAmmo === true;
+          });
+          const fixedCost = comboOf.reduce((sum, id) => {
+            const ci = state.cards[id];
+            const def = ci === undefined ? undefined : state.cardDefs[ci.cardId];
+            if (def?.xAmmo === true) return sum;
+            return sum + exploreAmmoReq(state, seat, id, comboOf.length);
+          }, 0);
+          const allocations: Record<string, number>[] = [{}];
+          for (const xid of xIds) {
+            const ci = state.cards[xid];
+            const cap = (ci === undefined ? undefined : state.cardDefs[ci.cardId]?.ammoCap) ?? Infinity;
+            const amount = Math.max(0, Math.min(player.turnAmmo - fixedCost, cap));
+            if (amount > 0) allocations.push({ [xid]: amount });
+          }
+          for (const leader of leaders) {
+            for (const allocation of allocations) {
+              generatedActions.push({
+                type: 'attack',
+                seat,
+                targetSeat: t,
+                weapons: comboOf,
+                ...(leader === 'partner' ? { leader: 'partner' as const } : {}),
+                ...(Object.keys(allocation).length > 0 ? { ammoByWeapon: allocation } : {}),
+              });
+            }
           }
         }
       }

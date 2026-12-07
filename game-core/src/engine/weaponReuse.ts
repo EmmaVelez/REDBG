@@ -47,6 +47,14 @@ export function weaponUsesThisTurn(state: GameState, seat: number, weaponId: str
         if (id === weaponId) uses += 1;
       }
     }
+    // An Outbreak attack resolves like an explore, so it spends weapon uses
+    // the same way (a second attack cannot exceed the per-turn cap).
+    if (logged.type === 'attack' && logged.seat === seat) {
+      const ids = logged.weapons ?? (logged.weaponInstanceId !== undefined ? [logged.weaponInstanceId] : []);
+      for (const id of ids) {
+        if (id === weaponId) uses += 1;
+      }
+    }
   }
   return uses;
 }

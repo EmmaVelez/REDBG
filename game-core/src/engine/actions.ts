@@ -2,7 +2,7 @@ import type { GameState, Action, PlayerState, CardDef, CardInstance, WeaponEffec
 import { validateAction } from './validate';
 import { draw, drawWithReshuffle, discardHand } from './deck';
 import { revealTop, revealBottom, sendToBottom, shuffleBack, insertAt, deckCount } from './mansion';
-import { resolveExplore, computeDamage, resolveMultiExplore, grantedExploresFor } from './explore';
+import { resolveExplore, computeDamage, resolveMultiExplore, grantedExploresFor, exploreDamage } from './explore';
 import type { MultiExploreTarget, ExploreParams, ExploreWeapon } from './explore';
 import { isNemesisPursuit, withNemesisPursuitBuff, applyNemesisPursuit, nemesisPursuitBuff, NEMESIS_PURSUIT_ID } from './nemesisPursuit';
 import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDamage, applyDamageWithKevlar } from './outbreak';
@@ -339,6 +339,11 @@ export function withBonusesAndDraws(player: PlayerState, def: CardDef, rngState:
  * Outbreak adds that a face-down Character is out of the game: it cannot be
  * targeted by effects and its Infection Level cannot rise.
  *
+ * Outbreak's INFECTED Characters are the exception: they are never turned face
+ * down. Losing all Health kills them permanently — the seat is `dead`, out of
+ * the game, with no revive step (RE3 rulebook: "If an Infected Character dies,
+ * that Infected Character's Player is now out of the game.").
+ *
  * Runs after EVERY action so no damage source (explore reveal, reveal-time
  * infected effect, event card, action effect, attack) can be missed. The
  * explore path applies the down inline first because AC-050 Resuscitate can
@@ -348,6 +353,20 @@ function applyDownedHooks(next: GameState): GameState {
   let state = next;
   for (const seat of state.seats) {
     if (seat.dead || seat.downed || seat.hp > 0) continue;
+    // Outbreak: an Infected Character is NEVER turned face down. A Character
+    // who reanimated as an Infected Character is out of the game when its
+    // Health reaches 0 — it dies for good (no revive, no reanimation). The
+    // seat keeps every card it gained, exactly like any Permanently Defeated
+    // Character ("keep all cards you have Gained ... until the game is over").
+    if (seat.isInfectedCharacter === true) {
+      state = {
+        ...state,
+        seats: state.seats.map(s => (s.seat === seat.seat
+          ? { ...s, hp: 0, downed: false, dead: true, pendingReanimate: undefined }
+          : s)),
+      };
+      continue;
+    }
     let rngState = state.rngState;
     const flipResult = flipDown(
       {
@@ -982,21 +1001,74 @@ function applyPendingExploreOutcome(
 }
 
 /**
+ * Outbreak "killer takes the trophy": "The Player controlling the Character who
+ * killed that Infected Character takes the Infected with the highest Decoration
+ * value that was attached to the Infected Character, attaches it to their
+ * Character and adds its Decoration value to their total."
+ *
+ * The engine BANKS a defeated Infected's Decorations on the seat at attach time
+ * (the trophy's value is already inside the victim's `decorations` counter), so
+ * adding the value again would double count the table total. TRANSFER it
+ * instead: subtract from the victim and add to the killer. The ActionBar's
+ * "total decorations held by all players" therefore stays constant.
+ */
+function transferKillerTrophy(state: GameState, killerSeat: number, victimSeat: number): GameState {
+  const killer = state.seats[killerSeat];
+  const victim = state.seats[victimSeat];
+  if (killer === undefined || victim === undefined) return state;
+  let bestId: string | undefined;
+  let bestValue = -1;
+  for (const id of victim.attached) {
+    const def = state.cardDefs[state.cards[id]?.cardId ?? ''];
+    if (def?.type !== 'infected') continue;
+    const value = def.decorations ?? 0;
+    if (value > bestValue) {
+      bestValue = value;
+      bestId = id;
+    }
+  }
+  if (bestId === undefined) return state;
+  const value = Math.max(bestValue, 0);
+  return {
+    ...state,
+    seats: state.seats.map(s => {
+      if (s.seat === victimSeat) {
+        return {
+          ...s,
+          attached: s.attached.filter(id => id !== bestId),
+          decorations: Math.max(0, s.decorations - value),
+        };
+      }
+      if (s.seat === killerSeat) {
+        return { ...s, attached: [...s.attached, bestId as string], decorations: s.decorations + value };
+      }
+      return s;
+    }),
+  };
+}
+
+/**
  * Settle a HELD damage loss onto a seat. This is the shared tail of the
  * "hold at pre-damage Health and ask" windows (B4MC-CH-005 Jill's trash-to-negate,
  * CH-045 Hunk's -20, CH-049 Wesker's per-card reduction): the caller holds the
  * character, queues a prompt, and this applies the agreed loss to the CURRENT
- * Health. A lethal result downs a Main, or permanently removes a leading
- * Partner (`partnerHp`).
+ * Health. A lethal result downs a Main, but an Infected Character (Outbreak) is
+ * killed permanently instead — it is never turned face down. `killerSeat` is
+ * the attacking seat for the Outbreak trophy transfer; held windows on other
+ * damage sources leave it undefined. A leading Partner is removed from the game.
  */
 function settleHeldDamageLoss(
   state: GameState,
   seat: number,
   applied: number,
   partnerLead: boolean,
+  killerSeat?: number,
 ): GameState {
   const cur = state.seats[seat] as PlayerState | undefined;
   if (cur === undefined || applied <= 0) return state;
+  // Already out of the game — a second queued window on the same lethal hit
+  // must not re-settle (or re-transfer a second trophy).
+  if (cur.dead) return state;
   if (partnerLead) {
     const nextHp = Math.max((cur.partnerHp ?? cur.hp) - applied, 0);
     if (nextHp > 0) {
@@ -1022,6 +1094,19 @@ function settleHeldDamageLoss(
   const nextHp = Math.max(cur.hp - applied, 0);
   if (nextHp > 0) {
     return { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: nextHp } : x)) };
+  }
+  // Infected Character (Outbreak): a lethal hit kills it for good. Mirror the
+  // post-action choke point so a held-damage prompt can never leave it face
+  // down (Slough Armor and Kevlar both settle through here). An attack's
+  // killer takes the victim's best attached trophy.
+  if (cur.isInfectedCharacter === true) {
+    const killed: GameState = {
+      ...state,
+      seats: state.seats.map(x => (x.seat === seat
+        ? { ...x, hp: 0, downed: false, dead: true, pendingReanimate: undefined }
+        : x)),
+    };
+    return killerSeat === undefined ? killed : transferKillerTrophy(killed, killerSeat, seat);
   }
   let rng = makeRng(state.rngState);
   const rngShuffle = (items: readonly string[]): string[] => {
@@ -1335,6 +1420,10 @@ function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Actio
   let ids: readonly string[] = [];
   let seat: number | undefined;
   if (action.type === 'explore') { ids = action.weapons; seat = action.seat; }
+  else if (action.type === 'attack') {
+    ids = action.weapons ?? (action.weaponInstanceId !== undefined ? [action.weaponInstanceId] : []);
+    seat = action.seat;
+  }
   else if (action.type === 'playWeapon') { ids = [action.instanceId]; seat = action.seat; }
   else return next;
   if (seat === undefined) return next;
@@ -7617,28 +7706,31 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
     case 'attack': {
           const { seat, targetSeat, weaponInstanceId } = action;
-          const player = state.seats[seat] as PlayerState;
+          let player = state.seats[seat] as PlayerState;
           const target = state.seats[targetSeat] as PlayerState;
           const attackerDef = cardDef(state, player.characterInstanceId);
           const infectedAttacker = player.isInfectedCharacter === true;
 
           let damage = 0;
-          // AC-012 gate: the cost of the weapon actually being used (Infected
-          // Characters' base damage is not a weapon). Hoisted out of the else
-          // branch because the reactive window lives further down.
+          // AC-012 gate: the cost of the weapon(s) actually being used (an
+          // Infected Character's base damage is not a weapon). Hoisted out of
+          // the else branch because the reactive window lives further down.
           let attackWeaponCost: number | undefined;
           let newHand = player.hand;
           let newPlayArea = player.playArea;
           let newDiscard = player.discard;
           let turnAmmoAfter = player.turnAmmo;
+          let exploresGained = 0;
           const trashedWeaponIds: string[] = [];
-          /** The Weapon that actually dealt this attack (absent for an
-           *  Infected attacker, who fights with Infection cards). */
-          let usedWeaponId: string | undefined;
+          /** The Weapons that dealt this attack (empty for an Infected
+           *  attacker, who fights with Infection cards). */
+          let usedWeaponIds: string[] = [];
+          const usedInfectionCardIds = action.infectionCardIds ?? [];
 
           if (infectedAttacker) {
             // Infected Characters deal their base Damage (Zombie A/B/C: 0/5/10)
-            // plus any Infection cards they use.
+            // plus EVERY Infection card they played — Infection cards are their
+            // "Weapons" and resolve together, exactly like a weapon set.
             damage = (attackerDef?.baseDamage ?? 0) + baseDamageBonusIfHpAtMost(characterAbilities(state, seat), player.hp);
             const infectionIds = action.infectionCardIds ?? [];
             const bileUsed = infectionIds.filter(id => state.cards[id]?.cardId === 'in-003').length;
@@ -7653,35 +7745,105 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             newHand = player.hand.filter(id => !infectionIds.includes(id));
             newDiscard = [...newDiscard, ...infectionIds];
           } else {
-            const wId = weaponInstanceId ?? player.hand.find(id => cardDef(state, id)?.type === 'weapon');
-            if (wId === undefined) {
-              throw new Error('applyAction: attack: no weapon available');
-            }
-            const wDef = cardDef(state, wId);
-            if (wDef === undefined) {
-              throw new Error('applyAction: attack: unknown weapon');
-            }
-            usedWeaponId = wId;
-            attackWeaponCost = wDef?.cost ?? 0;
-            const req = wDef.ammoReq ?? 0;
-            if (player.turnAmmo < req) {
+            // Non-Infected attacks work EXACTLY like an explore: the player's
+            // selected weapon set is priced by the ability-aware Ammo
+            // Requirement and deals explore-style damage. Zero Weapons is a
+            // legal unarmed attack.
+            const weapons = action.weapons ?? (weaponInstanceId !== undefined ? [weaponInstanceId] : []);
+            const attackLeader: 'main' | 'partner' = action.leader === 'partner' ? 'partner' : 'main';
+            const attackAbilities = leaderAbilities(state, seat, attackLeader);
+            const ammoByWeapon = action.ammoByWeapon;
+            const discardedPistols = action.discardedPistols ?? [];
+            const requiredAmmo = requiredAmmoForExplore(state, seat, weapons, attackAbilities, ammoByWeapon);
+            if (player.turnAmmo < requiredAmmo) {
               throw new Error('applyAction: attack: insufficient ammo');
             }
-            turnAmmoAfter = player.turnAmmo - req;
-            damage = computeDamage({ weapons: [{ damage: wDef.damage ?? 0, ammoReq: req }], ammo: turnAmmoAfter, bonusDamage: 0 })
-              + baseDamageBonusIfHpAtMost(characterAbilities(state, seat), player.hp);
-            // WE-001 Grenade: "Trashed after use" — it also leaves the game when
-            // used to Attack, not just when Exploring. A held Remote Bomb
-            // (B4M-WE-001) is single-use too, so attacking with it consumes it.
-            const trashWeaponAfterUse = wDef?.weaponEffects?.some(e => e.kind === 'trashAfterUse') === true
-              || isHeldWeaponDue(state, seat, wId);
-            if (player.hand.includes(wId)) {
-              newHand = player.hand.filter(id => id !== wId);
-              newDiscard = trashWeaponAfterUse ? newDiscard : [...newDiscard, wId];
-            } else if (player.playArea.includes(wId)) {
-              newPlayArea = player.playArea.filter(id => id !== wId);
+            turnAmmoAfter = Math.max(player.turnAmmo - requiredAmmo, 0);
+            // The engine's own explore-damage resolver: weapon base damage,
+            // per-weapon effects, X-ammo allocations, character turn bonuses.
+            damage = exploreDamage(state, seat, weapons, attackLeader, ammoByWeapon, 1);
+            // Outbreak "base Damage" abilities (CH-030 Hunk L2 etc.) sit on top
+            // of the explore-style weapon damage.
+            damage += baseDamageBonusIfHpAtMost(characterAbilities(state, seat), player.hp);
+            // WE-025 Blowback Pistol: +amount per Pistol discarded with the play.
+            const blowbackPerCard = weapons.reduce((sum, id) => {
+              const eff = cardDef(state, id)?.weaponEffects?.find(e => e.kind === 'discardPistolsForDamage');
+              return sum + (eff !== undefined && eff.kind === 'discardPistolsForDamage' ? eff.amount : 0);
+            }, 0);
+            damage += blowbackPerCard * discardedPistols.length;
+            usedWeaponIds = [...weapons];
+            // AC-012 zeroes "1 Weapon costing 40 or less". With several Weapons
+            // the window still zeroes the whole hit (the existing shortcut), so
+            // only offer it when every Weapon in the set is eligible.
+            attackWeaponCost = weapons.length === 0
+              ? undefined
+              : Math.max(...weapons.map(id => cardDef(state, id)?.cost ?? 0));
+
+            // --- Weapon disposition, identical to an Explore ---
+            const handAfter = player.hand.filter(id => !weapons.includes(id) && !discardedPistols.includes(id));
+            let discardAfter = [...player.discard, ...discardedPistols];
+            // CW-006 Kukri: a weapon played from the discard leaves that zone.
+            const discardWeaponIds = weapons.filter(id =>
+              player.discard.includes(id) && canPlayFromDiscard(state, seat, id));
+            discardAfter = discardAfter.filter(id => !discardWeaponIds.includes(id));
+            const partnerWeaponSet = new Set(player.partnerAttached ?? []);
+            const freshWeapons = uniqueWeapons(weapons).filter(id => !player.playArea.includes(id) && !partnerWeaponSet.has(id));
+            const toDiscardExplosives = explosivesGoToDiscard(attackAbilities)
+              || weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
+                e => e.kind === 'explosivesToDiscardInsteadOfTrash') === true);
+            const explosiveIds: string[] = [];
+            const playedWeaponIds: string[] = [];
+            const usesThisAttack = new Map<string, number>();
+            for (const id of weapons) usesThisAttack.set(id, (usesThisAttack.get(id) ?? 0) + 1);
+            const exhausted = (id: string): boolean =>
+              weaponUsesThisTurn(state, seat, id) + (usesThisAttack.get(id) ?? 0) >= maxWeaponUses(state, seat, id);
+            for (const id of freshWeapons) {
+              if (isExplosive(cardDef(state, id)) && exhausted(id)) explosiveIds.push(id);
+              else playedWeaponIds.push(id);
             }
-            if (trashWeaponAfterUse) trashedWeaponIds.push(wId);
+            for (const id of uniqueWeapons(weapons)) {
+              if (!player.playArea.includes(id) || partnerWeaponSet.has(id)) continue;
+              if (isExplosive(cardDef(state, id)) && exhausted(id)) explosiveIds.push(id);
+            }
+            for (const id of uniqueWeapons(weapons)) {
+              if (!partnerWeaponSet.has(id)) continue;
+              if (isExplosive(cardDef(state, id)) && exhausted(id)) explosiveIds.push(id);
+            }
+            const partnerAttachedAfter = (player.partnerAttached ?? []).filter(id => !explosiveIds.includes(id));
+            let playAreaAfter = [...player.playArea, ...playedWeaponIds].filter(id => !explosiveIds.includes(id));
+            // WE-030 Hand Cannon: "Trash one ammunition from your play area."
+            const trashAmmoCount = weapons.reduce((sum, id) => {
+              const eff = cardDef(state, id)?.weaponEffects?.find(e => e.kind === 'trashAmmoFromPlayAreaOnUse');
+              return sum + (eff !== undefined && eff.kind === 'trashAmmoFromPlayAreaOnUse' ? eff.count : 0);
+            }, 0);
+            const trashedAmmo: string[] = [];
+            for (let i = 0; i < trashAmmoCount; i++) {
+              const idx = playAreaAfter.findIndex(id => cardDef(state, id)?.type === 'ammunition');
+              if (idx < 0) break;
+              trashedAmmo.push(playAreaAfter[idx] as string);
+              playAreaAfter = [...playAreaAfter.slice(0, idx), ...playAreaAfter.slice(idx + 1)];
+            }
+            const toTrashAfterUse = uniqueWeapons(weapons).filter(id => {
+              if (partnerWeaponSet.has(id)) return false;
+              const def = cardDef(state, id);
+              if (isExplosive(def)) return false;
+              return def?.weaponEffects?.some(e =>
+                e.kind === 'trashAfterUse' ||
+                (e.kind === 'grantExploreAndSuppressLowHpInfected' && e.trashAfterUse === true)) === true
+                || isHeldWeaponDue(state, seat, id);
+            });
+            newHand = handAfter;
+            newPlayArea = playAreaAfter;
+            newDiscard = toDiscardExplosives
+              ? [...discardAfter, ...explosiveIds]
+              : discardAfter;
+            trashedWeaponIds.push(...(toDiscardExplosives
+              ? trashedAmmo
+              : [...explosiveIds, ...toTrashAfterUse, ...trashedAmmo]));
+            // grantExplores weapon effect: the granted Explores are available
+            // for later actions this turn, exactly like an explore.
+            exploresGained = grantedExploresFor(weapons.map(id => cardDef(state, id)));
+            player = { ...player, partnerAttached: partnerAttachedAfter };
           }
 
           const targetDef = cardDef(state, target.characterInstanceId);
@@ -7765,7 +7927,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (sloughQueued) {
             // Hold at pre-attack Health; the resolver settles the loss.
             newTarget = { ...newTarget, hp: target.hp };
-            state = queueSloughArmorPrompt(state, targetSeat, kevlar.damage, sloughReduction, sloughArmorId as string);
+            state = queueSloughArmorPrompt(state, targetSeat, kevlar.damage, sloughReduction, sloughArmorId as string, seat);
           }
 
           // AC-012 Struggle for Survival: "You can Discard this card from your
@@ -7778,7 +7940,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (ac012Seat !== undefined && kevlar.damage > 0) {
             // Hold at pre-attack Health; the resolver zeroes the hit or applies it.
             newTarget = { ...newTarget, hp: target.hp };
-            state = queueAc012Prompt(state, ac012Seat, kevlar.damage, heldAc012Id(state, ac012Seat) as string, targetSeat);
+            state = queueAc012Prompt(state, ac012Seat, kevlar.damage, heldAc012Id(state, ac012Seat) as string, targetSeat, seat);
           }
           let finalPlayer: PlayerState = {
             ...player,
@@ -7787,7 +7949,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             discard: newDiscard,
             inventory: frenzyInventory,
             turnAmmo: turnAmmoAfter,
-            exploresLeft: player.exploresLeft - 1,
+            exploresLeft: Math.max(player.exploresLeft - 1 + exploresGained, 0),
             ...(healSelf > 0 ? { hp: Math.min(player.hp + healSelf, player.maxHp) } : {}),
           };
           // An Infected Character that survives deals its base Damage back.
@@ -7824,15 +7986,25 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             targetMaxHp: target.maxHp,
             targetDefeated: newTarget.hp <= 0,
             counterDamage,
-            ...(usedWeaponId !== undefined ? { usedWeaponId } : {}),
+            ...(usedWeaponIds.length === 1 ? { usedWeaponId: usedWeaponIds[0] } : {}),
+            ...(usedWeaponIds.length > 0 ? { usedWeaponIds } : {}),
+            ...(usedInfectionCardIds.length > 0 ? { usedInfectionCardIds } : {}),
           });
-          const postAttackState: GameState = {
+          let postAttackState: GameState = {
             ...state,
             ...nextBase,
             seats: seatsAfter,
             ...(removedAfterAttack.length > state.removed.length ? { removed: removedAfterAttack } : {}),
             ...(state.infectionDeck !== undefined ? { infectionDeck: infectionDeckAfter } : {}),
           };
+          // Outbreak: killing an Infected Character hands the killer its best
+          // attached Infected trophy (value TRANSFERRED off the victim, never
+          // added a second time). A queued held-damage prompt (Slough Armor /
+          // AC-012) keeps the victim at pre-attack Health here, so its resolver
+          // performs the transfer instead (killerSeat rides in the payload).
+          if (target.isInfectedCharacter === true && newTarget.hp <= 0) {
+            postAttackState = transferKillerTrophy(postAttackState, seat, targetSeat);
+          }
           // Built from the POST-attack state so it only offers cards still in hand.
           const zombieBAttackPrompts = infectionIncreased ? zombieBPrompts(postAttackState, targetSeat, state.version) : [];
           const attackPrompts = [...frenzyPrompts, ...zombieBAttackPrompts];
@@ -12937,6 +13109,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const loss = Number(prompt.payload?.loss ?? '0');
         const cardId = String(prompt.payload?.instanceId ?? '');
         const targetSeat = Number(prompt.payload?.targetSeat ?? seat);
+        // Outbreak: the attacking seat, so a lethal hit transfers the victim's
+        // best attached trophy to it (absent on older/other windows).
+        const killerRaw = prompt.payload?.killerSeat;
+        const killerSeat = killerRaw === undefined ? undefined : Number(killerRaw);
         const cleared = { ...state, ...nextBase, prompts: newPrompts };
         if ((cleared.seats[targetSeat] as PlayerState | undefined) === undefined || loss <= 0) return cleared;
         let s: GameState = cleared;
@@ -12945,7 +13121,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             ? { ...x, hand: x.hand.filter(id => id !== cardId), discard: [...x.discard, cardId] }
             : x)) };
         }
-        return settleHeldDamageLoss(s, targetSeat, decline ? loss : 0, false);
+        return settleHeldDamageLoss(s, targetSeat, decline ? loss : 0, false, killerSeat);
       }
 
       if (kind === 'sloughArmor' && chosenId !== undefined) {
@@ -12955,6 +13131,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const loss = Number(prompt.payload?.loss ?? '0');
         const amount = Number(prompt.payload?.amount ?? '0');
         const armorId = String(prompt.payload?.instanceId ?? '');
+        // Outbreak: the attacking seat, so a lethal decline transfers the
+        // victim's best attached trophy to it.
+        const killerRaw = prompt.payload?.killerSeat;
+        const killerSeat = killerRaw === undefined ? undefined : Number(killerRaw);
         const cleared = { ...state, ...nextBase, prompts: newPrompts };
         if ((cleared.seats[seat] as PlayerState | undefined) === undefined || loss <= 0) return cleared;
         let s: GameState = cleared;
@@ -12966,7 +13146,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               : x)),
           };
         }
-        return settleHeldDamageLoss(s, seat, decline ? loss : Math.max(loss - amount, 0), false);
+        return settleHeldDamageLoss(s, seat, decline ? loss : Math.max(loss - amount, 0), false, killerSeat);
       }
 
       if (kind === 'kevlarJacket' && chosenId !== undefined) {
