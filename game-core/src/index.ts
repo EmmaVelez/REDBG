@@ -24,6 +24,7 @@ export { NIGHTMARE_CARDS } from "./data/nightmare";
 export { OUTBREAK_CARDS } from "./data/outbreak";
 export { MERCENARIES_CARDS } from "./data/mercenaries";
 export { CUSTOM_CARDS } from "./data/custom";
+export { CUSTOM_STARTING_INVENTORIES, getCustomStartingInventory, usesMercenariesAmmoForCustomInventory, type CustomStartingInventoryEntry } from "./data/customStartingInventories";
 export type { ScenarioId, ScenarioDef } from "./data/cards";
 export { chooseBotAction, BOT_ENUMERATE_OPTIONS, BOT_EXPLORE_PRUNING } from "./ai/bot";
 export { seatAwaitingAction } from "./engine/skill";

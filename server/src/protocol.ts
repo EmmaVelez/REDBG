@@ -57,6 +57,8 @@ export interface RoomSnapshot {
   readonly ceMode: boolean;
   /** INFECTION: Outbreak mansion/action cards + the Infection Deck join any scenario. */
   readonly infectionMode: boolean;
+  /** Custom Starting Inventories: character-specific 10-card inventories from RESchar.pdf. */
+  readonly customStartingInventories: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -64,7 +66,7 @@ export interface RoomSnapshot {
 // ---------------------------------------------------------------------------
 
 export type ClientMessage =
-  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean }
+  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean; readonly customStartingInventories?: boolean }
   | { readonly kind: 'joinRoom'; readonly roomCode: string; readonly playerName: string }
   | { readonly kind: 'reconnect'; readonly token: string }
   | { readonly kind: 'leaveRoom' }
@@ -93,6 +95,7 @@ export type ClientMessage =
   | { readonly kind: 'setClockMode'; readonly clockMode: boolean }
   | { readonly kind: 'setCeMode'; readonly ceMode: boolean }
   | { readonly kind: 'setInfectionMode'; readonly infectionMode: boolean }
+  | { readonly kind: 'setCustomStartingInventories'; readonly customStartingInventories: boolean }
   | { readonly kind: 'setCharacterSelection'; readonly mainCharacterId?: string; readonly partnerCharacterId?: string }
   /** Host control: start the game from the lobby. */
   | { readonly kind: 'startGame' }
@@ -176,7 +179,7 @@ export function validateMessage(value: unknown): DecodeResult {
 
   // Client kinds
   if (k === 'createRoom') {
-    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown };
+    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown; customStartingInventories?: unknown };
     if (typeof m.playerName !== 'string') {
       return { ok: false, error: 'createRoom requires a playerName string' };
     }
@@ -209,6 +212,9 @@ export function validateMessage(value: unknown): DecodeResult {
     }
     if (m.infectionMode !== undefined && typeof m.infectionMode !== 'boolean') {
       return { ok: false, error: 'createRoom requires an infectionMode boolean when present' };
+    }
+    if (m.customStartingInventories !== undefined && typeof m.customStartingInventories !== 'boolean') {
+      return { ok: false, error: 'createRoom requires a customStartingInventories boolean when present' };
     }
     return { ok: true, msg: value as WireMessage };
   }
@@ -279,6 +285,13 @@ export function validateMessage(value: unknown): DecodeResult {
     const m = value as { kind: string; infectionMode?: unknown };
     if (typeof m.infectionMode !== 'boolean') {
       return { ok: false, error: 'setInfectionMode requires an infectionMode boolean' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setCustomStartingInventories') {
+    const m = value as { kind: string; customStartingInventories?: unknown };
+    if (typeof m.customStartingInventories !== 'boolean') {
+      return { ok: false, error: 'setCustomStartingInventories requires a customStartingInventories boolean' };
     }
     return { ok: true, msg: value as WireMessage };
   }

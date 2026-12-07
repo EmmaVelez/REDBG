@@ -40,6 +40,7 @@ const roomState = (): Extract<ServerMessage, { kind: 'roomState' }> => ({
     clockMode: false,
     ceMode: false,
     infectionMode: false,
+    customStartingInventories: false,
   },
 });
 

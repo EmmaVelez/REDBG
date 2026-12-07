@@ -1767,6 +1767,12 @@ export interface GameSetup {
    *  its normal win rule.
    *  Implied by nothing; the lobby checkbox is the only switch. */
   readonly infectionMode?: boolean;
+  /** Custom Starting Inventories: players start with character-specific
+   *  10-card inventories (from RESchar.pdf) instead of the default
+   *  7x Ammo x10 + 1x Handgun + 2x Combat Knife. For CH-044 through CH-051
+   *  Mercenaries ammo cards are used. Characters without a custom entry
+   *  fall back to the default inventory. */
+  readonly customStartingInventories?: boolean;
 }
 
 /**

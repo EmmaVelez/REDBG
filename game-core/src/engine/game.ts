@@ -16,6 +16,7 @@ import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
 import { scoreTotal, revealedLocations, muralCubes, researcherInvested, shedInvested, diningXp, storeroomInvestors, teaRoomInvested, teaRoomCubes, stuffedDeerInvested, taxidermyActionBonus, applySetupEffects } from './locations';
 import { sumBonuses, applyBonusPools } from './cards';
 import { helenaLowHpDrawAvailable } from './abilities';
+import { getCustomStartingInventory, usesMercenariesAmmoForCustomInventory } from '../data/customStartingInventories';
 
 /** Check if any active mansion attachment has the given effect kind. */
 export function hasMansionAttachmentEffect(state: GameState, kind: string): boolean {
@@ -667,52 +668,69 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
       register(partnerInstanceIdStr, partnerCardId, 'hand');
     }
 
-    // Starting deck per the rulebook (First Timer): 7x Ammo x10, 1x Handgun,
-    // 2x Combat Knife. The card IDs are NOT hardcoded — they are DERIVED from
-    // each card's stats so this works with any database, including the real
-    // Premier data (am-001/we-009/we-004) and the short-id test fixtures:
-    //   Ammo x10     => ammunition, bonuses { ammo: 10, gold: 10 }
-    //   Handgun      => weapon, cost 20, ammoReq 20, damage 10
-    //   Combat Knife => weapon, cost 0, ammoReq 0, damage 5
-    // With the room's Mercenaries Basic Resources option on, the Mercenaries
-    // printings of those same three cards are preferred so the opening deck
-    // matches the swapped Resource Area (they are stat-identical, so the
-    // derived fallback still finds a card if the Mercenaries one is absent).
-    const mercBasic = setup.mercenariesBasicResources === true;
+    // Starting deck: either custom character-specific inventory (from RESchar.pdf)
+    // or the default rulebook starter (7x Ammo x10, 1x Handgun, 2x Combat Knife).
+    const useCustomInventory = setup.customStartingInventories === true;
+    const customEntry = useCustomInventory ? getCustomStartingInventory(characterCardId) : undefined;
+    const customUsesMercAmmo = useCustomInventory && usesMercenariesAmmoForCustomInventory(characterCardId);
+
+    // Mercenaries Basic Resources: prefer the Mercenaries printings of the basic
+    // three cards (am-005/we-049/we-050) so the opening deck matches the
+    // swapped Resource Area. For custom inventories with Mercenaries ammo,
+    // we also prefer Mercenaries ammo cards.
+    const mercBasic = setup.mercenariesBasicResources === true || customUsesMercAmmo;
     const mercBasicId = (pileId: string): string | undefined => MERCENARIES_BASIC_RESOURCES[pileId]?.[0];
     const pickBasic = (pileId: string, byStats: () => CardDef | undefined): CardDef | undefined =>
       (mercBasic ? cards.find(c => c.id === mercBasicId(pileId)) : undefined) ?? byStats();
-    const ammoDef = pickBasic('am10', () => cards.find(c => c.type === 'ammunition' && c.bonuses?.ammo === 10 && c.bonuses?.gold === 10));
-    const handgunDef = pickBasic('hg', () => cards.find(c => c.type === 'weapon' && c.cost === 20 && c.ammoReq === 20 && c.damage === 10));
-    const knifeDef = pickBasic('kn', () => cards.find(c => c.type === 'weapon' && c.cost === 0 && c.ammoReq === 0 && c.damage === 5));
-    const ammoId = ammoDef?.id ?? '';
-    const handgunId = handgunDef?.id ?? '';
-    const knifeId = knifeDef?.id ?? '';
-    // Instance ids must be unique across SEATS, not just within one seat.
-    // Every player is dealt the same 10-card starter, so an id like
-    // `am-001#1` would otherwise name four different physical cards and
-    // `state.cards` could only hold one of them — breaking conservation
-    // audits and any effect that targets an instanceId. The `s{i}`
-    // segment is the seat number; `cardDef` only reads before the '#'.
+
     const deckCards: string[] = [];
     const deckId = (cardId: string, n: number): string => `${cardId}#s${i + 1}_${n}`;
-    if (ammoId !== '') {
-      for (let j = 0; j < 7; j++) {
-        const id = deckId(ammoId, j + 1);
-        deckCards.push(id);
-        register(id, ammoId, 'hand');
+
+    if (useCustomInventory && customEntry) {
+      // Custom character-specific starting inventory from RESchar.pdf
+      for (const { cardId, count } of customEntry.cards) {
+        // For CH-044..CH-051, use Mercenaries ammo cards instead of standard
+        let finalCardId = cardId;
+        if (customUsesMercAmmo && (cardId === 'am-010' || cardId === 'am-020')) {
+          const mercAmmoId = mercBasicId(cardId === 'am-010' ? 'am10' : 'am20');
+          if (mercAmmoId) finalCardId = mercAmmoId;
+        }
+        const finalDef = cards.find(c => c.id === finalCardId);
+        if (finalDef === undefined) {
+          throw new Error(`Custom starting inventory: unknown card ${finalCardId} for character ${characterCardId}`);
+        }
+        for (let j = 0; j < count; j++) {
+          const id = deckId(finalCardId, j + 1);
+          deckCards.push(id);
+          register(id, finalCardId, 'hand');
+        }
       }
-    }
-    if (handgunId !== '') {
-      const id = deckId(handgunId, 1);
-      deckCards.push(id);
-      register(id, handgunId, 'hand');
-    }
-    if (knifeId !== '') {
-      for (let j = 0; j < 2; j++) {
-        const id = deckId(knifeId, j + 1);
+    } else {
+      // Default rulebook starter: 7x Ammo x10, 1x Handgun, 2x Combat Knife
+      const ammoDef = pickBasic('am10', () => cards.find(c => c.type === 'ammunition' && c.bonuses?.ammo === 10 && c.bonuses?.gold === 10));
+      const handgunDef = pickBasic('hg', () => cards.find(c => c.type === 'weapon' && c.cost === 20 && c.ammoReq === 20 && c.damage === 10));
+      const knifeDef = pickBasic('kn', () => cards.find(c => c.type === 'weapon' && c.cost === 0 && c.ammoReq === 0 && c.damage === 5));
+      const ammoId = ammoDef?.id ?? '';
+      const handgunId = handgunDef?.id ?? '';
+      const knifeId = knifeDef?.id ?? '';
+      if (ammoId !== '') {
+        for (let j = 0; j < 7; j++) {
+          const id = deckId(ammoId, j + 1);
+          deckCards.push(id);
+          register(id, ammoId, 'hand');
+        }
+      }
+      if (handgunId !== '') {
+        const id = deckId(handgunId, 1);
         deckCards.push(id);
-        register(id, knifeId, 'hand');
+        register(id, handgunId, 'hand');
+      }
+      if (knifeId !== '') {
+        for (let j = 0; j < 2; j++) {
+          const id = deckId(knifeId, j + 1);
+          deckCards.push(id);
+          register(id, knifeId, 'hand');
+        }
       }
     }
 

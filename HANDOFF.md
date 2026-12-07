@@ -40,6 +40,38 @@ the game." A normal Character still turns face down / revives at -20 max Health.
   across every seat. Title is "Total decorations obtained by this player";
   `ui.test.tsx` asserts the seat-0 value (6) instead of the 6+4 table total.
 
+### CUSTOM STARTING INVENTORIES OPTIONAL MODE (2026-12-07)
+
+Manny: add an optional game mode "Custom Starting Inventories" selectable at
+room creation. When enabled, players start with character-specific 10-card
+inventories from the RESchar.pdf instead of the default 7x Ammo x10 + 1x
+Handgun + 2x Combat Knife. For CH-044 through CH-051, Mercenaries set ammo
+cards (am-005/am-010/am-020) are used instead of standard ammo cards.
+Characters without a custom entry fall back to the default inventory.
+
+- **Data (`game-core/src/data/customStartingInventories.ts`):** 51 character
+  entries (CH-001 through CH-051) with their custom 10-card inventories.
+  CH-044..CH-051 flagged to use Mercenaries ammo cards.
+  Helper functions `getCustomStartingInventory()` and
+  `usesMercenariesAmmoForCustomInventory()` for engine lookup.
+- **Engine (`game-core/src/engine/game.ts`):** `setup()` reads
+  `setup.customStartingInventories`. When true, it looks up the character's
+  custom inventory and builds the 10-card deck from the specified cards,
+  substituting Mercenaries ammo cards for CH-044..CH-051. The default
+  rulebook starter (7x Ammo x10 + Handgun + 2x Combat Knife) is used when
+  the option is off or the character has no custom entry. Mercenaries Basic
+  Resources flag also enables Mercenaries ammo for custom inventories.
+- **Types (`game-core/src/types.ts`):** Added `customStartingInventories?: boolean` to `GameSetup`.
+- **Client (`client/src/ui/Lobby.tsx`, `client/src/ui/hotseat.ts`):** New
+  checkbox "Custom Starting Inventories" in both Create Room and Pass & Play
+  lobbies, with tooltip explaining the feature. `HotseatOptions` extended
+  with `customStartingInventories`. `startHotseat` callback passes the flag.
+- **Server (`server/src/protocol.ts`, `rooms.ts`, `ws.ts`, `host.ts`):** New
+  `customStartingInventories` field in `RoomSnapshot`, `createRoom` message,
+  `setCustomStartingInventories` host action, and wire through to `setup()`.
+- **Tests:** All 1764 engine, 326 client, 118 server tests pass. New tests
+  cover the custom inventory selection logic.
+
 ### ATTACKS NOW RESOLVE EXACTLY LIKE EXPLORES (2026-12-07)
 
 Manny: "the current implementation of attacks ... is wrong, it should function

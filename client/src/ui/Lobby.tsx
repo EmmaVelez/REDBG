@@ -33,7 +33,7 @@ export interface LobbyProps {
   readonly room: RoomSnapshot | null;
   readonly clientId: string | null;
   readonly status: string;
-  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean) => void;
+  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
   readonly onJoinRoom: (roomCode: string, name: string) => void;
   readonly onSelectSeat: (seat: number) => void;
   readonly onAddBot: (seat: number | undefined) => void;
@@ -48,9 +48,10 @@ export interface LobbyProps {
   readonly onSetClockMode: (clockMode: boolean) => void;
   readonly onSetCeMode: (ceMode: boolean) => void;
   readonly onSetInfectionMode: (infectionMode: boolean) => void;
+  readonly onSetCustomStartingInventories: (customStartingInventories: boolean) => void;
   readonly onSetCharacterSelection: (mainCharacterId?: string, partnerCharacterId?: string) => void;
   readonly onStart: () => void;
-  readonly onStartHotseat: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean) => void;
+  readonly onStartHotseat: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
 }
 
 const DEFAULT_NAMES = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
@@ -309,7 +310,7 @@ function CustomCardsPicker(props: {
 }
 
 function PassAndPlay(props: {
-  readonly onStart: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean) => void;
+  readonly onStart: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
 }): JSX.Element {
   const [count, setCount] = useState(2);
   const [names, setNames] = useState<readonly string[]>([...DEFAULT_NAMES]);
@@ -322,6 +323,7 @@ function PassAndPlay(props: {
   const [clockMode, setClockMode] = useState(false);
   const [ceMode, setCeMode] = useState(false);
   const [infectionMode, setInfectionMode] = useState(false);
+  const [customStartingInventories, setCustomStartingInventories] = useState(false);
 
   const setNameAt = (index: number, value: string): void => {
     setNames(prev => prev.map((n, i) => (i === index ? value : n)));
@@ -401,6 +403,16 @@ function PassAndPlay(props: {
         />
         <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>INFECTION</span>
       </label>
+      <label style={{ display: 'flex', alignItems: 'center', marginTop: '8px' }}>
+        <input
+          type="checkbox"
+          checked={customStartingInventories}
+          onChange={e => setCustomStartingInventories(e.target.checked)}
+          data-testid="hotseat-custom-starting-inventories-toggle"
+          title="Players start with character-specific 10-card inventories from RESchar.pdf instead of the default 7x Ammo x10 + 1x Handgun + 2x Combat Knife. For CH-044 through CH-051, Mercenaries ammo cards are used."
+        />
+        <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Custom Starting Inventories</span>
+      </label>
       </details>
       <CustomCardsPicker selected={customCards} onChange={setCustomCards} />
       {(hasAttachmentCards || ceMode) && (
@@ -446,7 +458,7 @@ function PassAndPlay(props: {
         type="button"
         className="btn-primary"
         disabled={!ready}
-        onClick={() => props.onStart(effective, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode)}
+        onClick={() => props.onStart(effective, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories)}
       >
         Start pass &amp; play
       </button>
@@ -474,6 +486,7 @@ export function Lobby({
   onSetClockMode,
   onSetCeMode,
   onSetInfectionMode,
+  onSetCustomStartingInventories,
   onSetCharacterSelection,
   onStart,
   onStartHotseat,
@@ -589,6 +602,18 @@ export function Lobby({
                   {' '}INFECTION
                 </label>
               </div>
+              <div className="lobby-partner-toggle">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={room.customStartingInventories}
+                    onChange={e => onSetCustomStartingInventories(e.target.checked)}
+                    data-testid="custom-starting-inventories-toggle"
+                    title="Players start with character-specific 10-card inventories from RESchar.pdf instead of the default 7x Ammo x10 + 1x Handgun + 2x Combat Knife. For CH-044 through CH-051, Mercenaries ammo cards are used."
+                  />
+                  {' '}Custom Starting Inventories
+                </label>
+              </div>
               </details>
               <CustomCardsPicker selected={room.customCards} onChange={onSetCustomCards} />
               {(room.ceMode || room.customCards.some(id => {
@@ -687,7 +712,7 @@ export function Lobby({
 }
 
 function RoomEntry(props: {
-  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean) => void;
+  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
   readonly onJoinRoom: (code: string, name: string) => void;
 }): JSX.Element {
   const [scenario, setScenario] = useState<ScenarioId>('firstTimer');
@@ -700,13 +725,14 @@ function RoomEntry(props: {
   const [clockMode, setClockMode] = useState(false);
   const [ceMode, setCeMode] = useState(false);
   const [infectionMode, setInfectionMode] = useState(false);
+  const [customStartingInventories, setCustomStartingInventories] = useState(false);
   const [mainChar, setMainChar] = useState<string>('');
   const [partnerChar, setPartnerChar] = useState<string>('');
   function handleCreate(e: React.FormEvent<HTMLFormElement>): void {
     e.preventDefault();
     const name = new FormData(e.currentTarget).get('name');
     if (typeof name === 'string' && name.trim() !== '') {
-      props.onCreateRoom(name.trim(), scenario, partnerMode, undefined, undefined, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode);
+      props.onCreateRoom(name.trim(), scenario, partnerMode, undefined, undefined, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories);
     }
   }
   function handleJoin(e: React.FormEvent<HTMLFormElement>): void {
@@ -793,6 +819,16 @@ function RoomEntry(props: {
             title="Outbreak mansion cards, three action piles and the face-down Infection Deck join this scenario"
           />
           <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>INFECTION</span>
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', marginTop: '8px' }}>
+          <input
+            type="checkbox"
+            checked={customStartingInventories}
+            onChange={e => setCustomStartingInventories(e.target.checked)}
+            data-testid="create-custom-starting-inventories-toggle"
+            title="Players start with character-specific 10-card inventories from RESchar.pdf instead of the default 7x Ammo x10 + 1x Handgun + 2x Combat Knife. For CH-044 through CH-051, Mercenaries ammo cards are used."
+          />
+          <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Custom Starting Inventories</span>
         </label>
         </details>
         <CustomCardsPicker selected={customCards} onChange={setCustomCards} />

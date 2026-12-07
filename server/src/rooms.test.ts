@@ -195,6 +195,7 @@ describe('createRoomStore', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     });
   });
 

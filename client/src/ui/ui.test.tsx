@@ -1548,6 +1548,7 @@ describe('Lobby (T08)', () => {
     onSetClockMode: () => {},
     onSetCeMode: () => {},
     onSetInfectionMode: () => {},
+    onSetCustomStartingInventories: () => {},
     onSetCharacterSelection: () => {},
     onStart: () => {},
     onStartHotseat: () => {},
@@ -1587,6 +1588,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room })} />);
     expect(html).toContain('ABCDEF');
@@ -1617,6 +1619,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="mercenaries-basic-resources-toggle"');
@@ -1640,6 +1643,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     });
 
     // Manual picks may name ANY expansion's character (Manny ruling), so the
@@ -1672,6 +1676,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     for (const id of ['CH-031', 'CH-032', 'CH-033']) {
@@ -1704,6 +1709,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="usher-toggle"');
@@ -1739,6 +1745,7 @@ describe('Lobby (T08)', () => {
       clockMode: true,
       ceMode: true,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="clock-toggle"');
@@ -1767,6 +1774,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: true,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="ce-toggle"');
@@ -1793,6 +1801,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: true,
+      customStartingInventories: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="infection-toggle"');
@@ -1815,6 +1824,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: true,
       infectionMode: false,
+      customStartingInventories: false,
     };
     // CE events attach when revealed, so the mode selector must be offered
     // even though no attachable event was picked in the custom-card picker.
@@ -1848,6 +1858,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom.match(/<details[^>]*class="optional-modes"/g)?.length).toBeGreaterThanOrEqual(1);
@@ -1934,6 +1945,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(html).toContain('Custom Cards (1 selected)');
@@ -1956,6 +1968,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const off = renderToStaticMarkup(<Lobby {...lobbyProps({ room: base, clientId: 'c1' })} />);
     expect(off).not.toContain('value="cu-001"');
@@ -1987,6 +2000,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     // Main character dropdown still offers Chris
@@ -2015,6 +2029,7 @@ describe('Lobby (T08)', () => {
       clockMode: false,
       ceMode: false,
       infectionMode: false,
+      customStartingInventories: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     // Main character dropdown still offers Sherry

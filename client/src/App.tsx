@@ -391,11 +391,12 @@ export function App(): JSX.Element {
         onSetClockMode={clockMode => dispatchClient({ kind: 'setClockMode', clockMode })}
         onSetCeMode={ceMode => dispatchClient({ kind: 'setCeMode', ceMode })}
         onSetInfectionMode={infectionMode => dispatchClient({ kind: 'setInfectionMode', infectionMode })}
+        onSetCustomStartingInventories={customStartingInventories => dispatchClient({ kind: 'setCustomStartingInventories', customStartingInventories })}
         onSetCustomCards={customCards => dispatchClient({ kind: 'setCustomCards', customCards })}
         onSetMansionAttachmentMode={mansionAttachmentMode => dispatchClient({ kind: 'setMansionAttachmentMode', mansionAttachmentMode })}
         onSetCharacterSelection={(main?: string, partner?: string) => dispatchClient({ kind: 'setCharacterSelection', mainCharacterId: main, partnerCharacterId: partner })}
         onStart={() => dispatchClient({ kind: 'startGame' })}
-        onStartHotseat={(names, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode) => useGameStore.getState().startHotseat(names, Math.floor(Date.now() % 2 ** 31), scenario, { skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode })}
+        onStartHotseat={(names, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories) => useGameStore.getState().startHotseat(names, Math.floor(Date.now() % 2 ** 31), scenario, { skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories })}
       />
     );
   }

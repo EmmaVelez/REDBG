@@ -510,6 +510,17 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         return;
       }
 
+      case 'setCustomStartingInventories': {
+        if (session.roomCode === null || session.clientId === null) return;
+        try {
+          roomStore.setCustomStartingInventories(session.roomCode, session.clientId, msg.customStartingInventories);
+          broadcastRoomState(session.roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
       case 'setCharacterSelection': {
         if (session.roomCode === null || session.clientId === null) return;
         try {
