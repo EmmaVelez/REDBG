@@ -1638,6 +1638,10 @@ function startTurnInternal(state: GameState): GameState {
     // CH-023 David King L2: the park marker is per-explore; drop any leftover.
     davidKnifePending: undefined,
     exploreChoicePending: undefined,
+    // cu-004 Ashley Graham: the park marker is per-explore and her L2
+    // immunity lasts until the end of the turn it was earned on.
+    ashleyExplorePending: undefined,
+    ashleyImmuneTo: undefined,
     trashAtEndOfTurn: undefined,
     usedWeaponEffectsThisTurn: undefined,
     // B4MC-CH-005 L1: the Stun Rod charge lasts "this turn" only.

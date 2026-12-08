@@ -102,6 +102,29 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
+    // Fan character (Bandai print, code CU-001 — taken by Ricardo Irving
+    // above, so the family prefix moves Ashley to cu-004). Gates read from
+    // the shield emblems (user-confirmed): Level 1 at 0 Decorations (she
+    // starts at Level 1), Level 2 at 6.
+    id: 'cu-004',
+    name: 'Ashley Graham',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: If Ashley explores during this turn, reveal one card from the Mansion deck. If it is an Infected, she may receive 10 damage and put that Infected at the bottom of the Mansion deck, then reveal the next card.\nLevel 2: When Ashley sends an Infected to the bottom of the Mansion deck, she is immune to that Infected\'s effects.',
+    copies: 1,
+    maxHp: 60,
+    level1At: 0,
+    level2At: 6,
+    levels: [
+      { level: 1, text: 'If Ashley explores during this turn, reveal one card from the Mansion deck. If it is an Infected, she may receive 10 damage and put that Infected at the bottom of the Mansion deck, then reveal the next card.' },
+      { level: 2, text: 'When Ashley sends an Infected to the bottom of the Mansion deck, she is immune to that Infected\'s effects.' },
+    ],
+    abilities: [
+      { kind: 'ashleyBottomInfectedOnExplore', amount: 10, level: 1 },
+      { kind: 'ashleyImmuneToBottomedInfectedThisTurn', level: 2 },
+    ],
+  },
+  {
     id: 'ci-002',
     name: 'Infected Crow',
     type: 'infected',

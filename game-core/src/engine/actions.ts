@@ -103,7 +103,7 @@ import { makeRng, shuffle, nextInt } from '../util/rng';
 
 import { resolveAllyExplore, allyExploreUsedWeaponIds } from './allyExplore';
 import { leonTrashClaimAvailable, markLeonTrashClaimUsed, revealDiscardForDamageAbility,
-  markRevealDiscardForDamageUsed, helenaLowHpDrawAvailable, hasChoosePlayerOnDefeat } from './abilities';
+  markRevealDiscardForDamageUsed, helenaLowHpDrawAvailable, hasChoosePlayerOnDefeat, ashleyImmuneToInfected } from './abilities';
 import { advanceDraft, moveXp, applyUseSkill, resolveSkillXpAmount, activeSkillEffects, exploreSkillDamageBonus, exploreExplosiveDamage, skillDamageReduction, skillGiantKillingThreshold, skillLethalReplacementAmount, skillHealAmountBonus, skillHealTrashFromDiscard, consumeNegateDamage, consumeInfectedEffectReaction, removePartnerSkill } from './skill';
 import { applyMercenariesRevealEffects, applyMercenariesDefeatEffects, applyMercenariesNotDefeatedEffects, applyMercenariesOnDefeatAbilities, ammoUpgradePrompt, recycleAmmoPrompt, gainAmmoCard, gainCopy, gainCopyTracked, dealDamageToCharacter, removeInstanceEverywhere, ownerSeatOf, decorationDelta } from './mercenaries';
 
@@ -3258,6 +3258,44 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // a partner-led explore uses the Partner's (level derived from the
           // Main character's Decorations), not the Main character's.
           const abilities = leaderAbilities(state, seat, exploreLeader);
+          // cu-004 Ashley Graham L1: "If Ashley explores during this turn,
+          // reveal one card from the Mansion deck. If it is an Infected, she
+          // may receive 10 damage and put that Infected at the bottom of the
+          // Mansion deck, then reveal the next card." The explore is PARKED
+          // before anything is spent (the Helena/David pre-reveal shape):
+          // the handler bottoms the first card and re-dispatches this same
+          // explore, so the NEXT card becomes the reveal — in a
+          // multi-explore that is the first card of the batch, offered once
+          // per Explore action. `ashleyExplorePending` stays armed through
+          // the re-dispatch so the window is not offered twice for one
+          // Explore; a later, separate Explore offers again.
+          if (state.ashleyAsk === undefined && player.ashleyExplorePending !== true) {
+            const ashleyAbility = abilities.find(a => a.kind === 'ashleyBottomInfectedOnExplore');
+            if (ashleyAbility?.kind === 'ashleyBottomInfectedOnExplore') {
+              // Peek past any Clock Locations on top (they never consume the
+              // Explore); the offer is about the first REAL Mansion card.
+              let ashleyPeekDeck = state.mansionDeck;
+              while (ashleyPeekDeck.length > 0 && cardDef(state, ashleyPeekDeck[0])?.type === 'location') {
+                ashleyPeekDeck = ashleyPeekDeck.slice(1);
+              }
+              const ashleyTopId = ashleyPeekDeck[0];
+              const ashleyTopDef = ashleyTopId !== undefined ? cardDef(state, ashleyTopId) : undefined;
+              if (ashleyTopId !== undefined && ashleyTopDef?.type === 'infected' && ashleyPeekDeck.length > 1) {
+                return {
+                  ...state,
+                  ashleyAsk: { seat, action },
+                  seats: state.seats.map(x => (x.seat === seat ? { ...x, ashleyExplorePending: true } : x)),
+                  prompts: [...state.prompts, {
+                    id: `ashley-explore-${seat}-${ashleyTopId}-v${state.version}`,
+                    seat,
+                    text: `Ashley Graham: receive ${ashleyAbility.amount} Damage and put ${ashleyTopDef.name} at the bottom of the Mansion, then reveal the next card?`,
+                    options: [`Receive ${ashleyAbility.amount} Damage`, 'Decline'],
+                    payload: { kind: 'ashleyExploreChoice', instanceId: ashleyTopId, amount: String(ashleyAbility.amount) },
+                  }],
+                };
+              }
+            }
+          }
           // CH-023 David King L2: "When you play a Knife Weapon from your Hand,
           // move a Knife Weapon from your Discard Pile to your Play Area, David is
           // now using that moved Weapon." The extra weapon changes this combat's
@@ -4047,6 +4085,8 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // MA-037 Guardian of Insanity: each character takes 10 damage.
           if (def.id === 'ma-037') {
             for (const s of state.seats) {
+              // cu-004 Ashley L2: immune to this Infected's effects this turn.
+              if (ashleyImmuneToInfected(state, s.seat, def.id)) continue;
               const neg = consumeNegateDamage(state, s.seat);
               state = neg.state;
               if (neg.negated) continue;
@@ -4076,11 +4116,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // Mercenaries: Toughness/Luck/redirect reaction is consumed per card.
           const reaction = consumeInfectedEffectReaction(state, seat);
           state = reaction.state;
-          if (reaction.negated) negatedIds.add(id);
-          redirectSeat = reaction.redirectSeat;
+          // cu-004 Ashley L2: immune to this Infected type's effects this turn.
+          const ashleyImmune = ashleyImmuneToInfected(state, seat, def.id);
+          const effectNegated = reaction.negated || ashleyImmune;
+          if (effectNegated) negatedIds.add(id);
+          redirectSeat = ashleyImmune ? undefined : reaction.redirectSeat;
           let hpBonus = 0;
           let atkBonus = 0;
-          if (!reaction.negated) {
+          if (!effectNegated) {
             const ctx = { seat, revealedInstanceId: id, revealedDef: def, weapons, handAfter, attachedInfectedCount: player.attached.length, characterXp: player.xp ?? 0 };
             const r1 = applyMercenariesRevealEffects(state, ctx);
             state = r1.state;
@@ -4846,6 +4889,8 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       let revealHpDelta: Record<number, number> = {};
       if (revealedDef?.id === 'ma-037') {
         for (const s of state.seats) {
+          // cu-004 Ashley L2: immune to this Infected's effects this turn.
+          if (ashleyImmuneToInfected(state, s.seat, revealedDef.id)) continue;
           const neg = consumeNegateDamage(state, s.seat);
           state = neg.state;
           if (neg.negated) continue;
@@ -4879,7 +4924,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // reveal/defeat effects are applied.
       const infectedReaction = consumeInfectedEffectReaction(state, seat);
       state = infectedReaction.state;
-      const infectedEffectNegated = infectedReaction.negated;
+      // cu-004 Ashley L2: an Infected type she sent to the bottom this turn
+      // has no effects against her for the rest of this turn — the same
+      // negation the Toughness reaction applies.
+      const infectedEffectNegated = infectedReaction.negated
+        || (revealedDef !== undefined && ashleyImmuneToInfected(state, seat, revealedDef.id));
       const infectedEffectRedirectSeat = infectedReaction.redirectSeat;
 
       // Mercenaries: on-reveal infected effects (MA-076/080/081/083/084/085/086/
@@ -6459,6 +6508,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // PR-004 / PR-007: same lifecycle for the pre-reveal explore park.
           if (clockFinal.exploreChoiceAsk === undefined && clockFinal.seats[seat]?.exploreChoicePending === true) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, exploreChoicePending: undefined } : s)) };
+          }
+          // cu-004 Ashley L1: same lifecycle — the marker survives while her
+          // window is open and is dropped once the re-dispatched explore ran.
+          if (clockFinal.ashleyAsk === undefined && clockFinal.seats[seat]?.ashleyExplorePending === true) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, ashleyExplorePending: undefined } : s)) };
           }
           return arklayWasArmed
             ? { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, arklayArmed: undefined } : s)) }
@@ -13019,6 +13073,60 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               }
             }
           }
+        }
+        return applyAction(s, ask.action);
+      }
+
+      if (kind === 'ashleyExploreChoice' && chosenId !== undefined) {
+        // cu-004 Ashley Graham L1: ACCEPT puts the offered Infected at the
+        // bottom of the Mansion, Ashley receives the printed Damage, and the
+        // parked explore is RE-DISPATCHED so the next card is revealed
+        // instead. DECLINE just re-dispatches against the original card.
+        // `ashleyExplorePending` stays armed through the re-dispatch.
+        const ask = state.ashleyAsk;
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        if (ask === undefined || ask.seat !== seat) return cleared;
+        let s: GameState = { ...cleared, ashleyAsk: undefined };
+        if (chosenId === 'Decline') return applyAction(s, ask.action);
+        const topId = String(prompt.payload?.instanceId ?? '');
+        const amount = Number(prompt.payload?.amount ?? '10');
+        const topDef = topId !== '' ? cardDef(s, topId) : undefined;
+        // The prompt gate means nobody acted meanwhile, so the deck is as it
+        // was when the offer was raised; verify anyway and fall back to the
+        // plain explore if the card is no longer there to bottom.
+        if (topDef?.type !== 'infected' || !s.mansionDeck.includes(topId)) return applyAction(s, ask.action);
+        const askPlayer = s.seats[seat] as PlayerState | undefined;
+        const askLeader = (ask.action as { readonly leader?: 'main' | 'partner' }).leader;
+        const partnerLead = askLeader === 'partner'
+          || (askLeader === undefined && askPlayer?.partnerLeading === true);
+        if (askPlayer === undefined) return applyAction(s, ask.action);
+        // L2 (user ruling: immunity only until end of this turn): record the
+        // bottomed Infected's card id against the CURRENT turn number.
+        const hasL2 = leaderAbilities(s, seat, partnerLead ? 'partner' : 'main')
+          .some(a => a.kind === 'ashleyImmuneToBottomedInfectedThisTurn');
+        const deckWithout = s.mansionDeck.filter(id => id !== topId);
+        const bottomed = sendToBottom({ deck: deckWithout }, topId);
+        s = {
+          ...s,
+          mansionDeck: bottomed.deck,
+          seats: s.seats.map(x => (x.seat === seat
+            ? {
+                ...x,
+                ...(hasL2 ? { ashleyImmuneTo: { ...(x.ashleyImmuneTo ?? {}), [topDef.id]: s.turnNumber } } : {}),
+              }
+            : x)),
+        };
+        // The printed cost: Ashley receives `amount` Damage (settled through
+        // the shared held-damage helper, so a lethal cost downs her / removes
+        // a leading Partner instead of leaving her at 0 Health exploring).
+        s = settleHeldDamageLoss(s, seat, amount, partnerLead);
+        const afterCost = s.seats[seat] as PlayerState | undefined;
+        if (afterCost === undefined || afterCost.dead || afterCost.downed
+          || (partnerLead && afterCost.partnerInstanceId === undefined)) {
+          return {
+            ...s,
+            seats: s.seats.map(x => (x.seat === seat ? { ...x, ashleyExplorePending: undefined } : x)),
+          };
         }
         return applyAction(s, ask.action);
       }

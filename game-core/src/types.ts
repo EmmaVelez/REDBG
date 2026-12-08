@@ -937,6 +937,13 @@ export type CharacterAbility =
   /** PR-004 L2: during your turn, when an Infected is revealed, gain `ammo`
    *  Ammo x10 and move every revealed Infected to the bottom of the Mansion. */
   | { readonly kind: "onInfectedRevealedAmmoBottom"; readonly ammo: number; readonly level: 1 | 2 }
+  /** cu-004 Ashley Graham L1: on Explore, if the first Mansion card revealed
+   *  is an Infected, she may receive `amount` Damage to put that Infected at
+   *  the bottom of the Mansion, then reveal the next card instead. */
+  | { readonly kind: "ashleyBottomInfectedOnExplore"; readonly amount: number; readonly level: 1 | 2 }
+  /** cu-004 Ashley Graham L2: until the end of this turn, she is immune to
+   *  the effects of an Infected type she sent to the bottom this turn. */
+  | { readonly kind: "ashleyImmuneToBottomedInfectedThisTurn"; readonly level: 1 | 2 }
   /** PR-005 Albert Wesker L1: during your turn, if his Maximum Health is at most
    *  `hpThreshold`, get +1 card (once per turn). */
   | { readonly kind: "drawOncePerTurnIfMaxHpAtMost"; readonly hpThreshold: number; readonly level: 1 | 2 }
@@ -1227,6 +1234,14 @@ export interface PlayerState {
   /** True while a pre-reveal explore park (PR-004 / PR-007) is open or being
    *  applied, so the parked explore cannot re-offer. */
   readonly exploreChoicePending?: boolean;
+  /** cu-004 Ashley Graham L1: true while her pre-reveal park is open or being
+   *  applied, so one Explore cannot re-offer (a later Explore can). */
+  readonly ashleyExplorePending?: boolean;
+  /** cu-004 Ashley Graham L2: Infected card ids sent to the bottom this turn,
+   *  mapped to the turn number they were bottomed on. Immunity is checked
+   *  against the CURRENT turn number, so it expires at the end of that turn
+   *  even though the record lingers until the next turn start clears it. */
+  readonly ashleyImmuneTo?: Readonly<Record<string, number>>;
 
   /** AC-048 Backstab: the chosen target player, resolved on the next explore. */
   readonly pendingBackstab?: { readonly targetSeat: number };
@@ -1562,6 +1577,14 @@ export interface GameState {
     readonly seat: number;
     readonly action: Action;
     readonly kind: 'jimCoinFlip' | 'alyssaPayAmmo';
+  };
+  /** cu-004 Ashley Graham L1: an Explore PARKED while her "receive 10 Damage
+   *  to bottom the revealed Infected" window is open. The answer handler
+   *  bottoms the card (or not) and re-dispatches `action`, so the next card
+   *  becomes this Explore's reveal. */
+  readonly ashleyAsk?: {
+    readonly seat: number;
+    readonly action: Action;
   };
   /** PR-006 Yoko Suzuki L2: a lethal hit was substituted, so the end-of-action
    *  hook lowers this seat's Maximum Health and heals it to full. Recorded here

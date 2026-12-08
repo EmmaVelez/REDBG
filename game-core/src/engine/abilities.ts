@@ -539,6 +539,18 @@ export function markRevealDiscardForDamageUsed(state: GameState, seat: number): 
   };
 }
 
+/** cu-004 Ashley Graham L2: she sent an Infected of this card id to the
+ *  bottom of the Mansion THIS turn (the record is stamped with the turn
+ *  number it was bottomed on), so that Infected's effects do not apply to
+ *  her for the rest of this turn. The stamp is the expiry: the next
+ *  startTurn advances the turn number and the predicate goes false, even
+ *  though the record itself is only cleared at a turn start. */
+export function ashleyImmuneToInfected(state: GameState, seat: number, infectedCardId: string): boolean {
+  const player = state.seats[seat];
+  if (player === undefined) return false;
+  return player.ashleyImmuneTo?.[infectedCardId] === state.turnNumber;
+}
+
 /** CH-018: the low-Health draw is available this turn. */
 export function helenaLowHpDrawAvailable(state: GameState, seat: number): boolean {
   const player = state.seats[seat];
