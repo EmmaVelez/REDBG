@@ -1,4 +1,39 @@
 # HANDOFF — resume here
+## CU-004 ASHLEY GRAHAM (2026-12-07)
+
+Fan CHARACTER, print CU-001 (already Ricardo Irving's `cu-001`, so Ashley is
+`cu-004`; art `CARD-ART/CU-004.png`, 320x449 P-mode from the supplied scan).
+60 Health; gates from the shield emblems, Manny-confirmed: L1 at 0
+Decorations (starts at L1), L2 at 6. Full spec: `SPEC_ASHLEY.md`.
+
+- **L1 `ashleyBottomInfectedOnExplore` (amount 10):** a PRE-REVEAL PARK in
+  the explore case (Helena/David shape), gated on the LEADER's abilities —
+  peek the first real Mansion card (skipping Clock Locations); if Infected,
+  park with `GameState.ashleyAsk`, prompt kind `ashleyExploreChoice`
+  (Receive 10 Damage / Decline). Accept bottoms it, settles 10 Damage via
+  `settleHeldDamageLoss` (partner-led → partnerHp; lethal → downed, no
+  re-dispatch), then re-dispatches the same explore so the next card is the
+  reveal. Decline re-dispatches unchanged. `ashleyExplorePending` prevents
+  a double offer within one Explore; a later separate Explore offers again.
+  Multi-explore: only the first card of the batch. The forced ally-explore
+  path is not parked (documented limitation, same as other parks).
+- **L2 `ashleyImmuneToBottomedInfectedThisTurn`:** Manny's ruling — immunity
+  ONLY until end of this turn. Accepting at L2 stamps
+  `ashleyImmuneTo[cardId] = turnNumber`; `ashleyImmuneToInfected` is true
+  only while the stamp equals the current turn number (next startTurn
+  advances it = expiry). Wired as the Toughness negation in single
+  (`infectedEffectNegated`) and multi (`negatedIds` + reveal gate) explore,
+  plus the hard-coded MA-037 blocks skip an immune seat. Basic attack
+  damage is not negated.
+- Tests: `customAshley.test.ts` (9: print/gates/art, park spends nothing,
+  decline, accept+bottom+next-reveal, no offer on non-Infected, offers on
+  every explore, multi first-card-only, L2 MA-037 immunity + expiry stamp).
+  Gates: engine 1642, ai (ex-soak) 94, client 326, server 118, typecheck x3,
+  client build OK (CU-004 asset shipped). Bot probe (deleted): 6 games with
+  cu-004 in the pool all gameOver, 0 dupes, Ashley dealt twice, her prompt
+  answered 18x with no stall. Full soak not re-run (Ashley is custom-only,
+  not in base pools).
+
 ## OUTBREAK INFECTED PLAYER CHARACTERS DIE PERMANENTLY AT 0 HEALTH (2026-12-07)
 
 Manny: infected player Characters are NOT downed when their Health reaches 0;
@@ -6635,3 +6670,5 @@ engine are unused union members in `types.ts`
 
 
 **MA-000 RACHAEL FOLEY (OOZE) CORRECTED TO THE PRINTED CARD (2026-11-26):** the shipped Ooze was built from a misread. The real card (Manny's scan) prints CI-009 (the pair shares the code), 70 Health / 65 Damage / 8 Decorations (data said 30/50/5), and its effect is "When Revealed, if Exploring Player has a 10ammo in their discard pile this Infected cannot be defeated" - NOT the invented "shuffle back if defeated with <=80 damage". New infectedEffects kind `cannotBeDefeatedIfAmmoX10InDiscard` rides the EXISTING cannot-be-defeated machinery: one line in `resolveExplore`'s blocked branch and one in `resolveMultiExplore`'s per-target block, both reading `params.ammoX10InDiscardCount` (already computed/passed at every call site, and the deferred pendingExplore re-resolves with the captured `exploreParams`, so all paths inherit the gate). A blocked battle is the standard not-defeated outcome (it hits back for 65, goes to the Mansion bottom). The bogus kind, its `oozeShufflesBackOnDefeat` helper and BOTH reducer consumers were deleted - dormant machinery for a misread is a phantom rule waiting to fire. The customLocations6 Pillar shuffle test used the Ooze as its shuffle vehicle; re-vehicled to MA-010 Uroboros Aheri (not-defeated shuffle-back is the same membership-preserving whole-deck shuffle the diff-detector needs). Art CARD-ART/MA-000.png replaced with the whole-card scan (320x446). Tests: customRachaelFoley OOZE-data + MA-000 describe rewritten (blocked single, clean defeat, blocked/clean multi). LESSON: a card implemented from a guessed reading should be re-verified against the scan the moment the user supplies one - the stats AND the effect both changed here.
+
+**CU-004 ASHLEY GRAHAM (2026-12-07):** fan CHARACTER, print CU-001 (Ricardo Irving owns `cu-001`, so `cu-004`; art CU-004.png 320x449). 60 Health, gates 0/6 (shield emblems, Manny-confirmed; gate 0 = starts at L1). L1 `ashleyBottomInfectedOnExplore`: pre-reveal park (`ashleyAsk` + `ashleyExploreChoice` prompt) in the explore case — peek first real Mansion card (skip Clock LOCs), if Infected offer "receive 10 damage, bottom it, reveal next card"; accept bottoms + pays 10 via settleHeldDamageLoss (lethal = downed, no re-dispatch) and re-dispatches the same explore; leader-gated so a leading Partner Ashley works; offers every explore, multi-explore first card only, ally forced-explore not parked. L2 `ashleyImmuneToBottomedInfectedThisTurn`: Manny ruled immunity lasts only until end of this turn — stamp `ashleyImmuneTo[cardId]=turnNumber`, predicate compares the stamp (expiry built in); wired as Toughness negation (single `infectedEffectNegated`, multi `negatedIds`) + MA-037 blocks skip immune seats; attack damage not negated. Tests customAshley (9). Gates: engine 1642, ai ex-soak 94, client 326, server 118, typecheck x3, build OK; bot probe 6/6 gameOver, Ashley dealt 2x, prompt answered 18x, 0 dupes (probe deleted); full soak not re-run (custom-only card). Spec SPEC_ASHLEY.md.
