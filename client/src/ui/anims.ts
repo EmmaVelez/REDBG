@@ -120,6 +120,18 @@ export interface Reveal {
   readonly weapons: readonly string[];
 }
 
+/** All cards revealed in a SINGLE explore action (multi-explore, CI-002 Crow
+ *  chain, MA-039/MA-072 expansion), grouped for simultaneous display. */
+export interface ExploreRevealGroup {
+  readonly explorerSeat: number;
+  readonly damage: number;
+  readonly weapons: readonly string[];
+  readonly cards: readonly {
+    readonly instanceId: string;
+    readonly outcomeZone: 'attached' | 'removed' | 'mansion' | 'pending';
+  }[];
+}
+
 function sameLoc(a: ZoneLoc, b: ZoneLoc): boolean {
   return a.zone === b.zone && a.pileId === b.pileId;
 }
@@ -257,6 +269,28 @@ export function revealsForExplore(prev: GameState, next: GameState, action: Acti
     );
 }
 
+/** Group all cards revealed by a SINGLE explore action into one group for
+ *  simultaneous display. Returns null if the explore revealed no cards. */
+export function groupExploreReveals(
+  prev: GameState,
+  next: GameState,
+  action: Action & { type: 'explore' },
+): ExploreRevealGroup | null {
+  const reveals = revealsForExplore(prev, next, action);
+  if (reveals.length === 0) return null;
+  const first = reveals[0]!;
+  const cards = reveals.map(r => ({
+    instanceId: r.instanceId,
+    outcomeZone: r.outcomeZone,
+  }));
+  return {
+    explorerSeat: action.seat,
+    damage: first.damage,
+    weapons: first.weapons,
+    cards,
+  };
+}
+
 /**
  * One PvP attack, resolved into the fields the mansion-door battle line needs.
  * The engine records `attackResult` on the logged action, so a bot stretch
@@ -321,6 +355,15 @@ export function detectReveals(prev: GameState, next: GameState, _mySeat: number)
   const fresh = detectFreshExplores(prev, next);
   if (fresh.length === 0) return [];
   return revealsForExplore(prev, next, fresh[fresh.length - 1]!.action);
+}
+
+/** Detect ALL explore groups in a single snapshot (for the new grouped reveal UI). */
+export function detectExploreGroups(prev: GameState, next: GameState): readonly ExploreRevealGroup[] {
+  const fresh = detectFreshExplores(prev, next);
+  if (fresh.length === 0) return [];
+  return fresh
+    .map(f => groupExploreReveals(prev, next, f.action))
+    .filter((g): g is ExploreRevealGroup => g !== null);
 }
 
 /** The first revealed card — the single-card view of `detectReveals`. */

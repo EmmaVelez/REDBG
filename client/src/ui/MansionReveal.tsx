@@ -1,9 +1,10 @@
-import type { JSX } from 'react';
+﻿import type { JSX } from 'react';
 import type { CardDef, GameState, Prompt } from '@re/game-core';
 import { CardView } from './CardView';
 import { CardBack } from './CardBack';
 import { cardArtUrl } from './cardArt';
 import { optionLabel } from './promptLabels';
+import { ExploreRevealGroup } from './anims';
 
 /**
  * Mansion-door reveal: shown after the owner explores and the fight resolves,
@@ -13,14 +14,13 @@ import { optionLabel } from './promptLabels';
  *
  * The panel is a BATTLE LINE, left to right: the exploring player's character
  * and Partner cards, the Weapons that were used, and the revealed card on the
- * right. A multi-explore reveals several cards in one action — the panel steps
- * through them ONE AT A TIME (`index`/`total`), each entrance re-running the
- * card-in animation via the `key` on `.mansion-door-card`.
+ * right. A multi-explore reveals several cards in one action — the panel
+ * shows ALL cards side by side.
  *
  * NON-Infected reveals (items, tokens, events with a Take/Send-to-bottom
  * choice) park the card in limbo and open a prompt. Those prompts render INSIDE
- * this panel — the overlay would otherwise cover the ActionBar they used to
- * live in — and the panel LOCKS (Continue disabled) until every one is answered.
+ * this panel - the overlay would otherwise cover the ActionBar they used to
+ * live in - and the panel LOCKS (Continue disabled) until every one is answered.
  */
 
 /** One of the exploring player's character cards, as shown beside the weapons. */
@@ -36,7 +36,12 @@ export interface RevealPartyMember {
 }
 
 export interface MansionRevealProps {
-  readonly def: CardDef;
+  /** Single card for attacks or legacy single-card explores. */
+  readonly def?: CardDef;
+  /** Multiple cards for multi-card explores. */
+  readonly defs?: readonly CardDef[];
+  /** Full explore group data for multi-card reveals. */
+  readonly group?: ExploreRevealGroup;
   readonly resultText: string;
   /** Total damage the exploring player dealt with this attack. */
   readonly damage: number;
@@ -57,9 +62,9 @@ export interface MansionRevealProps {
   readonly forcedByLabel?: string;
   /** The exploring player's character + Partner, LEFT of the weapons. */
   readonly party?: readonly RevealPartyMember[];
-  /** 0-based position of this card in a multi-card reveal. */
+  /** 0-based position of this card in a multi-card reveal (legacy). */
   readonly index?: number;
-  /** How many cards this explore revealed. */
+  /** How many cards this explore revealed (legacy). */
   readonly total?: number;
   /** Prompts the revealed card left open for the exploring seat. */
   readonly prompts?: readonly Prompt[];
@@ -80,8 +85,22 @@ export interface MansionRevealProps {
   readonly usedCardsLabel?: string;
 }
 
+/** One of the exploring player's character cards, as shown beside the weapons. */
+export interface RevealPartyMember {
+  readonly def: CardDef;
+  /** True when this character led the explore (it is the one that took the hit). */
+  readonly leader: boolean;
+  readonly hp?: number;
+  readonly maxHp?: number;
+  readonly decorations?: number;
+  /** Purple health gauge: this character is carrying a counter (Poison). */
+  readonly poisoned?: boolean;
+}
+
 export function MansionReveal({
   def,
+  defs,
+  group,
   resultText,
   damage,
   hp,
@@ -103,17 +122,21 @@ export function MansionReveal({
   targetDefeated = false,
   usedCardsLabel = 'Weapons used:',
 }: MansionRevealProps): JSX.Element {
-  const isInfected = def.type === 'infected';
+  // For multi-card explores, use the first card as the "main" card for type checks
+  const mainDef = defs && defs.length > 0 ? defs[0] : def;
+  const isInfected = mainDef?.type === 'infected';
   const isAttack = kind === 'attack';
-  const art = cardArtUrl(def.id);
+  const isMultiCard = defs !== undefined && defs.length > 1;
+  const art = mainDef ? cardArtUrl(mainDef.id) : undefined;
   const isLast = index >= total - 1;
   const locked = prompts !== undefined && prompts.length > 0;
   const title = isAttack
     ? (targetDefeated ? 'The strike lands…' : 'Attack!')
     : (isInfected ? 'The door creaks open…' : 'You found something…');
+
   return (
     <div className="mansion-door-backdrop" data-mansion-door>
-      <div className="mansion-door-panel" data-reveal-type={def.type} data-reveal-kind={kind}>
+      <div className="mansion-door-panel" data-reveal-type={mainDef?.type ?? 'unknown'} data-reveal-kind={kind}>
         {explorerName !== undefined && explorerName !== '' && (
           <div className="mansion-door-explorer" data-reveal-explorer={explorerName}>{explorerName}</div>
         )}
@@ -163,30 +186,68 @@ export function MansionReveal({
               </div>
             </div>
           )}
-          <div
-            className={`mansion-door-card${isInfected && damage > 0 ? ' has-defeated-infected' : ''}${isAttack && targetDefeated ? ' has-defeated-target' : ''}`}
-            key={`${def.id}-${index}`}
-          >
-            {/* The card starts FACE DOWN (the mansion-door back) and flips
-                over before the entrance / shake / border-flash run. */}
-            <div className="mansion-door-flip">
-              <div className="mansion-door-face">
+          {/* Revealed cards: single card (attack/legacy) or multiple cards (multi-explore) */}
+          <div className="mansion-door-cards" data-reveal-cards>
+            {defs && defs.length > 1 ? (
+              // Multi-card explore: show all cards side by side
+              defs.map((cardDef, i) => (
                 <div
-                  className="mansion-door-art"
-                  style={art !== undefined ? { backgroundImage: `url(${art})` } : undefined}
-                />
-                <CardView
-                  def={def}
-                  hideCost
-                  hp={isAttack ? targetHp ?? hp : hp}
-                  maxHp={isAttack ? targetMaxHp ?? hp : hp}
-                />
-              </div>
-              <div className="mansion-door-back">
-                <CardBack />
-              </div>
-            </div>
-            <div className="mansion-door-dmg-flash" />
+                  key={`${cardDef.id}-${i}`}
+                  className={`mansion-door-card${cardDef.type === 'infected' && damage > 0 ? ' has-defeated-infected' : ''}`}
+                >
+                  <div className="mansion-door-flip">
+                    <div className="mansion-door-face">
+                      <div
+                        className="mansion-door-art"
+                        style={cardArtUrl(cardDef.id) !== undefined ? { backgroundImage: `url(${cardArtUrl(cardDef.id)})` } : undefined}
+                      />
+                      <CardView
+                        def={cardDef}
+                        hideCost
+                        hp={hp}
+                        maxHp={hp}
+                      />
+                    </div>
+                    <div className="mansion-door-back">
+                      <CardBack />
+                    </div>
+                  </div>
+                  <div className="mansion-door-dmg-flash" />
+                </div>
+              ))
+            ) : (
+              // Single card (attack or legacy single-card explore)
+              (() => {
+                const singleDef = defs?.[0] ?? def!;
+                const singleArt = singleDef ? cardArtUrl(singleDef.id) : undefined;
+                const singleIsInfected = singleDef?.type === 'infected';
+                return (
+                  <div
+                    className={`mansion-door-card${singleIsInfected && damage > 0 ? ' has-defeated-infected' : ''}${isAttack && targetDefeated ? ' has-defeated-target' : ''}`}
+                    key={`${singleDef.id ?? 'unknown'}-${index}`}
+                  >
+                    <div className="mansion-door-flip">
+                      <div className="mansion-door-face">
+                        <div
+                          className="mansion-door-art"
+                          style={singleArt !== undefined ? { backgroundImage: `url(${singleArt})` } : undefined}
+                        />
+                        <CardView
+                          def={singleDef}
+                          hideCost
+                          hp={isAttack ? targetHp ?? hp : hp}
+                          maxHp={isAttack ? targetMaxHp ?? hp : hp}
+                        />
+                      </div>
+                      <div className="mansion-door-back">
+                        <CardBack />
+                      </div>
+                    </div>
+                    <div className="mansion-door-dmg-flash" />
+                  </div>
+                )
+              })()
+            )}
           </div>
         </div>
         <span className="mansion-door-result">{resultText}</span>
@@ -232,3 +293,4 @@ export function MansionReveal({
     </div>
   );
 }
+

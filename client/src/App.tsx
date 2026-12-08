@@ -13,8 +13,8 @@ import { MansionReveal } from './ui/MansionReveal';
 import { SeatSwap } from './ui/SeatSwap';
 import { YouDiedOverlay } from './ui/YouDiedOverlay';
 import { CardReference } from './ui/CardReference';
-import { detectCardReveals, detectPlayerDowned, detectFreshExplores, detectFreshAttacks, revealForAttack, revealsForExplore } from './ui/anims';
-import type { CardRevealBatch } from './ui/anims';
+import { detectCardReveals, detectPlayerDowned, detectFreshExplores, detectFreshAttacks, revealForAttack, detectExploreGroups, groupExploreReveals } from './ui/anims';
+import type { CardRevealBatch, ExploreRevealGroup } from './ui/anims';
 import { CardRevealOverlay } from './ui/CardRevealOverlay';
 import { shouldShowGameOverOverlay } from './ui/overlayOrder';
 import { rankStandings } from './ui/standings';
@@ -22,11 +22,14 @@ import { defForInstance } from './ui/cards';
 import { TargetedNotice } from './ui/TargetedNotice';
 import type { RevealPartyMember } from './ui/MansionReveal';
 
-/** One step of the mansion-door reveal: a revealed card plus its outcome. */
+/** One step of the mansion-door reveal: all cards revealed in a single explore action plus outcome. */
 interface RevealEntry {
   /** Explore reveal or a PvP attack (the same battle-line panel is reused). */
   readonly kind: 'explore' | 'attack';
-  readonly def: CardDef;
+  /** All cards revealed in this explore action (empty for attacks). */
+  readonly defs?: readonly CardDef[];
+  /** Legacy single card for attacks. */
+  readonly def?: CardDef;
   readonly resultText: string;
   readonly damage: number;
   /** Effective Health of the revealed Infected, when it is not the printed
@@ -42,6 +45,8 @@ interface RevealEntry {
   readonly explorerSeat: number;
   readonly explorerName: string;
   readonly party: readonly RevealPartyMember[];
+  /** Full explore group data for multi-card reveals. */
+  readonly group?: ExploreRevealGroup;
 }
 
 /**
@@ -245,32 +250,50 @@ export function App(): JSX.Element {
     const queue: RevealEntry[] = [];
     for (const f of fresh) {
       if (f.kind === 'explore') {
-        const reveals = revealsForExplore(prev, state, f.action);
-        if (reveals.length === 0) continue;
+        const group = groupExploreReveals(prev, state, f.action);
+        if (group === null) continue;
         const party = partyFor(f.action.seat, f.action.leader ?? 'main');
-        for (const r of reveals) {
-          const def = defForInstance(state, r.instanceId);
-          if (def === null) continue;
-          const resultText =
-            r.outcomeZone === 'attached'
-              ? `Defeated! ${def.name} is attached to your character (+${def.decorations ?? 0} ★).`
-              : r.outcomeZone === 'removed'
-                ? `${def.name} was removed from the Mansion.`
-                : r.outcomeZone === 'mansion'
-                  ? `${def.name} was returned to the Mansion deck.`
-                  : `${def.name} is revealed — answer the choice below to continue.`;
-          // Resolve the explore's weapon instances to defs for the reveal panel.
-          const weaponDefs = r.weapons
-            .map(id => defForInstance(state, id))
-            .filter((d): d is CardDef => d !== null);
-          // CI-011 Queen Leech: its Health is the leading exploring Character's
-          // Maximum Health, which is not the value printed on the card.
-          const revealedHp = (def.infectedEffects ?? []).some(e => e.kind === 'onRevealHpEqualsExploringCharacterMaxHp')
-            ? party.find(m => m.leader)?.maxHp
-            : undefined;
-          const explorerName = state.seats[r.explorerSeat]?.name ?? `Player ${r.explorerSeat + 1}`;
-          queue.push({ kind: 'explore', def, resultText, damage: r.damage, hp: revealedHp, weapons: weaponDefs, explorerSeat: r.explorerSeat, explorerName, party });
-        }
+        
+        // Build result text for all cards in the group
+        const cardDefs = group.cards
+          .map(c => defForInstance(state, c.instanceId))
+          .filter((d): d is CardDef => d !== null);
+        const resultText = cardDefs
+          .map(def => {
+            const c = group.cards.find(c => c.instanceId === def.id);
+            const zone = c?.outcomeZone ?? 'pending';
+            if (zone === 'attached') return `Defeated! ${def.name} is attached to your character (+${def.decorations ?? 0} ★).`;
+            if (zone === 'removed') return `${def.name} was removed from the Mansion.`;
+            if (zone === 'mansion') return `${def.name} was returned to the Mansion deck.`;
+            return `${def.name} is revealed — answer the choice below to continue.`;
+          })
+          .join('\n');
+        
+        // Resolve weapon instances to defs for the reveal panel.
+        const weaponDefs = group.weapons
+          .map(id => defForInstance(state, id))
+          .filter((d): d is CardDef => d !== null);
+        
+        // For multi-card reveals, use the first infected's HP for Queen Leech
+        const firstInfected = cardDefs.find(d => d.type === 'infected');
+        const revealedHp = (firstInfected?.infectedEffects ?? []).some(e => e.kind === 'onRevealHpEqualsExploringCharacterMaxHp')
+          ? party.find(m => m.leader)?.maxHp
+          : undefined;
+        
+        const explorerName = state.seats[group.explorerSeat]?.name ?? `Player ${group.explorerSeat + 1}`;
+        
+        // Create a single reveal entry for the entire group
+        queue.push({ 
+          kind: 'explore', 
+          defs: cardDefs,  // All revealed cards
+          resultText,
+          damage: group.damage,
+          weapons: weaponDefs,
+          explorerSeat: group.explorerSeat,
+          explorerName,
+          party,
+          group // Store the full group for rendering
+        });
         continue;
       }
 
@@ -290,8 +313,8 @@ export function App(): JSX.Element {
         ? ` The infected strikes back for ${reveal.counterDamage}.`
         : '';
       const resultText = reveal.targetDefeated
-        ? `${def.name} was ${targetDead ? 'defeated' : 'downed'}!${counterText}`
-        : `${def.name} took ${reveal.damage} damage.${counterText}`;
+        ? `${def!.name} was ${targetDead ? 'defeated' : 'downed'}!${counterText}`
+        : `${def!.name} took ${reveal.damage} damage.${counterText}`;
       queue.push({
         kind: 'attack',
         def,
@@ -517,7 +540,9 @@ export function App(): JSX.Element {
       {revealCurrent !== null && (
         <MansionReveal
           kind={revealCurrent.kind}
-          def={revealCurrent.def}
+          def={revealCurrent.defs ? revealCurrent.defs[0] : revealCurrent.def}
+          defs={revealCurrent.defs}
+          group={revealCurrent.group}
           resultText={revealCurrent.resultText}
           damage={revealCurrent.damage}
           hp={revealCurrent.hp}
