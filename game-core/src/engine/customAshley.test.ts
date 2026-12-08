@@ -143,6 +143,13 @@ describe('cu-004 Ashley Graham L1', () => {
     expect(offered.seats[0]!.exploresLeft).toBe(exploresBefore);
     expect(offered.seats[0]!.hand).toContain(s.seats[0]!.hand[0]!);
     expect(offered.mansionDeck.slice(0, 2)).toEqual(ids);
+    // Reveal-first flow: the parked explore's log entry records the revealed
+    // card, so the reveal screen shows it before the prompt. (The wrapper
+    // appends an `exploreReveal` entry after it, so find the explore entry;
+    // its weapons are stripped — the parked attempt spent nothing.)
+    const exploreEntry = [...offered.log].reverse().find(e => e.action.type === 'explore');
+    const recorded = (exploreEntry!.action as { revealedInstanceIds?: readonly string[] }).revealedInstanceIds;
+    expect(recorded).toEqual([ids[0]]);
     const p = find(offered, 'ashleyExploreChoice');
     expect(validateAction(offered, { type: 'chooseOption', seat: p.seat, promptId: p.id, option: 0 }).ok).toBe(true);
     expect(p.payload?.instanceId).toBe(ids[0]);
@@ -214,6 +221,28 @@ describe('cu-004 Ashley Graham L1', () => {
 });
 
 describe('cu-004 Ashley Graham L2', () => {
+  it('on-reveal effects fire on an accepted bottom at Level 1 only — at Level 2 she is immune', () => {
+    // Level 1: MA-037's "each character takes 10" fires even though the
+    // Guardian is bottomed (Ashley also pays the 10 cost: 60 -> 40).
+    const s1 = withMansionTop(turn(['we-008'], 1), ['ma-037', 'ac-001']);
+    const foeHp1 = s1.state.seats[1]!.hp;
+    const offered1 = applyAction(s1.state, { type: 'explore', seat: 0, weapons: [s1.state.seats[0]!.hand[0]!], exploreCount: 1 });
+    const accepted1 = answer(offered1, 'ashleyExploreChoice', 0);
+    expect(accepted1.seats[0]!.hp).toBe(40);
+    expect(accepted1.seats[1]!.hp).toBe(foeHp1 - 10);
+    expect(accepted1.mansionDeck[accepted1.mansionDeck.length - 1]).toBe(s1.ids[0]);
+
+    // Level 2: same reveal, same accept — the Guardian's effect never fires
+    // (Ashley pays only the 10 cost: 60 -> 50; the foe is untouched).
+    const s2 = withMansionTop(turn(['we-008'], 2), ['ma-037', 'ac-001']);
+    const foeHp2 = s2.state.seats[1]!.hp;
+    const offered2 = applyAction(s2.state, { type: 'explore', seat: 0, weapons: [s2.state.seats[0]!.hand[0]!], exploreCount: 1 });
+    const accepted2 = answer(offered2, 'ashleyExploreChoice', 0);
+    expect(accepted2.seats[0]!.hp).toBe(50);
+    expect(accepted2.seats[1]!.hp).toBe(foeHp2);
+    expect(accepted2.mansionDeck[accepted2.mansionDeck.length - 1]).toBe(s2.ids[0]);
+  });
+
   it('a bottomed Infected type has no effects against her this turn — and only this turn', () => {
     const s0 = turn(['we-008'], 2);
     const foeHp = s0.seats[1]!.hp;

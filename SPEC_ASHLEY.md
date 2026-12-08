@@ -19,6 +19,12 @@ Rulings (Manny, via clarify):
 - L2 immunity lasts **only until the end of this turn**.
 - L1 offers on **every** Explore (not once per turn); in a multi-explore it
   applies to the first revealed Infected (first card of the batch), once.
+- Flow (revised): the reveal screen shows the card BEFORE the prompt; the
+  prompt runs on the explore screen. Infected on-reveal abilities trigger
+  until her Level 2 is unlocked — at L1 only, accepting still fires the
+  bottomed Infected's on-reveal effects once; at L2 she is immune and none
+  of them fire. Accepting sends the initial Infected to the bottom and the
+  next Mansion card is revealed in the same reveal flow.
 
 ## Engine semantics
 
@@ -27,23 +33,34 @@ Ability kinds (`types.ts` `CharacterAbility`):
 - `ashleyBottomInfectedOnExplore { amount: 10 }` (level 1)
 - `ashleyImmuneToBottomedInfectedThisTurn` (level 2)
 
-L1 is a PRE-REVEAL PARK (Helena/David shape), in the `explore` case of
-`actions.ts`, gated on the LEADING character's abilities
-(`leaderAbilities`), so a leading Partner Ashley also triggers:
+L1 is a reveal-first PARK in the `explore` case of `actions.ts`, gated on
+the LEADING character's abilities (`leaderAbilities`), so a leading Partner
+Ashley also triggers:
 
 - Before anything is spent, peek the first real Mansion card (skipping
   Clock-mode Locations). If it is an Infected and another card follows it,
   park the explore: store `GameState.ashleyAsk = { seat, action }`, arm
   `PlayerState.ashleyExplorePending`, raise prompt kind
   `ashleyExploreChoice` (options: `Receive 10 Damage`, `Decline`; payload
-  `instanceId` = offered instance, `amount`).
+  `instanceId` = offered instance, `amount`). The peeked card is recorded on
+  the explore's log entry via `recordExploreReveals` (and the park return
+  spreads `nextBase`, unlike the Helena/David parks) so the reveal screen
+  shows it before the prompt; the logged weapons are stripped so the
+  log-scan weapon-use counters do not count the parked attempt.
 - Resolution is through `chooseOption` (no new action type):
-  - Decline → re-dispatch the parked explore unchanged.
-  - Accept → move the offered instance to the bottom of the Mansion deck
-    (`sendToBottom` on the deck without it), settle 10 Damage on the leading
-    character via `settleHeldDamageLoss` (partner-led → `partnerHp`; lethal
-    → downed/removed and NO re-dispatch), then re-dispatch the parked
-    explore so the next card becomes the reveal.
+  - Decline → re-dispatch the parked explore unchanged (the card is drawn,
+    its on-reveal effects and battle resolve normally).
+  - Accept → at L1 only, fire the bottomed Infected's on-reveal effects
+    once (MA-037/MA-031, Toughness reaction, mercenaries/nightmare/
+    outbreak reveal fx, James Marcus, Saddler, TUA — battle-only results
+    are moot); at L2 none of it fires. Then move the offered instance to
+    the bottom of the Mansion deck (`sendToBottom` on the deck without
+    it), settle 10 Damage on the leading character via
+    `settleHeldDamageLoss` (partner-led → `partnerHp`; lethal →
+    downed/removed and NO re-dispatch), then re-dispatch the parked
+    explore so the next card is revealed in the same reveal flow. If the
+    reveal effects raised prompts for Ashley's seat, a one-option
+    `ashleyResumeExplore` prompt parks the re-dispatch behind them.
 - `ashleyExplorePending` stays armed through the re-dispatch and is cleared
   in the explore tail once `ashleyAsk` is gone (beside the David/Jim parks);
   also cleared at turn start. One offer per Explore action; the next

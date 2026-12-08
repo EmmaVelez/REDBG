@@ -34,6 +34,22 @@ Decorations (starts at L1), L2 at 6. Full spec: `SPEC_ASHLEY.md`.
   answered 18x with no stall. Full soak not re-run (Ashley is custom-only,
   not in base pools).
 
+  **Follow-up (same day, Manny): reveal-first flow.** The prompt no longer
+  fires when Explore is clicked: the park records the peeked card via
+  `recordExploreReveals` (and spreads `nextBase`, unlike the Helena/David
+  parks) so the reveal screen shows it first, then `ashleyExploreChoice`
+  prompts on the explore screen. On-reveal abilities trigger until L2 is
+  unlocked: at L1 only, accepting fires the bottomed Infected's reveal
+  effects once (single-path block mirrored in the handler); at L2 none
+  fire. Accepting bottoms the initial card and the next card is revealed
+  by the re-dispatch. Pitfall: logging the parked explore made the
+  weapon-use log scan count it — the logged weapons are stripped on the
+  park entry so re-dispatch validates. Reveal-fx prompts for Ashley's seat
+  park the re-dispatch behind an `ashleyResumeExplore` Continue prompt.
+  Tests now 10 (park records the reveal; MA-037 fires at L1 on accept,
+  skipped at L2). Gates unchanged: engine 1643, client 326, server 118,
+  typecheck x3, build OK; bot probe identical (18 prompts, 0 dupes).
+
 ## OUTBREAK INFECTED PLAYER CHARACTERS DIE PERMANENTLY AT 0 HEALTH (2026-12-07)
 
 Manny: infected player Characters are NOT downed when their Health reaches 0;
@@ -6672,3 +6688,5 @@ engine are unused union members in `types.ts`
 **MA-000 RACHAEL FOLEY (OOZE) CORRECTED TO THE PRINTED CARD (2026-11-26):** the shipped Ooze was built from a misread. The real card (Manny's scan) prints CI-009 (the pair shares the code), 70 Health / 65 Damage / 8 Decorations (data said 30/50/5), and its effect is "When Revealed, if Exploring Player has a 10ammo in their discard pile this Infected cannot be defeated" - NOT the invented "shuffle back if defeated with <=80 damage". New infectedEffects kind `cannotBeDefeatedIfAmmoX10InDiscard` rides the EXISTING cannot-be-defeated machinery: one line in `resolveExplore`'s blocked branch and one in `resolveMultiExplore`'s per-target block, both reading `params.ammoX10InDiscardCount` (already computed/passed at every call site, and the deferred pendingExplore re-resolves with the captured `exploreParams`, so all paths inherit the gate). A blocked battle is the standard not-defeated outcome (it hits back for 65, goes to the Mansion bottom). The bogus kind, its `oozeShufflesBackOnDefeat` helper and BOTH reducer consumers were deleted - dormant machinery for a misread is a phantom rule waiting to fire. The customLocations6 Pillar shuffle test used the Ooze as its shuffle vehicle; re-vehicled to MA-010 Uroboros Aheri (not-defeated shuffle-back is the same membership-preserving whole-deck shuffle the diff-detector needs). Art CARD-ART/MA-000.png replaced with the whole-card scan (320x446). Tests: customRachaelFoley OOZE-data + MA-000 describe rewritten (blocked single, clean defeat, blocked/clean multi). LESSON: a card implemented from a guessed reading should be re-verified against the scan the moment the user supplies one - the stats AND the effect both changed here.
 
 **CU-004 ASHLEY GRAHAM (2026-12-07):** fan CHARACTER, print CU-001 (Ricardo Irving owns `cu-001`, so `cu-004`; art CU-004.png 320x449). 60 Health, gates 0/6 (shield emblems, Manny-confirmed; gate 0 = starts at L1). L1 `ashleyBottomInfectedOnExplore`: pre-reveal park (`ashleyAsk` + `ashleyExploreChoice` prompt) in the explore case — peek first real Mansion card (skip Clock LOCs), if Infected offer "receive 10 damage, bottom it, reveal next card"; accept bottoms + pays 10 via settleHeldDamageLoss (lethal = downed, no re-dispatch) and re-dispatches the same explore; leader-gated so a leading Partner Ashley works; offers every explore, multi-explore first card only, ally forced-explore not parked. L2 `ashleyImmuneToBottomedInfectedThisTurn`: Manny ruled immunity lasts only until end of this turn — stamp `ashleyImmuneTo[cardId]=turnNumber`, predicate compares the stamp (expiry built in); wired as Toughness negation (single `infectedEffectNegated`, multi `negatedIds`) + MA-037 blocks skip immune seats; attack damage not negated. Tests customAshley (9). Gates: engine 1642, ai ex-soak 94, client 326, server 118, typecheck x3, build OK; bot probe 6/6 gameOver, Ashley dealt 2x, prompt answered 18x, 0 dupes (probe deleted); full soak not re-run (custom-only card). Spec SPEC_ASHLEY.md.
+
+**CU-004 ASHLEY REVEAL-FIRST FLOW (2026-12-07, Manny):** L1 prompt no longer fires on Explore click — the park records the peeked Infected via `recordExploreReveals` + spreads `nextBase` (Helena/David parks omit it, so theirs log nothing) so the reveal screen shows the card, then `ashleyExploreChoice` prompts. On-reveal abilities trigger until L2 unlocked: L1-only accept fires the bottomed card's reveal effects once in the handler (MA-037/031 + Toughness + merc/nightmare/outbreak fx + James/Saddler/TUA mirrored from single path); L2 accept skips them (immune). Accept bottoms the initial card, next card revealed by re-dispatch. Pitfalls: (1) logging the park explore made `weaponUsesThisTurn` count it and reject the re-dispatch ("weapon already used") — strip weapons on the park log entry; (2) fx prompts for Ashley's seat would prompt-gate the re-dispatch — park an `ashleyResumeExplore` Continue prompt behind them (out-of-order answers re-offer it). Tests customAshley 10. Gates: engine 1643, client 326, server 118, typecheck x3, build OK; bot probe unchanged (18 prompts, 0 resumes, 0 dupes).

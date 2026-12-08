@@ -3261,14 +3261,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // cu-004 Ashley Graham L1: "If Ashley explores during this turn,
           // reveal one card from the Mansion deck. If it is an Infected, she
           // may receive 10 damage and put that Infected at the bottom of the
-          // Mansion deck, then reveal the next card." The explore is PARKED
-          // before anything is spent (the Helena/David pre-reveal shape):
-          // the handler bottoms the first card and re-dispatches this same
-          // explore, so the NEXT card becomes the reveal — in a
-          // multi-explore that is the first card of the batch, offered once
-          // per Explore action. `ashleyExplorePending` stays armed through
-          // the re-dispatch so the window is not offered twice for one
-          // Explore; a later, separate Explore offers again.
+          // Mansion deck, then reveal the next card." Flow (Manny): the
+          // reveal screen shows the card FIRST, then this prompt runs on the
+          // explore screen — so the park records the peeked card on the
+          // explore's log entry (`recordExploreReveals`) while leaving the
+          // deck untouched. The handler bottoms the first card and
+          // re-dispatches this same explore, so the NEXT card is revealed in
+          // the same reveal flow — in a multi-explore that is the first card
+          // of the batch, offered once per Explore action.
+          // `ashleyExplorePending` stays armed through the re-dispatch so the
+          // window is not offered twice for one Explore; a later, separate
+          // Explore offers again.
           if (state.ashleyAsk === undefined && player.ashleyExplorePending !== true) {
             const ashleyAbility = abilities.find(a => a.kind === 'ashleyBottomInfectedOnExplore');
             if (ashleyAbility?.kind === 'ashleyBottomInfectedOnExplore') {
@@ -3281,8 +3284,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               const ashleyTopId = ashleyPeekDeck[0];
               const ashleyTopDef = ashleyTopId !== undefined ? cardDef(state, ashleyTopId) : undefined;
               if (ashleyTopId !== undefined && ashleyTopDef?.type === 'infected' && ashleyPeekDeck.length > 1) {
+                // Reveal screen first: record the peeked card on this
+                // explore's log entry (the deck itself is untouched — the
+                // card is only actually drawn by the re-dispatched explore).
+                // The logged weapons are stripped: this parked attempt has
+                // spent nothing, and the log scans (weaponUsesThisTurn,
+                // knife uses) must not count it or the re-dispatch would be
+                // rejected as "weapon already used".
+                recordExploreReveals([ashleyTopId]);
+                nextBase.log = nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+                  ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+                  : entry);
                 return {
                   ...state,
+                  ...nextBase,
                   ashleyAsk: { seat, action },
                   seats: state.seats.map(x => (x.seat === seat ? { ...x, ashleyExplorePending: true } : x)),
                   prompts: [...state.prompts, {
@@ -13104,6 +13119,101 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // bottomed Infected's card id against the CURRENT turn number.
         const hasL2 = leaderAbilities(s, seat, partnerLead ? 'partner' : 'main')
           .some(a => a.kind === 'ashleyImmuneToBottomedInfectedThisTurn');
+        // On-reveal effects (Manny): the revealed Infected's on-reveal
+        // abilities trigger UNTIL her Level 2 is unlocked. So at L1 only,
+        // accepting still fires the bottomed Infected's reveal effects once
+        // (mirroring the single-explore reveal block: MA-037/MA-031, then
+        // the Toughness reaction, then mercenaries/nightmare/outbreak fx,
+        // James Marcus, Saddler, TUA — battle-only results like HP bonuses
+        // and zeroed weapons are moot because this battle is cancelled).
+        // At L2 she is immune to that Infected's effects, so none of it
+        // fires. Declining never reaches here: the re-dispatched explore
+        // resolves the card normally, effects included.
+        if (!hasL2) {
+          if (topDef.id === 'ma-037') {
+            for (const os of s.seats) {
+              if (ashleyImmuneToInfected(s, os.seat, topDef.id)) continue;
+              const neg = consumeNegateDamage(s, os.seat);
+              s = neg.state;
+              if (neg.negated) continue;
+              const hunkReduce = characterAbilities(s, os.seat)
+                .reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
+              const ric = applyRicardoDamage(s, os.seat, os.hp ?? 0, Math.max(10 - hunkReduce, 0));
+              s = { ...ric.state, seats: ric.state.seats.map(x => (x.seat === os.seat ? { ...x, hp: ric.hp } : x)) };
+            }
+          }
+          if (topDef.id === 'ma-031') {
+            for (const os of s.seats) {
+              if (os.seat === seat || (os.hp ?? 0) < 50) continue;
+              const neg = consumeNegateDamage(s, os.seat);
+              s = neg.state;
+              if (neg.negated) continue;
+              const hunkReduce = characterAbilities(s, os.seat)
+                .reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
+              const ric = applyRicardoDamage(s, os.seat, os.hp ?? 0, Math.max(40 - hunkReduce, 0));
+              s = applyTrashTopFromDiscardOnBigHit(ric.state, os.seat, Math.max(40 - hunkReduce, 0));
+              s = { ...s, seats: s.seats.map(x => (x.seat === os.seat ? { ...x, hp: ric.hp } : x)) };
+            }
+          }
+          const reaction = consumeInfectedEffectReaction(s, seat);
+          s = reaction.state;
+          if (!reaction.negated) {
+            const cur = s.seats[seat] as PlayerState | undefined;
+            const askWeapons = (ask.action as { readonly weapons?: readonly string[] }).weapons ?? [];
+            const r1 = applyMercenariesRevealEffects(s, {
+              seat,
+              revealedInstanceId: topId,
+              revealedDef: topDef,
+              weapons: askWeapons,
+              handAfter: cur !== undefined ? cur.hand.filter(id => !askWeapons.includes(id)) : [],
+              attachedInfectedCount: cur?.attached.length ?? 0,
+              characterXp: cur?.xp ?? 0,
+            });
+            s = r1.state;
+            if (r1.prompts.length > 0) s = { ...s, prompts: [...s.prompts, ...r1.prompts] };
+            for (const g of r1.gains) s = gainCopy(s, g.seat, g.cardId);
+            const r2 = applyNightmareRevealEffects(s, { seat, revealedInstanceId: topId, revealedDef: topDef, weapons: askWeapons });
+            s = r2.state;
+            if (r2.prompts.length > 0) s = { ...s, prompts: [...s.prompts, ...r2.prompts] };
+            const r3 = applyOutbreakRevealEffects(s, {
+              seat,
+              revealedInstanceId: topId,
+              revealedDef: topDef,
+              weapons: askWeapons,
+              attached: (s.seats[seat] as PlayerState | undefined)?.attached ?? [],
+            });
+            s = r3.state;
+            if (r3.prompts.length > 0) s = { ...s, prompts: [...s.prompts, ...r3.prompts] };
+            for (const bid of r3.movedToBottom) {
+              if (!s.mansionDeck.includes(bid)) s = { ...s, mansionDeck: [...s.mansionDeck, bid] };
+            }
+            if ((topDef.infectedEffects ?? []).some(e => e.kind === 'onRevealChoosePlayerMustUseAllExploresNextTurn')) {
+              s = {
+                ...s,
+                prompts: [...s.prompts, {
+                  id: `james-marcus-${seat}-${topId}-v${s.version}`,
+                  seat,
+                  text: 'James Marcus: choose a Player. That Player must use all their Explores in their next turn.',
+                  options: s.seats.filter(x => !x.dead && !x.downed).map(x => String(x.seat)),
+                  payload: { kind: 'jamesMarcusChoosePlayer' },
+                }],
+              };
+            }
+            const saddlerGrant = saddlerAmmoGrantPerPlayer(topDef);
+            if (saddlerGrant > 0) {
+              for (const os of s.seats) {
+                if (!os.dead) s = gainAmmoCard(s, os.seat, saddlerGrant);
+              }
+            }
+            if ((topDef.infectedEffects ?? []).some(e => e.kind === 'onRevealRollD6ForEffect')) {
+              const rollResult = tyrantUltimateAbyssRoll(s);
+              s = { ...s, rngState: rollResult.rngState };
+              if (rollResult.disabledWeaponType !== undefined) {
+                s = { ...s, disabledWeaponTypesThisTurn: [...(s.disabledWeaponTypesThisTurn ?? []), rollResult.disabledWeaponType] };
+              }
+            }
+          }
+        }
         const deckWithout = s.mansionDeck.filter(id => id !== topId);
         const bottomed = sendToBottom({ deck: deckWithout }, topId);
         s = {
@@ -13123,6 +13233,55 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const afterCost = s.seats[seat] as PlayerState | undefined;
         if (afterCost === undefined || afterCost.dead || afterCost.downed
           || (partnerLead && afterCost.partnerInstanceId === undefined)) {
+          return {
+            ...s,
+            seats: s.seats.map(x => (x.seat === seat ? { ...x, ashleyExplorePending: undefined } : x)),
+          };
+        }
+        // If the bottomed Infected's reveal effects raised prompts for this
+        // seat, the re-dispatched explore would be prompt-gated — park a
+        // one-option resume prompt behind them instead (the bottoming and
+        // the Damage are already settled above).
+        if (s.prompts.some(p => p.seat === seat)) {
+          return {
+            ...s,
+            ashleyAsk: { seat, action: ask.action },
+            prompts: [...s.prompts, {
+              id: `ashley-resume-${seat}-${topId}-v${s.version}`,
+              seat,
+              text: 'Ashley Graham: continue the Explore with the next card?',
+              options: ['Continue'],
+              payload: { kind: 'ashleyResumeExplore', instanceId: topId },
+            }],
+          };
+        }
+        return applyAction(s, ask.action);
+      }
+
+      if (kind === 'ashleyResumeExplore' && chosenId !== undefined) {
+        // cu-004 Ashley L1 follow-up: the bottomed Infected's reveal effects
+        // raised prompts; once they are answered, re-dispatch the parked
+        // explore so the next card is revealed.
+        const ask = state.ashleyAsk;
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        if (ask === undefined || ask.seat !== seat) return cleared;
+        if (cleared.prompts.some(p => p.seat === seat)) {
+          // Answered out of order: stay parked and re-offer Continue last.
+          const topId = String(prompt.payload?.instanceId ?? '');
+          return {
+            ...cleared,
+            prompts: [...cleared.prompts, {
+              id: `ashley-resume-${seat}-${topId}-v${cleared.version}`,
+              seat,
+              text: 'Ashley Graham: continue the Explore with the next card?',
+              options: ['Continue'],
+              payload: { kind: 'ashleyResumeExplore', instanceId: topId },
+            }],
+          };
+        }
+        const s: GameState = { ...cleared, ashleyAsk: undefined };
+        const cur = s.seats[seat] as PlayerState | undefined;
+        if (cur === undefined || cur.dead || cur.downed) {
           return {
             ...s,
             seats: s.seats.map(x => (x.seat === seat ? { ...x, ashleyExplorePending: undefined } : x)),
