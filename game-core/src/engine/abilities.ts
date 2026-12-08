@@ -551,6 +551,38 @@ export function ashleyImmuneToInfected(state: GameState, seat: number, infectedC
   return player.ashleyImmuneTo?.[infectedCardId] === state.turnNumber;
 }
 
+/** cu-005 Ashley Graham (Resolute) L1: while exploring, she only takes 5
+ *  damage from each undefeated Infected; all of her Weapons get -10 Damage.
+ *  Returns the damage reduction amount (5) if the ability is active. */
+export function ashleyResoluteDamageReduction(
+  state: GameState,
+  seat: number,
+  damage: number,
+  isInfectedAttacker: boolean
+): number {
+  const player = state.seats[seat];
+  if (player === undefined || player.dead || player.downed) return damage;
+  const ability = characterAbilities(state, seat).find(a => a.kind === 'ashleyResoluteDamageReduction');
+  if (!ability) return damage;
+  // Only applies to damage from undefeated Infected (not weapon attacks)
+  if (!isInfectedAttacker) return damage;
+  // Ashley takes only 5 damage from each undefeated Infected
+  return Math.min(damage, 5);
+}
+
+/** cu-005 Ashley Graham (Resolute) L1 weapon damage penalty: all Weapons get -10 Damage. */
+export function ashleyResoluteWeaponDamagePenalty(state: GameState, seat: number): number {
+  const ability = characterAbilities(state, seat).find(a => a.kind === 'ashleyResoluteDamageReduction');
+  return ability ? -10 : 0;
+}
+
+/** cu-005 Ashley Graham (Resolute) L2: for every two Infected revealed
+ *  during an Explore, Ashley may put one at the bottom of the Mansion. */
+export function ashleyResoluteBottomInfectedPerTwo(state: GameState, seat: number): number {
+  const ability = characterAbilities(state, seat).find(a => a.kind === 'ashleyResoluteBottomInfectedPerTwo');
+  return ability ? 1 : 0; // Returns 1 meaning "can bottom 1 per 2 revealed"
+}
+
 /** CH-018: the low-Health draw is available this turn. */
 export function helenaLowHpDrawAvailable(state: GameState, seat: number): boolean {
   const player = state.seats[seat];

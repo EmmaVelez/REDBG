@@ -944,6 +944,12 @@ export type CharacterAbility =
   /** cu-004 Ashley Graham L2: until the end of this turn, she is immune to
    *  the effects of an Infected type she sent to the bottom this turn. */
   | { readonly kind: "ashleyImmuneToBottomedInfectedThisTurn"; readonly level: 1 | 2 }
+  /** cu-005 Ashley Graham (Resolute) L1: while exploring, she only takes 5
+   *  damage from each undefeated Infected; all of her Weapons get -10 Damage. */
+  | { readonly kind: "ashleyResoluteDamageReduction"; readonly level: 1 | 2 }
+  /** cu-005 Ashley Graham (Resolute) L2: for every two Infected revealed
+   *  during an Explore, she may put one at the bottom of the Mansion. */
+  | { readonly kind: "ashleyResoluteBottomInfectedPerTwo"; readonly level: 1 | 2 }
   /** PR-005 Albert Wesker L1: during your turn, if his Maximum Health is at most
    *  `hpThreshold`, get +1 card (once per turn). */
   | { readonly kind: "drawOncePerTurnIfMaxHpAtMost"; readonly hpThreshold: number; readonly level: 1 | 2 }

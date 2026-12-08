@@ -332,7 +332,10 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
 
   const revealBonus = (revealHighHpInfectedBonusDamage(characterAbilities ?? [], revealed.hp ?? 0))
     + (params.revealBonus ?? 0);
-  const damage = computeDamage({ weapons, ammo, bonusDamage: bonusDamage + revealBonus, knifeUsesEarlierThisTurn, ammoCardsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, damageMultiplier, infectedBattledThisTurn: infectedBattledThisTurn ?? (revealed.type === 'infected' ? 1 : 0) });
+  const baseDamage = computeDamage({ weapons, ammo, bonusDamage: bonusDamage + revealBonus, knifeUsesEarlierThisTurn, ammoCardsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, damageMultiplier, infectedBattledThisTurn: infectedBattledThisTurn ?? (revealed.type === 'infected' ? 1 : 0) });
+  // cu-005 Ashley Graham (Resolute) L1: while exploring, all Weapons get -10 Damage
+  const ashleyResolutePenalty = characterAbilities?.some(a => a.kind === 'ashleyResoluteDamageReduction') ? -10 : 0;
+  const damage = baseDamage + ashleyResolutePenalty;
 
   // instantKillAtOrBelowHp: if revealed infected HP <= threshold, instant defeat.
   const instantKill = weapons.some(w =>
@@ -429,7 +432,12 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
         w.weaponEffects?.some(e => e.kind === 'grantExploreAndSuppressLowHpInfected' && (revealed.hp ?? 0) <= e.hpThreshold),
       );
       const raw = suppressed ? 0 : boostedAttack;
-      return { kind: 'notDefeated', damageTaken: Math.max(raw - (params.damageReduction ?? 0), 0), shuffleBack };
+      let damageTaken = Math.max(raw - (params.damageReduction ?? 0), 0);
+      // cu-005 Ashley Graham (Resolute) L1: while exploring, she only takes 5 damage from each undefeated Infected
+      if (characterAbilities?.some(a => a.kind === 'ashleyResoluteDamageReduction')) {
+        damageTaken = Math.min(damageTaken, 5);
+      }
+      return { kind: 'notDefeated', damageTaken, shuffleBack };
     }
     return { kind: 'defeated', decorations: revealed.decorations ?? 0, damage: effective, hp: effectiveHp };
   } else {
@@ -439,7 +447,12 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
       w.weaponEffects?.some(e => e.kind === 'grantExploreAndSuppressLowHpInfected' && (revealed.hp ?? 0) <= e.hpThreshold),
     );
     const raw = suppressed ? 0 : boostedAttack;
-    return { kind: 'notDefeated', damageTaken: Math.max(raw - (params.damageReduction ?? 0), 0), shuffleBack };
+    let damageTaken = Math.max(raw - (params.damageReduction ?? 0), 0);
+    // cu-005 Ashley Graham (Resolute) L1: while exploring, she only takes 5 damage from each undefeated Infected
+    if (characterAbilities?.some(a => a.kind === 'ashleyResoluteDamageReduction')) {
+      damageTaken = Math.min(damageTaken, 5);
+    }
+    return { kind: 'notDefeated', damageTaken, shuffleBack };
   }
 }
 

@@ -125,6 +125,28 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
+    // Fan character (prints CU-005): Ashley Graham (Resolute) — alternate
+    // version of Ashley Graham with damage mitigation and infected control.
+    // Manny ruling: Level 1 at 0 Decorations (starts at L1), Level 2 at 6.
+    id: 'cu-005',
+    name: 'Ashley Graham (Resolute)',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: While exploring, Ashley only takes 5 damage from each undefeated Infected; all of Ashley\'s Weapons get -10 Damage.\nLevel 2: For every two Infected revealed during an Explore, Ashley may put one of them at the bottom of the Mansion.',
+    copies: 1,
+    maxHp: 60,
+    level1At: 0,
+    level2At: 6,
+    levels: [
+      { level: 1, text: 'While exploring, Ashley only takes 5 damage from each undefeated Infected; all of Ashley\'s Weapons get -10 Damage.' },
+      { level: 2, text: 'For every two Infected revealed during an Explore, Ashley may put one of them at the bottom of the Mansion.' },
+    ],
+    abilities: [
+      { kind: 'ashleyResoluteDamageReduction', level: 1 },
+      { kind: 'ashleyResoluteBottomInfectedPerTwo', level: 2 },
+    ],
+  },
+  {
     id: 'ci-002',
     name: 'Infected Crow',
     type: 'infected',
