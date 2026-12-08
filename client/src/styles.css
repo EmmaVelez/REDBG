@@ -3298,6 +3298,157 @@ h1, h2 { margin: 0 0 8px; }
   margin: -2px 0 8px;
 }
 
+/* ============================================================================
+   Card Reference Page — all cards grouped by type, scaled to hand size
+   ============================================================================ */
+
+.card-reference-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.card-reference-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #2a2f3a;
+}
+
+.card-reference-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #e8e2d4;
+}
+
+.card-reference-hint {
+  margin: 0;
+  font-size: 13px;
+  color: #8a92a0;
+}
+
+.btn-back {
+  align-self: flex-start;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7f8896;
+  background: transparent;
+  border: 1px solid #383f4b;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-back:hover {
+  color: #e8e2d4;
+  border-color: #59626e;
+}
+
+.card-reference-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card-reference-section {
+  background: linear-gradient(180deg, #1f232a 0%, #171a1f 100%);
+  border: 1px solid #2a2f3a;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.card-reference-section summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #e8e2d4;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.card-reference-section summary::-webkit-details-marker {
+  display: none;
+}
+
+.card-reference-section summary::before {
+  content: '▶';
+  display: inline-block;
+  margin-right: 10px;
+  font-size: 10px;
+  color: #7f8896;
+  transition: transform 0.15s ease;
+}
+
+.card-reference-section[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.card-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: #7f8896;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.card-reference-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+.card-reference-grid > .hover-card {
+  display: flex;
+  justify-content: center;
+}
+
+.card-reference-grid > .hover-card > .card {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+}
+
+.card-reference-grid > .hover-card > .card.card-character {
+  aspect-ratio: 5 / 7;
+}
+
+/* Card reference button */
+.btn-card-reference {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c9bce4;
+  background: linear-gradient(180deg, #2e2440 0%, #181226 100%);
+  border: 1px solid #584a80;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-card-reference:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3a2e52 0%, #211832 100%);
+  border-color: #8470b8;
+  color: #e6dcf7;
+}
+
+.btn-card-reference:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Fan "Locations" — revealed room cards on the table. */
 .board-locations-row {
   margin: 10px 0 4px;

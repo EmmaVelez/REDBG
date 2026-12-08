@@ -25,6 +25,14 @@ Rulings (Manny, via clarify):
   bottomed Infected's on-reveal effects once; at L2 she is immune and none
   of them fire. Accepting sends the initial Infected to the bottom and the
   next Mansion card is revealed in the same reveal flow.
+- Weapons do not count as used until after the fight that actually
+  happens: at the prompt the weapon is still in hand, its Ammo unspent,
+  `weaponUsesThisTurn`/`remainingWeaponUses` (client picker) still show
+  the full use, no weapon tag is recorded, and the seat is not marked
+  explored. The parked log entry's weapons are stripped, and the
+  wrapper hooks keyed on the explore action (`applyWeaponTypeTracking`,
+  `applyOutbreakHooks`) skip a dispatch whose final state still has
+  `ashleyAsk` set. The re-dispatched explore counts the weapon once.
 
 ## Engine semantics
 

@@ -34,6 +34,9 @@ export interface HotseatSession {
   readonly passPending: boolean;
 }
 
+/** App view mode — which major screen is active. */
+export type ViewMode = 'lobby' | 'game' | 'cardReference';
+
 interface GameStoreState {
   readonly status: ConnectionStatus;
   readonly clientId: string | null;
@@ -44,6 +47,8 @@ interface GameStoreState {
   readonly gameOver: { readonly winners: readonly number[]; readonly endReason?: string } | null;
   readonly mySeat: number;
   readonly hotseat: HotseatSession | null;
+  /** Current app view mode — lobby, in-game, or card reference. */
+  readonly viewMode: ViewMode;
 }
 
 export interface GameStore extends GameStoreState {
@@ -58,6 +63,8 @@ export interface GameStore extends GameStoreState {
   readonly quitHotseat: () => void;
   /** Server room: leave to the lobby after game over (clears room/view/gameOver). */
   readonly leaveToLobby: () => void;
+  /** Switch to a different app view mode. */
+  readonly setViewMode: (mode: ViewMode) => void;
 }
 
 const initial = (): GameStoreState => ({
@@ -70,6 +77,7 @@ const initial = (): GameStoreState => ({
   gameOver: null,
   mySeat: -1,
   hotseat: null,
+  viewMode: 'lobby',
 });
 
 /** Injected by bindSocket; lives outside store state because it's not UI data. */
@@ -195,4 +203,5 @@ export const useGameStore = create<GameStore>((set, get) => ({
     get().dispatch({ kind: 'leaveRoom' }, { silent: true });
     set({ room: null, view: null, mySeat: -1, gameOver: null, lastError: null, chat: [] });
   },
+  setViewMode: (mode: ViewMode) => set({ viewMode: mode }),
 }));

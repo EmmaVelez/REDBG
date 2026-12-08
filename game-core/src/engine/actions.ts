@@ -1417,6 +1417,10 @@ function applyExhibitionDamageTake(prev: GameState, next: GameState, action: Act
 /** Batch 11: record the weapon TAGS used this turn (explore weapons / played
  *  weapons) so Entrance Hall can match a bought weapon's type. */
 function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Action): GameState {
+  // cu-004 Ashley: a PARKED explore has spent nothing — the weapons count
+  // as used only when the re-dispatched explore actually fights (the
+  // second revealed card, or the first on a decline).
+  if (action.type === 'explore' && next.ashleyAsk !== undefined) return next;
   let ids: readonly string[] = [];
   let seat: number | undefined;
   if (action.type === 'explore') { ids = action.weapons; seat = action.seat; }
@@ -1833,6 +1837,11 @@ export const MAX_INFECTION_LEVEL = 10;
  */
 function applyOutbreakHooks(prev: GameState, next: GameState, action: Action): GameState {
   void prev;
+  // cu-004 Ashley: a PARKED explore has not happened yet — do not mark the
+  // seat as explored, pay its Explore debt, or log an exploreReveal line
+  // for the peeked card. All of that lands with the re-dispatched explore
+  // (decline: the first card is fought; accept: the second card is).
+  if (action.type === 'explore' && next.ashleyAsk !== undefined) return next;
   let state = next;
   const mark = (seat: number): void => {
     const s = state.seats[seat];

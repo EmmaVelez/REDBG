@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { useState } from 'react';
+import { useGameStore } from '../store';
 import type { RoomSnapshot, PlayerInfo } from '@re/server';
 import type { ScenarioId } from '@re/game-core';
 import { SCENARIOS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS } from '@re/game-core';
@@ -463,6 +464,14 @@ function PassAndPlay(props: {
         Start pass &amp; play
       </button>
       </div>
+      <button
+        type="button"
+        className="btn-card-reference"
+        onClick={() => useGameStore.getState().setViewMode('cardReference')}
+        style={{ marginTop: '16px', width: '100%' }}
+      >
+        📚 View All Cards Reference
+      </button>
     </details>
   );
 }
@@ -704,6 +713,13 @@ export function Lobby({
             <button type="button" onClick={() => onStart()} disabled={!isHost || room.players.filter(p => p.seat >= 0).length < 2}>
               Start game
             </button>
+            <button
+              type="button"
+              className="btn-card-reference"
+              onClick={() => useGameStore.getState().setViewMode('cardReference')}
+            >
+              📚 View All Cards Reference
+            </button>
           </div>
         </div>
       )}
@@ -856,6 +872,14 @@ function RoomEntry(props: {
         <input name="joinName" placeholder="Your name" required />
         <button type="submit">Join room</button>
       </form>
+      <button
+        type="button"
+        className="btn-card-reference"
+        onClick={() => useGameStore.getState().setViewMode('cardReference')}
+        style={{ marginTop: '16px', width: '100%' }}
+      >
+        📚 View All Cards Reference
+      </button>
     </div>
   );
 }

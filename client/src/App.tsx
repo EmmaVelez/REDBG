@@ -12,6 +12,7 @@ import { Lobby } from './ui/Lobby';
 import { MansionReveal } from './ui/MansionReveal';
 import { SeatSwap } from './ui/SeatSwap';
 import { YouDiedOverlay } from './ui/YouDiedOverlay';
+import { CardReference } from './ui/CardReference';
 import { detectCardReveals, detectPlayerDowned, detectFreshExplores, detectFreshAttacks, revealForAttack, revealsForExplore } from './ui/anims';
 import type { CardRevealBatch } from './ui/anims';
 import { CardRevealOverlay } from './ui/CardRevealOverlay';
@@ -103,6 +104,7 @@ export function App(): JSX.Element {
   const clientId = useGameStore(s => s.clientId);
   const hotseat = useGameStore(s => s.hotseat);
   const gameOver = useGameStore(s => s.gameOver);
+  const viewMode = useGameStore(s => s.viewMode);
 
   // Mansion-door reveal: remember the last seen state, detect when the OWN
   // seat's explore revealed an Infected, and hold the table on a readable
@@ -369,6 +371,13 @@ export function App(): JSX.Element {
     gameOver: gameOver !== null,
     revealPending,
   });
+
+  // Card Reference page — show all cards grouped by type
+  if (viewMode === 'cardReference') {
+    prevStateRef.current = null;
+    pendingDeathRef.current = null;
+    return <CardReference />;
+  }
 
   if (view === null || (room === null && hotseat === null)) {
     prevStateRef.current = null; // reset across lobby/game switches

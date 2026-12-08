@@ -6,6 +6,7 @@ import { setup, startTurn } from './game';
 import { applyAction } from './actions';
 import { validateAction } from './validate';
 import { ashleyImmuneToInfected } from './abilities';
+import { weaponUsesThisTurn, remainingWeaponUses } from './weaponReuse';
 import { levelForDecorations } from './characters';
 import type { CardDef, CardInstance, GameState, Prompt } from '../types';
 
@@ -132,16 +133,29 @@ describe('cu-004 Ashley Graham data', () => {
 describe('cu-004 Ashley Graham L1', () => {
   it('parks the explore and offers 10 Damage when the top card is an Infected — nothing spent yet', () => {
     const s0 = turn(['we-008']);
-    const { state: s, ids } = withMansionTop(s0, ['ma-010', 'ma-001']);
+    const topped = withMansionTop(s0, ['ma-010', 'ma-001']);
+    const s = { ...topped.state, seats: topped.state.seats.map((p, i) => (i === 0 ? { ...p, turnAmmo: 50 } : p)) };
+    const ids = topped.ids;
+    const weaponId = s.seats[0]!.hand[0]!;
     const exploresBefore = s.seats[0]!.exploresLeft;
+    const revealsBefore = s.log.filter(e => e.action.type === 'exploreReveal').length;
 
-    const offered = applyAction(s, { type: 'explore', seat: 0, weapons: [s.seats[0]!.hand[0]!], exploreCount: 1 });
+    const offered = applyAction(s, { type: 'explore', seat: 0, weapons: [weaponId], exploreCount: 1 });
 
     expect(kinds(offered)).toContain('ashleyExploreChoice');
     expect(offered.ashleyAsk?.seat).toBe(0);
     expect(offered.seats[0]!.hp).toBe(60);
     expect(offered.seats[0]!.exploresLeft).toBe(exploresBefore);
-    expect(offered.seats[0]!.hand).toContain(s.seats[0]!.hand[0]!);
+    expect(offered.seats[0]!.hand).toContain(weaponId);
+    // Manny: weapons do not count as used until after the (second) fight —
+    // at the prompt the weapon is in hand, its Ammo is unspent, its use is
+    // not counted, and no weapon tag has been recorded as used this turn.
+    expect(offered.seats[0]!.turnAmmo).toBe(50);
+    expect(weaponUsesThisTurn(offered, 0, weaponId)).toBe(0);
+    expect(remainingWeaponUses(offered, 0, weaponId)).toBe(1);
+    expect(offered.seats[0]!.weaponTypesUsedThisTurn ?? []).not.toContain('explosive');
+    expect(offered.seats[0]!.exploredOrAttackedThisTurn ?? false).toBe(false);
+    expect(offered.log.filter(e => e.action.type === 'exploreReveal').length).toBe(revealsBefore);
     expect(offered.mansionDeck.slice(0, 2)).toEqual(ids);
     // Reveal-first flow: the parked explore's log entry records the revealed
     // card, so the reveal screen shows it before the prompt. (The wrapper
@@ -166,6 +180,9 @@ describe('cu-004 Ashley Graham L1', () => {
     expect(after.seats[0]!.hp).toBe(60);
     expect(after.seats[0]!.attached).toContain(ids[0]);
     expect(after.seats[0]!.ashleyImmuneTo).toBeUndefined();
+    // The weapon counts as used once, for the fight that actually happened.
+    expect(weaponUsesThisTurn(after, 0, s.seats[0]!.hand[0]!)).toBe(1);
+    expect(after.seats[0]!.weaponTypesUsedThisTurn ?? []).toContain('explosive');
   });
 
   it('accepting pays 10 Damage, bottoms the Infected, and reveals the next card instead', () => {
@@ -181,6 +198,11 @@ describe('cu-004 Ashley Graham L1', () => {
     expect(kinds(after)).not.toContain('ashleyExploreChoice');
     // Level 1: no immunity is recorded.
     expect(ashleyImmuneToInfected(after, 0, 'ma-010')).toBe(false);
+    // The weapon counts as used once — for the second card's fight, not the
+    // parked first reveal.
+    expect(weaponUsesThisTurn(after, 0, s.seats[0]!.hand[0]!)).toBe(1);
+    expect(after.seats[0]!.weaponTypesUsedThisTurn ?? []).toContain('explosive');
+    expect(after.seats[0]!.exploredOrAttackedThisTurn).toBe(true);
   });
 
   it('does not offer when the first card is not an Infected', () => {
