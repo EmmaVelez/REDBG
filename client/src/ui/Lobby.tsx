@@ -352,6 +352,7 @@ function PassAndPlay(props: {
             checked={skillSystem}
             onChange={e => setSkillSystem(e.target.checked)}
             data-testid="hotseat-skill-system-toggle"
+            title="Adds the Mercenaries Skill System: each character gets a Skill deck, XP system, and skill cards that grant powerful abilities. Draft 3 skills at game start (2 with Partner Mode)."
           />
           <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Skill System (Mercenaries)</span>
         </label>
@@ -361,6 +362,7 @@ function PassAndPlay(props: {
           checked={mercenariesBasicResources}
           onChange={e => setMercenariesBasicResources(e.target.checked)}
           data-testid="hotseat-mercenaries-basic-resources-toggle"
+          title="Swaps the default starting resources (7×Ammo x10, 1×Handgun, 2×Combat Knife) for the Mercenaries versions: Ammo x5, Custom Standard Sidearm, Custom Combat Knife."
         />
         <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Mercenaries Basic Resources</span>
       </label>
@@ -537,6 +539,7 @@ export function Lobby({
                       type="checkbox"
                       checked={room.partnerMode}
                       onChange={e => onSetPartnerMode(e.target.checked)}
+                      title="Alliance expansion: each player controls a Main character and a Partner character. Partners share decorations, have their own HP, and can lead explores."
                     />
                     {' '}Partner Mode (Alliance expansion rules)
                   </label>
@@ -548,6 +551,7 @@ export function Lobby({
                     checked={room.skillSystem}
                     onChange={e => onSetSkillSystem(e.target.checked)}
                     data-testid="skill-system-toggle"
+                    title="Adds the Mercenaries Skill System: each character gets a Skill deck, XP system, and skill cards that grant powerful abilities. Draft 3 skills at game start (2 with Partner Mode)."
                   />
                   {' '}Skill System (Mercenaries expansion)
                 </label>
@@ -559,6 +563,7 @@ export function Lobby({
                     checked={room.mercenariesBasicResources}
                     onChange={e => onSetMercenariesBasicResources(e.target.checked)}
                     data-testid="mercenaries-basic-resources-toggle"
+                    title="Swaps the default starting resources (7×Ammo x10, 1×Handgun, 2×Combat Knife) for the Mercenaries versions: Ammo x5, Custom Standard Sidearm, Custom Combat Knife."
                   />
                   {' '}Mercenaries Basic Resources
                 </label>
@@ -775,6 +780,7 @@ function RoomEntry(props: {
               type="checkbox"
               checked={partnerMode}
               onChange={e => setPartnerMode(e.target.checked)}
+              title="Alliance expansion: each player controls a Main character and a Partner character. Partners share decorations, have their own HP, and can lead explores."
             />
             <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Partner Mode</span>
           </label>
@@ -784,6 +790,7 @@ function RoomEntry(props: {
             checked={skillSystem}
             onChange={e => setSkillSystem(e.target.checked)}
             data-testid="skill-system-toggle"
+            title="Adds the Mercenaries Skill System: each character gets a Skill deck, XP system, and skill cards that grant powerful abilities. Draft 3 skills at game start (2 with Partner Mode)."
           />
           <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Skill System (Mercenaries)</span>
         </label>
@@ -793,6 +800,7 @@ function RoomEntry(props: {
             checked={mercenariesBasicResources}
             onChange={e => setMercenariesBasicResources(e.target.checked)}
             data-testid="create-mercenaries-basic-resources-toggle"
+            title="Swaps the default starting resources (7×Ammo x10, 1×Handgun, 2×Combat Knife) for the Mercenaries versions: Ammo x5, Custom Standard Sidearm, Custom Combat Knife."
           />
           <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Mercenaries Basic Resources</span>
         </label>
