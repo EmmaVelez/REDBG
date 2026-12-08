@@ -3421,6 +3421,18 @@ h1, h2 { margin: 0 0 8px; }
   aspect-ratio: 5 / 7;
 }
 
+/* Card ID label above each card in the reference grid */
+.card-reference-card-id {
+  font-size: 10px;
+  font-weight: 700;
+  color: #7f8896;
+  text-align: center;
+  margin-bottom: 4px;
+  font-family: monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 /* Card reference button */
 .btn-card-reference {
   display: inline-flex;

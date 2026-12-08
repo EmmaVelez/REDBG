@@ -95,6 +95,7 @@ export function CardReference(): JSX.Element {
                       className="card-reference-card"
                       style={{ width: CARD_REFERENCE_WIDTH, aspectRatio: '5 / 7' }}
                     >
+                      <div className="card-reference-card-id">{card.id}</div>
                       <CardView
                         def={card}
                         compact={false}
