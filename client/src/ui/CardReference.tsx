@@ -3,7 +3,6 @@ import { useGameStore } from '../store';
 import { ALL_CARDS, CUSTOM_CARDS, isSelectableCharacter } from '@re/game-core';
 import type { CardDef } from '@re/game-core';
 import { CardView } from './CardView';
-import { HoverCard } from './HoverCard';
 
 /** Hand-sized card width matching the action bar hand cards (80px). */
 const CARD_REFERENCE_WIDTH = 80;
@@ -91,21 +90,20 @@ export function CardReference(): JSX.Element {
                 {cards
                   .sort((a, b) => a.name.localeCompare(b.name))
                   .map(card => (
-                    <HoverCard
+                    <div
                       key={card.id}
-                      def={card}
-                      decorations={card.type === 'character' ? 0 : undefined}
-                      hp={card.type === 'character' ? card.maxHp : undefined}
-                      maxHp={card.type === 'character' ? card.maxHp : undefined}
+                      className="card-reference-card"
+                      style={{ width: CARD_REFERENCE_WIDTH, aspectRatio: '5 / 7' }}
                     >
-                      <div style={{ width: CARD_REFERENCE_WIDTH, aspectRatio: '5 / 7' }}>
-                        <CardView
-                          def={card}
-                          compact={false}
-                          artOnly={true}
-                        />
-                      </div>
-                    </HoverCard>
+                      <CardView
+                        def={card}
+                        compact={false}
+                        artOnly={true}
+                        decorations={card.type === 'character' ? 0 : undefined}
+                        hp={card.type === 'character' ? card.maxHp : undefined}
+                        maxHp={card.type === 'character' ? card.maxHp : undefined}
+                      />
+                    </div>
                   ))}
               </div>
             </details>
