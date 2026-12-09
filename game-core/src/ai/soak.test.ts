@@ -43,6 +43,8 @@ function zoneInstanceIds(state: GameState): string[] {
   ids.push(...state.mansionDeck);
   ids.push(...(state.infectionDeck ?? []));
   ids.push(...(state.supply ?? []));
+  // Custom item CIT-001 Storage Box: the shared face-down storage deck.
+  ids.push(...(state.storage ?? []));
   return ids;
 }
 
