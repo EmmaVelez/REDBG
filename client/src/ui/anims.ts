@@ -25,7 +25,9 @@ export type AnimZone =
    *  instead of from a pile on the board. */
   | 'supply'
   /** A Character's attached counters (EX-009 Poison). */
-  | 'counters';
+  | 'counters'
+  /** Custom item CIT-001 Storage Box: the shared face-down storage deck. */
+  | 'storage';
 
 export interface CardMove {
   readonly instanceId: string;
@@ -85,6 +87,8 @@ function zoneIndex(state: GameState): Map<string, ZoneLoc> {
   for (const id of state.removed) map.set(id, { zone: 'removed' });
   // Counters cycle between the off-screen supply and a Character.
   for (const id of state.supply ?? []) map.set(id, { zone: 'supply' });
+  // CIT-001 Storage Box: the shared face-down storage deck.
+  for (const id of state.storage ?? []) map.set(id, { zone: 'storage' });
   return map;
 }
 
@@ -95,6 +99,7 @@ function travelsFaceDown(from: AnimZone, to: AnimZone): boolean {
     'discard',
     'mansion',
     'removed',
+    'storage',
   ]);
   return hidden.has(from) || hidden.has(to);
 }

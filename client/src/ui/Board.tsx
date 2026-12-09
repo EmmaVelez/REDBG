@@ -126,6 +126,22 @@ export function Board({ state, mySeat, onAction, disabled = false, overlayOpen =
           </div>
         </div>
 
+        {((state.storage ?? []).length > 0 || state.seats.some(p => p.storageDrawPending === true)) && (
+          <div className="board-storage">
+            <h2 className="board-section-title">Storage</h2>
+            <div
+              className="zone-pile"
+              data-anim-zone="storage"
+              data-pile-count={(state.storage ?? []).length}
+              title="CIT-001 Storage Box: shared face-down storage deck"
+            >
+              <span className="zone-pile-label">Storage</span>
+              <div className="zone-pile-stack" />
+              <span className="zone-pile-count">{(state.storage ?? []).length}</span>
+            </div>
+          </div>
+        )}
+
         <div className="board-players">
           {/* The viewing player's own panel is deliberately absent: their
               character/partner cards, life, decorations, resources, deck and
