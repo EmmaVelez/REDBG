@@ -213,10 +213,10 @@ export function evaluateState(state: GameState, seat: number, options?: Evaluate
   // not scored here at all, so storing never creates value — a stored Ammo
   // x10 is worth exactly what a trashed Ammo x10 is worth (zero). The one
   // way a stored card returns to hand is the end-of-turn storageDrawAllocation
-  // prompt, whose policy compares a storage card against the inventory card
-  // it would replace before the bot draws it. That is why the eval can treat
-  // storage as trash without the bots being blind to it: the draw policy reads
-  // state.storage directly.
+  // prompt, whose policy draws from storage only when a Rocket Launcher is
+  // more than 5% likely to be drawn; otherwise it takes all N from inventory.
+  // That is why the eval can treat storage as trash without the bots being
+  // blind to it: the draw policy reads state.storage directly.
   const zones = [player.hand, player.playArea] as const;
   for (const zone of zones) {
     for (const instanceId of zone) {
@@ -580,8 +580,8 @@ function exploreGoldValue(abilities: readonly CharacterAbility[]): number {
 /**
  * Value the bot uses for a storage comparison: what the card is worth once
  * drawn and used (owned value — no hold discount, since a drawn card gets
- * played). Used by the storage draw policy to ask whether a storage card is
- * likely better than the inventory card it would replace.
+ * played). Used by the storage move policy to rank what is trash-worthy to
+ * stash and to apply the junk floor.
  */
 export function cardValueForAi(state: GameState, seat: number, instanceId: string): number {
   const player = state.seats[seat];

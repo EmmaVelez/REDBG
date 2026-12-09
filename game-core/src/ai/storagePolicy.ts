@@ -5,12 +5,10 @@ import { cardValueForAi } from './evaluate';
  * Bot policies for CIT-001 Storage Box prompts.
  *
  * DRAW (storageDrawAllocation): the bot may take k of its N end-of-turn cards
- * from the shared storage deck. It only draws from storage when a random
- * storage card is more likely than not to be strictly better than the
- * inventory card it would replace — benchmarked against the inventory top
- * card — i.e. P(storage > inventory top) > 15%. Otherwise it takes all N
- * from inventory. When the rule passes it takes as many as it can
- * (min(N, storage.length)).
+ * from the shared storage deck, but only when a random storage card is the
+ * Rocket Launcher (we-008) with probability > 5% — i.e. the deck holds more
+ * than one launcher per twenty cards. Otherwise it takes all N from inventory.
+ * When the rule passes it takes as many as it can (min(N, storage.length)).
  *
  * MOVE (storageBoxMoveCards): the bot stashes what it would otherwise trash —
  * Ammo x10 (valued as trashed, per ruling) and anything below the junk floor
@@ -19,7 +17,8 @@ import { cardValueForAi } from './evaluate';
  * fills storage, and the draw policy is the only thing that refills hand.
  */
 
-const STORAGE_BETTER_CHANCE = 0.15;
+const ROCKET_LAUNCHER = 'we-008';
+const ROCKET_LAUNCHER_CHANCE = 0.05;
 const JUNK_FLOOR = 8;
 /** Never empty the hand: at least one card stays in hand while stashing. */
 const MIN_HAND_KEPT = 1;
@@ -27,17 +26,13 @@ const MIN_HAND_KEPT = 1;
 export function storageDrawAction(state: GameState, seat: number, prompt: Prompt): Action {
   const drawCount = Number(prompt.payload?.drawCount ?? 0);
   const storage = state.storage ?? [];
-  const inventory = state.seats[seat]?.inventory ?? [];
-  const benchmark = inventory[0];
-  if (drawCount <= 0 || storage.length === 0 || benchmark === undefined) {
-    return choose(prompt, 0);
-  }
-  const benchValue = cardValueForAi(state, seat, benchmark);
-  let better = 0;
+  if (drawCount <= 0 || storage.length === 0) return choose(prompt, 0);
+
+  let launchers = 0;
   for (const id of storage) {
-    if (cardValueForAi(state, seat, id) > benchValue) better += 1;
+    if (state.cards[id]?.cardId === ROCKET_LAUNCHER) launchers += 1;
   }
-  const k = better / storage.length > STORAGE_BETTER_CHANCE
+  const k = launchers / storage.length > ROCKET_LAUNCHER_CHANCE
     ? Math.min(drawCount, storage.length)
     : 0;
   return choose(prompt, k);

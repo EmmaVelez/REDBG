@@ -14,6 +14,7 @@ const DEFS: Record<string, CardDef> = {
   'heal': def('heal', { type: 'item', itemEffects: [{ kind: 'healFixed20OrTrashWithSecondFor60' }] }),
   'ac-1': def('ac-1', { type: 'action', cost: 20, bonuses: { gold: 10 } }),
   'we-1': def('we-1', { type: 'weapon', cost: 20, ammoReq: 20, damage: 10 }),
+  'we-008': def('we-008', { type: 'weapon', cost: 80, damage: 50 }),
 };
 
 function player(seat: number, over: Partial<PlayerState> = {}): PlayerState {
@@ -93,52 +94,53 @@ function chosenOption(action: Action, prompt: Prompt): string | null {
 }
 
 describe('storage draw policy', () => {
-  test('draws from storage when more than 15% of storage beats the inventory top', () => {
-    // Inventory top is a Green Herb (20). Storage: 2 junk tokens (5) and
-    // 2 Ammo x10 (38) -> 2/4 = 50% > 15%, so take everything (min(5, 4)).
+  test('draws when the Rocket Launcher is more than 5% likely', () => {
+    // 1 launcher + 18 tokens = 1/19 ≈ 5.26% > 5% -> take min(5, 19) = 5.
     const { state } = fixture({
       inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
-      storage: ['tk-1', 'tk-1', 'am-10', 'am-10'],
+      storage: ['we-008', ...Array.from({ length: 18 }, () => 'tk-1')],
     });
-    const action = storageDrawAction(state, 0, drawPrompt(4));
-    expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 4 });
-  });
-
-  test('draws nothing from storage when no card beats the inventory top', () => {
-    const { state } = fixture({
-      inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
-      storage: ['tk-1', 'tk-1', 'tk-1'],
-    });
-    const action = storageDrawAction(state, 0, drawPrompt(3));
-    expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 0 });
-  });
-
-  test('treats exactly 15% as a no-draw (strictly greater than 15%)', () => {
-    // 3 of 20 storage cards beat the Herb -> exactly 0.15, not > 0.15.
-    const { state } = fixture({
-      inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
-      storage: ['am-10', 'am-10', 'am-10', ...Array.from({ length: 17 }, () => 'tk-1')],
-    });
-    const action = storageDrawAction(state, 0, drawPrompt(20));
-    expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 0 });
-  });
-
-  test('draws just above 15% (4 of 20 = 0.20)', () => {
-    const { state } = fixture({
-      inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
-      storage: ['am-10', 'am-10', 'am-10', 'am-10', ...Array.from({ length: 16 }, () => 'tk-1')],
-    });
-    const action = storageDrawAction(state, 0, drawPrompt(20));
+    const action = storageDrawAction(state, 0, drawPrompt(19));
     expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 5 });
+  });
+
+  test('does not draw at exactly 5%', () => {
+    // 1 launcher + 19 tokens = 1/20 = 0.05, not > 0.05.
+    const { state } = fixture({
+      inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
+      storage: ['we-008', ...Array.from({ length: 19 }, () => 'tk-1')],
+    });
+    const action = storageDrawAction(state, 0, drawPrompt(20));
+    expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 0 });
+  });
+
+  test('does not draw when there is no Rocket Launcher', () => {
+    const { state } = fixture({
+      inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
+      storage: Array.from({ length: 20 }, () => 'tk-1'),
+    });
+    const action = storageDrawAction(state, 0, drawPrompt(20));
+    expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 0 });
   });
 
   test('caps the storage draw at the number of cards being drawn', () => {
+    // 2 launchers + 20 tokens -> 2/22 ≈ 9.1% > 5%, but only 5 draws.
     const { state } = fixture({
       inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
-      storage: ['am-10', 'am-10', 'am-10', 'am-10', 'am-10', 'am-10'],
+      storage: ['we-008', 'we-008', ...Array.from({ length: 20 }, () => 'tk-1')],
     });
-    const action = storageDrawAction(state, 0, drawPrompt(6, 5));
+    const action = storageDrawAction(state, 0, drawPrompt(22, 5));
     expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 5 });
+  });
+
+  test('takes the whole storage when it is smaller than the draw count', () => {
+    // 1 launcher + 1 token = 50% -> min(5, 2) = 2.
+    const { state } = fixture({
+      inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
+      storage: ['we-008', 'tk-1'],
+    });
+    const action = storageDrawAction(state, 0, drawPrompt(2));
+    expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 2 });
   });
 
   test('draws nothing when storage is empty', () => {
