@@ -1,5 +1,5 @@
 import type { CardDef, CharacterAbility, GameState } from '../types';
-import { seatAbilities, effectiveWeaponTags } from './abilities';
+import { characterAbilities, partnerAbilities, seatAbilities, effectiveWeaponTags } from './abilities';
 import { hasShotgunTwicePerTurn } from './game';
 import { activeSkillEffects, skillExplosiveExtraUses } from './skill';
 
@@ -158,6 +158,25 @@ export function isPartnerWeapon(state: GameState, seat: number, weaponId: string
   return (player.partnerAttached ?? []).includes(weaponId);
 }
 
+function weaponSourcesAllowed(state: GameState, seat: number): { shared: boolean; partnerAttached: boolean } {
+  const mainCannotUse = characterAbilities(state, seat).some(a => a.kind === 'cannotUseWeapons');
+  const partnerCannotUse = partnerAbilities(state, seat).some(a => a.kind === 'cannotUseWeapons');
+  // A character who cannot use Weapons cannot use the shared pool (hand /
+  // play area / discard) �?" cu-006 Ashley's Main locks shared weapons so only
+  // Leon's own attached weapons are usable. The mirror applies to a Partner who
+  // cannot use Weapons (FCH-008 Sherry): shared is fine, but her attached
+  // weapons are not.
+  return { shared: !mainCannotUse, partnerAttached: !partnerCannotUse };
+}
+
+/** True when this weapon's source (shared vs partner-attached) is usable by
+ *  the seat, accounting for per-character cannotUseWeapons. */
+export function weaponSourceAllowed(state: GameState, seat: number, weaponId: string): boolean {
+  const allowed = weaponSourcesAllowed(state, seat);
+  if (isPartnerWeapon(state, seat, weaponId)) return allowed.partnerAttached;
+  return allowed.shared;
+}
+
 /**
  * Weapons the seat can use in an explore right now: hand weapons first, then
  * any play-area weapon an ability lets them use again (Leon L2 pistols), then
@@ -168,18 +187,27 @@ export function isPartnerWeapon(state: GameState, seat: number, weaponId: string
 export function explorableWeapons(state: GameState, seat: number): readonly string[] {
   const player = state.seats[seat];
   if (player === undefined) return [];
-  const fromHand = player.hand.filter(id => weaponDef(state, id)?.type === 'weapon');
+  const allowed = weaponSourcesAllowed(state, seat);
+  const fromHand = allowed.shared
+    ? player.hand.filter(id => weaponDef(state, id)?.type === 'weapon')
+    : [];
   const seen = new Set(fromHand);
-  const fromPlayArea = player.playArea.filter(
-    id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon' && canReuseWeapon(state, seat, id),
-  );
+  const fromPlayArea = allowed.shared
+    ? player.playArea.filter(
+        id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon' && canReuseWeapon(state, seat, id),
+      )
+    : [];
   for (const id of fromPlayArea) seen.add(id);
-  const fromDiscard = player.discard.filter(
-    id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon' && canPlayFromDiscard(state, seat, id),
-  );
+  const fromDiscard = allowed.shared
+    ? player.discard.filter(
+        id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon' && canPlayFromDiscard(state, seat, id),
+      )
+    : [];
   for (const id of fromDiscard) seen.add(id);
-  const fromPartner = (player.partnerAttached ?? []).filter(
-    id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon',
-  );
+  const fromPartner = allowed.partnerAttached
+    ? (player.partnerAttached ?? []).filter(
+        id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon',
+      )
+    : [];
   return [...fromHand, ...fromPlayArea, ...fromDiscard, ...fromPartner];
 }

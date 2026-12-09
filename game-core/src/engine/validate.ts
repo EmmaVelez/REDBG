@@ -1,7 +1,7 @@
 import type { GameState, Action, CardDef, ValidationResult } from '../types';
 import { seatAbilities, weaponCostCap, partnerAttachCap, leaderAbilities, characterSource, buyCostAfterReduction, mustExploreNow, attachEligibleHandCards, effectiveWeaponTags, useAnotherCharacterAvailable } from './abilities';
 import { requiredAmmoForExplore, xAmmoAllocationError } from './ammo';
-import { canReuseWeapon, isPartnerWeapon, remainingWeaponUses, canUseWeaponTimes, canPlayFromDiscard } from './weaponReuse';
+import { canReuseWeapon, isPartnerWeapon, remainingWeaponUses, canUseWeaponTimes, canPlayFromDiscard, weaponSourceAllowed } from './weaponReuse';
 import { nextCubeCost, locationBuyCostReduction, pileHasXpToken, readingRoomInvested, statueCorridorInvested, storeroomRearrangeInvested, exhibitionInPlay, elevatorInvested } from './locations';
 import { isSkillActive } from './skill';
 import { deckCount } from './mansion';
@@ -148,6 +148,12 @@ function validateExploreStyleWeaponSet(
     const heldTurn = player.heldWeaponTurns?.[weaponId];
     if (heldTurn !== undefined && heldTurn >= state.turnNumber) {
       return { ok: false, reason: 'this Weapon is held until next turn' };
+    }
+    // cu-006 Ashley: a Main who cannot use Weapons cannot field hand/play-area/
+    // discard weapons (only her Partner's attached weapons). The mirror holds
+    // for a Partner who cannot use Weapons (FCH-008 Sherry).
+    if (!weaponSourceAllowed(state, selection.seat, weaponId)) {
+      return { ok: false, reason: 'cannot use weapons' };
     }
     if (!player.hand.includes(weaponId) && !canReuseWeapon(state, selection.seat, weaponId) && !isPartnerWeapon(state, selection.seat, weaponId) && !canPlayFromDiscard(state, selection.seat, weaponId)) {
       return { ok: false, reason: `weapon not in hand: ${weaponId}` };
@@ -501,6 +507,13 @@ export function validateAction(state: GameState, action: Action): ValidationResu
               // Modification: a weapon attached to the Partner may also be
               // used (it stays attached; it is not moved or trashed).
               // CW-006 Kukri (playFromDiscardOnExplore): may be played from discard.
+              // cu-006 Ashley: a Main who cannot use Weapons cannot field
+              // hand/play-area/discard weapons (only Partner-attached weapons).
+              // Mirror case: a Partner who cannot use Weapons (FCH-008 Sherry)
+              // cannot field Partner-attached weapons.
+              if (!weaponSourceAllowed(state, action.seat, weaponId)) {
+                return { ok: false, reason: 'explore: cannot use weapons' };
+              }
               if (!player.hand.includes(weaponId) && !canReuseWeapon(state, action.seat, weaponId) && !isPartnerWeapon(state, action.seat, weaponId) && !canPlayFromDiscard(state, action.seat, weaponId)) {
                 return { ok: false, reason: `explore: weapon not in hand: ${weaponId}` };
               }

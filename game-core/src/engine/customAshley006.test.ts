@@ -93,7 +93,7 @@ describe('cu-006 setup', () => {
       phase: 'main',
       activeSeat: 0,
       seats: s.seats.map((p, i) => (i === 0
-        ? { ...p, hand: [knife.id], exploresLeft: 1, turnAmmo: 100, actionsLeft: 1, level: 1 }
+        ? { ...p, partnerAttached: [knife.id], exploresLeft: 1, turnAmmo: 100, actionsLeft: 1, level: 1 }
         : p)),
     };
     expect(characterAbilities(s, 0).some(a => a.kind === 'cannotUseWeapons')).toBe(true);
@@ -106,6 +106,33 @@ describe('cu-006 setup', () => {
 
     const legal = enumerateLegalActions(s, 0).filter(a => a.type === 'explore');
     expect(legal.some(a => a.type === 'explore' && a.leader === 'partner' && a.weapons.includes(knife.id))).toBe(true);
+  });
+
+  it('cannot use a hand weapon; only a weapon attached to Leon is selectable', () => {
+    let s = base();
+    const handGun = addInstance(s, 'we-004', 'hand');
+    s = handGun.state;
+    const partnerGun = addInstance(s, 'we-004', 'hand');
+    s = partnerGun.state;
+    s = {
+      ...s,
+      phase: 'main',
+      activeSeat: 0,
+      seats: s.seats.map((p, i) => (i === 0
+        ? { ...p, hand: [handGun.id], partnerAttached: [partnerGun.id], exploresLeft: 1, turnAmmo: 100, actionsLeft: 1, level: 1 }
+        : p)),
+    };
+
+    // Hand weapon is forbidden (Ashley cannot use Weapons).
+    expect(validateAction(s, { type: 'explore', seat: 0, weapons: [handGun.id], exploreCount: 1, leader: 'partner' }).ok).toBe(false);
+    // Partner-attached weapon is allowed.
+    expect(validateAction(s, { type: 'explore', seat: 0, weapons: [partnerGun.id], exploreCount: 1, leader: 'partner' }).ok).toBe(true);
+
+    // The UI/AI weapon pool must only offer the partner-attached weapon.
+    const legal = enumerateLegalActions(s, 0).filter(a => a.type === 'explore') as Array<{ weapons: readonly string[]; leader?: string }>;
+    const weaponIds = [...new Set(legal.flatMap(a => [...a.weapons]))];
+    expect(weaponIds).toContain(partnerGun.id);
+    expect(weaponIds).not.toContain(handGun.id);
   });
 });
 
@@ -123,7 +150,7 @@ describe('cu-006 split damage', () => {
       phase: 'main',
       activeSeat: 0,
       seats: s.seats.map((p, i) => (i === 0
-        ? { ...p, hand: [knife.id], exploresLeft: 1, turnAmmo: 100, actionsLeft: 1, level: 1 }
+        ? { ...p, partnerAttached: [knife.id], exploresLeft: 1, turnAmmo: 100, actionsLeft: 1, level: 1 }
         : p)),
     };
 

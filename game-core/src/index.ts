@@ -15,6 +15,7 @@ export {
   canUseWeaponTimes,
   isPartnerWeapon,
   isHeldWeaponDue,
+  weaponSourceAllowed,
 } from "./engine/weaponReuse";
 export { sanitize, viewForSeat } from "./engine/view";
 export { locationBuyCostReduction, cardXp } from "./engine/locations";
