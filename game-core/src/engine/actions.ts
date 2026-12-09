@@ -3010,7 +3010,25 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                         def,
                         state.rngState,
                       );
-                      const newRemoved = [...state.removed, instanceId];
+                      // Rule: items/weapons/actions that don't explicitly say "remove"
+                      // return to the bottom of their resource pile (like EX-007).
+                      // Only add to `removed` if the card has a "remove" effect kind
+                      // or no home pile exists.
+// Rule: items/weapons/actions that don't explicitly say "remove"
+                      // return to the bottom of their resource pile (like EX-007).
+                      // Only add to `removed` if the card has a "remove" effect kind
+                      // or no home pile exists.
+                      const hasRemoveEffect = (def.itemEffects ?? []).some(
+                        e => e.kind === 'returnToMarketAndRemoveCounters'
+                      );
+                      // If the card has a market pile (costed custom item, premier weapon,
+                      // etc.), also return it there instead of removing it.
+                      const willReturnToMarket = hasRemoveEffect
+                        ? true
+                        : Object.values(state.marketPiles)
+                          .find(p => p.cards.some(id => state.cards[id]?.cardId === def.id))?.pileId
+                          ?? (state.marketPiles[`custom-${def.id}`] !== undefined ? `custom-${def.id}` : undefined) !== undefined;
+                      const newRemoved = willReturnToMarket ? [] : [...state.removed, instanceId];
 
                       let prompts = state.prompts;
                       let hp = played.player.hp;
