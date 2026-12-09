@@ -1,4 +1,15 @@
 # HANDOFF — resume here
+## CIT-001 STORAGE BOX ART (2026-12-09)
+
+Fan item `CIT-001` (30 cost, 5 copies; implemented in commits `4613afe` /
+`79d2932` / `cc51d55`) now ships its card face at
+`CARD-ART/CIT-001.png`. The supplied scan is already a full-bleed 375x523
+export (same geometry as `CI-010.png`), so it is copied as-is with no resize
+or letterbox - the shared `object-fit: cover` art layer fills the item frame
+edge to edge. `cardArtUrl`/`hasCardArt` are case-insensitive and Vite globs
+the directory, so no manifest or client change was needed. Verified: client
+build emits `assets/CIT-001-*.png`, `ui.test.tsx` 133/133 green.
+
 ## CCH-001 ALLYSON (2026-12-09)
 
 Fan CHARACTER from the supplied `allyson wip.png`; art
