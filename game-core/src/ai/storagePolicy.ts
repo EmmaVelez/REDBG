@@ -8,7 +8,7 @@ import { cardValueForAi } from './evaluate';
  * from the shared storage deck. It only draws from storage when a random
  * storage card is more likely than not to be strictly better than the
  * inventory card it would replace — benchmarked against the inventory top
- * card — i.e. P(storage > inventory top) > 30%. Otherwise it takes all N
+ * card — i.e. P(storage > inventory top) > 15%. Otherwise it takes all N
  * from inventory. When the rule passes it takes as many as it can
  * (min(N, storage.length)).
  *
@@ -19,7 +19,7 @@ import { cardValueForAi } from './evaluate';
  * fills storage, and the draw policy is the only thing that refills hand.
  */
 
-const STORAGE_BETTER_CHANCE = 0.3;
+const STORAGE_BETTER_CHANCE = 0.15;
 const JUNK_FLOOR = 8;
 /** Never empty the hand: at least one card stays in hand while stashing. */
 const MIN_HAND_KEPT = 1;

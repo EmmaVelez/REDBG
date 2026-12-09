@@ -93,9 +93,9 @@ function chosenOption(action: Action, prompt: Prompt): string | null {
 }
 
 describe('storage draw policy', () => {
-  test('draws from storage when more than 30% of storage beats the inventory top', () => {
+  test('draws from storage when more than 15% of storage beats the inventory top', () => {
     // Inventory top is a Green Herb (20). Storage: 2 junk tokens (5) and
-    // 2 Ammo x10 (38) -> 2/4 = 50% > 30%, so take everything (min(5, 4)).
+    // 2 Ammo x10 (38) -> 2/4 = 50% > 15%, so take everything (min(5, 4)).
     const { state } = fixture({
       inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
       storage: ['tk-1', 'tk-1', 'am-10', 'am-10'],
@@ -113,14 +113,23 @@ describe('storage draw policy', () => {
     expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 0 });
   });
 
-  test('treats exactly 30% as a no-draw (strictly greater than 30%)', () => {
-    // 3 of 10 storage cards beat the Herb -> exactly 0.30, not > 0.30.
+  test('treats exactly 15% as a no-draw (strictly greater than 15%)', () => {
+    // 3 of 20 storage cards beat the Herb -> exactly 0.15, not > 0.15.
     const { state } = fixture({
       inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
-      storage: ['am-10', 'am-10', 'am-10', 'tk-1', 'tk-1', 'tk-1', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
+      storage: ['am-10', 'am-10', 'am-10', ...Array.from({ length: 17 }, () => 'tk-1')],
     });
-    const action = storageDrawAction(state, 0, drawPrompt(10));
+    const action = storageDrawAction(state, 0, drawPrompt(20));
     expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 0 });
+  });
+
+  test('draws just above 15% (4 of 20 = 0.20)', () => {
+    const { state } = fixture({
+      inventory: ['heal', 'tk-1', 'tk-1', 'tk-1', 'tk-1'],
+      storage: ['am-10', 'am-10', 'am-10', 'am-10', ...Array.from({ length: 16 }, () => 'tk-1')],
+    });
+    const action = storageDrawAction(state, 0, drawPrompt(20));
+    expect(action).toEqual({ type: 'chooseOption', seat: 0, promptId: 'storageDraw-0-v1', option: 5 });
   });
 
   test('caps the storage draw at the number of cards being drawn', () => {
