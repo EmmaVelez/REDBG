@@ -58,6 +58,7 @@ import {
   allDamageReduction,
   exploreDamageIfHpAtMost,
   exploreBonusIfFullHp,
+  exploreDamagePerMissingHp,
   exploreDamagePerHealedCharacter,
   stunRodChargeCost,
   stunRodChargeAmount,
@@ -112,6 +113,7 @@ import { revealLocation, topLocationId, locationEndOfTurnDraws, hasTrashOnSecond
   beginPostTurnCleanup, applyPostTurnCleanupChosen, pileHasXpToken, xpTokenPiles, addXpTokenToPile, mansionRevealBlocked, applyRevealEffects, clockLocationIntoPlay, parlorGoldCost, shedXpCost, pillarInvested, readingRoomInvested, statueCorridorInvested, stairwayInvested, storeroomRearrangeInvested } from './locations';
 import { MERCENARIES_CARDS } from '../data/mercenaries';
 import { CUSTOM_CARDS } from '../data/custom';
+import { PREMIER_CARDS } from '../data/cards';
 import { ammoX10CountInDiscard, saddlerAmmoGrantPerPlayer, shuffleCopyIntoMansion, trashHighestDamageUsedWeapons, tyrantUltimateAbyssRoll } from './customInfected';
 import { attachCounterToSeat, returnCountersToSupply } from './counters';
 import { hasFreePistolTrashAtEnd, mansionAmmoBonusReduction, hasMansionAttachmentEffect, infectedHordeBonus, finalActionBonus, virusMutatesBonus, hasShotgunTwicePerTurn, mazeDamagePenalty, hasSurvivalHorror, hasShortSupplys, applyShortSupplysHeal, rebeccaDiscardGoldBonus, checkWinBase } from './game';
@@ -122,6 +124,60 @@ function cardDef(state: GameState, instanceId: string | undefined): CardDef | un
   const inst = state.cards[instanceId];
   if (!inst) return undefined;
   return state.cardDefs[inst.cardId];
+}
+
+/**
+ * CIT-001 Storage Box: finish the item's move phase. Runs when the player
+ * answers `Done` (or has no cards left to move):
+ *   1. check the storage count (>= 15) BEFORE shuffling (Manny's ordering),
+ *   2. shuffle the shared storage deck,
+ *   3. only then append the Rocket Launcher (we-008) to the BOTTOM (the end of
+ *      the array, since index 0 is the top).
+ * Also arms the seat's storage-draw allocation for the end-of-turn refill.
+ */
+function completeStorageBox(state: GameState, seat: number, prompts: readonly Prompt[]): GameState {
+  let storage = [...(state.storage ?? [])];
+  const addRocketLauncher = storage.length >= 15;
+
+  const mixed = shuffle(makeRng(state.rngState), storage);
+  storage = mixed.value;
+  let rngState = mixed.rng.s;
+  let cards = state.cards;
+  let cardDefs = state.cardDefs;
+
+  if (addRocketLauncher) {
+    // we-008 is pulled into `cardDefs` by the card's `dependencies`, but guard
+    // for a room built without it so the instance can never be unregistered.
+    // Only add the Rocket Launcher once per game — skip if one is already in storage.
+    const alreadyHasRocketLauncher = storage.some(id => {
+      const inst = cards[id];
+      return inst?.cardId === 'we-008';
+    });
+    if (!alreadyHasRocketLauncher) {
+      if (cardDefs['we-008'] === undefined) {
+        const def = PREMIER_CARDS.find(c => c.id === 'we-008');
+        if (def !== undefined) cardDefs = { ...cardDefs, [def.id]: def };
+      }
+      let n = 1;
+      while (cards[`we-008#storage${n}`] !== undefined) n++;
+      const launcherId = `we-008#storage${n}`;
+      cards = {
+        ...cards,
+        [launcherId]: { instanceId: launcherId, cardId: 'we-008', location: { zone: 'storage', index: storage.length } },
+      };
+      storage = [...storage, launcherId];
+    }
+  }
+
+  return {
+    ...state,
+    rngState,
+    cards,
+    cardDefs,
+    storage,
+    prompts,
+    seats: state.seats.map(s => (s.seat === seat ? { ...s, storageDrawPending: true } : s)),
+  };
 }
 
 /** Sum attachment damage bonuses for the given weapon tags. */
@@ -533,6 +589,38 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         }
       }
 
+      // CIT-001 Storage Box: the end-of-turn refill is the draw that builds
+      // next turn's hand, so the Inventory/storage split for it is chosen
+      // here. The prompt is raised BEFORE any end-of-turn mutation, so the
+      // resolver can safely re-enter this function.
+      const preflightExtraDraws = (player.pendingEndOfTurnDraws ?? 0) + locationEndOfTurnDraws(state, seat);
+      const preflightDrawCount = keep !== undefined
+        ? Math.max(keep.handSize - keptIds.length, 0)
+        : 5 + preflightExtraDraws;
+      if (
+        player.storageDrawPending === true
+        && !player.downed
+        && !player.dead
+        && player.pendingStorageDrawCount === undefined
+        && preflightDrawCount > 0
+        && (state.storage ?? []).length > 0
+      ) {
+        const maxFromStorage = Math.min((state.storage ?? []).length, preflightDrawCount);
+        const options = Array.from({ length: maxFromStorage + 1 }, (_, k) =>
+          `Storage ${k} / Inventory ${preflightDrawCount - k}`);
+        return {
+          ...state,
+          ...nextBase,
+          prompts: [...state.prompts, {
+            id: `storageDraw-${seat}-v${state.version + 1}`,
+            seat,
+            text: `Storage Box: choose how many of your ${preflightDrawCount} cards to draw from storage.`,
+            options,
+            payload: { kind: 'storageDrawAllocation', drawCount: String(preflightDrawCount) },
+          }],
+        };
+      }
+
       // End-of-turn recall choices (AM-007 Ammo x30, CW-025 Elephant Killer)
       // used to be applied automatically here. They are printed "you can"
       // CHOICES, so endTurnWithRecallChoice asks the player instead; declining
@@ -657,6 +745,22 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         );
       }
 
+      // cch-001 Allyson L1: at the end of her turn she takes `amount` Damage
+      // per card in her Discard Pile. This is the timing BEFORE the end-of-turn
+      // discard, so the hand and Play Area she is about to discard do not
+      // count �?" only cards banked in the Discard Pile during the turn do.
+      const discardPenalty = characterAbilities(state, seat)
+        .find(a => a.kind === 'endOfTurnDamagePerDiscardCard');
+      if (discardPenalty !== undefined && discardPenalty.kind === 'endOfTurnDamagePerDiscardCard' &&
+          !player.downed && !player.dead && hordeHp > 0) {
+        const penalty = discardPenalty.amount * player.discard.length;
+        if (penalty > 0) {
+          const ric = applyRicardoDamage(state, seat, hordeHp, penalty);
+          state = ric.state;
+          hordeHp = ric.hp;
+        }
+      }
+
       const ctx = advanceTurn({
         seatCount: state.seats.length,
         activeSeat: seat,
@@ -677,6 +781,8 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           playArea: [],
           heldWeaponTurns: undefined,
           infectionCards: infectionCardsOut,
+          storageDrawPending: undefined,
+          pendingStorageDrawCount: undefined,
         };
         return {
           ...state,
@@ -698,13 +804,36 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
       const drawCount = keep !== undefined
         ? Math.max(keep.handSize - keptIds.length, 0)
         : 5 + extraDraws;
-      const d = drawWithReshuffle({ deck: currentInventory, discard: discardAfterTrash, count: drawCount, rngState: state.rngState });
+
+      // CIT-001 Storage Box: split the refill between Inventory and the shared
+      // storage deck (the allocation was chosen by the `storageDrawAllocation`
+      // prompt above). Storage draws are simply "take from the top" — there is
+      // no storage discard pile to reshuffle.
+      const storageDeckBefore = state.storage ?? [];
+      let storageDrawCount = 0;
+      if (player.storageDrawPending === true && player.pendingStorageDrawCount !== undefined) {
+        storageDrawCount = Math.max(0, Math.min(player.pendingStorageDrawCount, storageDeckBefore.length, drawCount));
+      }
+      const inventoryDrawCount = drawCount - storageDrawCount;
+      const d = drawWithReshuffle({ deck: currentInventory, discard: discardAfterTrash, count: inventoryDrawCount, rngState: state.rngState });
+      const storageHand = storageDeckBefore.slice(0, storageDrawCount);
+      const storageAfter = storageDeckBefore.slice(storageDrawCount);
+      const cardsAfterStorage = storageHand.length === 0
+        ? state.cards
+        : (() => {
+          const moved = { ...state.cards };
+          for (const id of storageHand) {
+            const inst = moved[id];
+            if (inst !== undefined) moved[id] = { ...inst, location: { zone: 'hand', index: 0, seat } };
+          }
+          return moved;
+        })();
 
       const newPlayer: PlayerState = {
         ...player,
         hp: hordeHp,
         ...(partnerHpOut !== undefined ? { partnerHp: partnerHpOut } : {}),
-        hand: [...keptIds, ...d.hand],
+        hand: [...keptIds, ...d.hand, ...storageHand],
         inventory: d.deck,
         discard: d.discard,
         playArea: heldThisTurn,
@@ -712,6 +841,8 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           ? Object.fromEntries(heldThisTurn.map(id => [id, state.turnNumber]))
           : undefined,
         pendingKeepEndOfTurn: undefined,
+        storageDrawPending: undefined,
+        pendingStorageDrawCount: undefined,
         infectionCards: infectionCardsOut,
         // CW-028 Machine Gun w/ Launcher: the armed mode lasts one turn.
         armedLauncherInstanceId: undefined,
@@ -736,6 +867,8 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         activeSeat: ctx.activeSeat,
         turnNumber: ctx.turnNumber,
         rngState: d.rngState,
+        cards: cardsAfterStorage,
+        storage: storageAfter,
         ...(state.infectionDeck !== undefined ? { infectionDeck: infectionDeckOut } : {}),
         mansionAttachments: currentAttachments,
         attachmentTrashCounts: currentTrashCounts,
@@ -2974,6 +3107,34 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                           returnToMarket = true;
                         }
                       }
+
+                // CIT-001 Storage Box: the box itself is already trashed
+                // (`newRemoved`). Ask which hand cards move into the shared
+                // storage deck; the shuffle / count check / Rocket Launcher
+                // happen when the player answers `Done` (completeStorageBox).
+                if ((def.itemEffects ?? []).some(e => e.kind === 'storageBox')) {
+                  const boxState: GameState = {
+                    ...state,
+                    ...nextBase,
+                    seats: state.seats.map(s => (s.seat === seat ? played.player : s)),
+                    removed: [...state.removed, instanceId],
+                    rngState: played.rngState,
+                  };
+                  if (played.player.hand.length === 0) {
+                    return completeStorageBox(boxState, seat, state.prompts);
+                  }
+                  return {
+                    ...boxState,
+                    prompts: [...state.prompts, {
+                      id: `storageBox-${seat}-v${state.version}`,
+                      seat,
+                      text: 'Storage Box: move any number of cards from your hand into storage.',
+                      options: [...played.player.hand, 'Done'],
+                      payload: { kind: 'storageBoxMoveCards' },
+                    }],
+                  };
+                }
+
                 // Claire Redfield (Alliance): L1 +amount damage when a Green or
                 // Red Herb is trashed from hand; L2 double damage when both are.
                 const claireAbilities = seatAbilities(state, seat);
@@ -3701,6 +3862,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             exploreDamageIfNoPartnerLowHp(abilities, player.partnerInstanceId, player.hp) +
             exploreDamageIfHpAtMost(abilities, player.hp) +
             exploreBonusIfFullHp(abilities, player.hp, player.maxHp) +
+            exploreDamagePerMissingHp(
+              abilities,
+              characterSource(state, seat, exploreLeader)?.def.maxHp
+                ?? (exploreLeader === 'partner' ? (player.partnerHp ?? player.hp) : player.hp),
+              exploreLeader === 'partner' ? (player.partnerHp ?? player.hp) : player.hp,
+            ) +
             exploreDamagePerHealedCharacter(abilities, (state.healedCharactersThisTurn ?? []).length) +
             exploreSkillDamageBonus(activeSkillEffects(state, seat), weaponDefs, state, seat, weapons) +
             actionDiscardDamage(abilities, player.actionsDiscardedThisTurn ?? 0) +
@@ -12967,6 +13134,57 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           prompts,
         };
       }
+      if (kind === 'storageBoxMoveCards') {
+        // CIT-001 Storage Box: pick hand cards one at a time into storage.
+        // 'Done' (or an exhausted hand) finalizes: count check -> shuffle ->
+        // optional Rocket Launcher on the bottom -> arm next-turn storage draw.
+        const chosen = prompt.options[option];
+        if (chosen === 'Done' || chosen === undefined || !player.hand.includes(chosen)) {
+          return completeStorageBox({ ...state, ...nextBase, prompts: newPrompts }, seat, newPrompts);
+        }
+        const storage = [...(state.storage ?? []), chosen];
+        const inst = state.cards[chosen];
+        const cards = inst === undefined
+          ? state.cards
+          : { ...state.cards, [chosen]: { ...inst, location: { zone: 'storage' as const, index: storage.length - 1 } } };
+        const remaining = player.hand.filter(id => id !== chosen);
+        const moved: GameState = {
+          ...state,
+          ...nextBase,
+          storage,
+          cards,
+          seats: state.seats.map(s => (s.seat === seat ? { ...player, hand: remaining } : s)),
+        };
+        return {
+          ...moved,
+          prompts: [
+            ...newPrompts,
+            {
+              id: `storageBox-${seat}-v${state.version}:${state.log.length}`,
+              seat,
+              text: 'Storage Box: move any number of cards from your hand into storage.',
+              options: [...remaining, 'Done'],
+              payload: { kind: 'storageBoxMoveCards' },
+            },
+          ],
+        };
+      }
+
+      if (kind === 'storageDrawAllocation') {
+        // CIT-001 Storage Box: the option index IS the number of cards drawn
+        // from storage (options are generated in ascending order). Persist the
+        // choice, then re-enter the end-of-turn flow to perform the split draw.
+        const drawCount = Number(prompt.payload?.drawCount ?? 0);
+        const maxFromStorage = Math.min((state.storage ?? []).length, drawCount);
+        const chosenCount = Math.max(0, Math.min(option, maxFromStorage));
+        const armed: GameState = {
+          ...state,
+          seats: state.seats.map(s => (s.seat === seat ? { ...s, pendingStorageDrawCount: chosenCount } : s)),
+          prompts: newPrompts,
+        };
+        return applyEndOfTurn(armed, seat, nextBase);
+      }
+
       if (kind === 'trashFromHandAtWill') {
         // Rebecca L2: trash cards from hand, any number; DONE ends the chain.
         const chosen = prompt.options[option];

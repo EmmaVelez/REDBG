@@ -1070,6 +1070,8 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     removed: [],
     cards: instances,
     cardDefs,
+    // Custom item CIT-001 Storage Box: the shared storage deck starts empty.
+    storage: [],
     prompts: [],
     winners: [],
     log: [],
@@ -1974,6 +1976,28 @@ function startTurnInternal(state: GameState): GameState {
       options: teaOptions,
       payload: { kind: 'teaRoomChoice' },
     });
+  }
+
+  // cch-001 Allyson L1: at the start of her turn she gets +count cards, on
+  // top of the normal end-of-turn refill hand.
+  const startDraw = mainAbils.find(a => a.kind === 'turnStartDrawCards');
+  if (
+    startDraw !== undefined && startDraw.kind === 'turnStartDrawCards' &&
+    !turnPlayer.dead && !turnPlayer.downed
+  ) {
+    const sd = drawWithReshuffle({
+      deck: turnPlayer.inventory,
+      discard: turnPlayer.discard,
+      count: startDraw.count,
+      rngState: nextRng,
+    });
+    nextRng = sd.rngState;
+    turnPlayer = {
+      ...turnPlayer,
+      hand: [...turnPlayer.hand, ...sd.hand],
+      inventory: sd.deck,
+      discard: sd.discard,
+    };
   }
 
   // Stuffed Deer Room (loc-037): reveal the top Inventory card; if it is an
