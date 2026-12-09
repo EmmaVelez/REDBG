@@ -377,6 +377,19 @@ export function exploreBonusIfFullHp(
   return bonus;
 }
 
+/** cch-001 Allyson L2: +Damage equal to the gap between her printed starting
+ *  Health and her current Health. `startingHp` is the CHARACTER's printed
+ *  maxHp (`characterSource(...).def.maxHp`), so a revive's max-HP loss still
+ *  counts as missing Health; healing never produces a negative bonus. */
+export function exploreDamagePerMissingHp(
+  abilities: readonly CharacterAbility[],
+  startingHp: number,
+  currentHp: number,
+): number {
+  if (!abilities.some(a => a.kind === 'exploreDamagePerMissingStartingHp')) return 0;
+  return Math.max(0, startingHp - currentHp);
+}
+
 /** B4MC-CH-004 L2: +amount damage per Character healed this turn. */
 export function exploreDamagePerHealedCharacter(
   abilities: readonly CharacterAbility[],
