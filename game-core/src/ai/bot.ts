@@ -2,6 +2,7 @@
 import type { Action, GameState } from '../types';
 import { enumerateLegalActions, type EnumerateOptions, type ExplorePruning } from './enumerate';
 import { chooseGreedyAction, choosePlayoutAction } from './policy';
+import { storageDrawAction, storageMoveAction } from './storagePolicy';
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
@@ -57,6 +58,17 @@ export function chooseBotAction(state: GameState, seat: number, difficulty: BotD
   // 2. Safe fallback if no actions are legal
   if (legal.length === 0) {
     return { type: 'endTurn', seat };
+  }
+
+  // 2b. Storage Box prompts get a dedicated policy: the >30% draw rule and
+  // the stash-what-you'd-trash move policy. These beat the generic playout,
+  // which scores storage as trash and would otherwise click "Done" every time.
+  const openPrompt = state.prompts.find(p => p.seat === seat);
+  if (openPrompt?.payload?.kind === 'storageDrawAllocation') {
+    return storageDrawAction(state, seat, openPrompt);
+  }
+  if (openPrompt?.payload?.kind === 'storageBoxMoveCards') {
+    return storageMoveAction(state, seat, openPrompt);
   }
 
   // 3. Hard mode: greedy playout - compare whole turns, not single moves

@@ -208,6 +208,15 @@ export function evaluateState(state: GameState, seat: number, options?: Evaluate
   // 2.10. Hand cards, scored by their real held value (type-featured).
   // Hand AND playArea cards are scored the same way: playArea cards were just
   // spent this turn, so they are worth their held value, not zero.
+  //
+  // 2.10b. Storage counts as TRASHED (gone) for valuation. A stored card is
+  // not scored here at all, so storing never creates value — a stored Ammo
+  // x10 is worth exactly what a trashed Ammo x10 is worth (zero). The one
+  // way a stored card returns to hand is the end-of-turn storageDrawAllocation
+  // prompt, whose policy compares a storage card against the inventory card
+  // it would replace before the bot draws it. That is why the eval can treat
+  // storage as trash without the bots being blind to it: the draw policy reads
+  // state.storage directly.
   const zones = [player.hand, player.playArea] as const;
   for (const zone of zones) {
     for (const instanceId of zone) {
@@ -566,4 +575,24 @@ function exploreGoldValue(abilities: readonly CharacterAbility[]): number {
     }
   }
   return value;
+}
+
+/**
+ * Value the bot uses for a storage comparison: what the card is worth once
+ * drawn and used (owned value — no hold discount, since a drawn card gets
+ * played). Used by the storage draw policy to ask whether a storage card is
+ * likely better than the inventory card it would replace.
+ */
+export function cardValueForAi(state: GameState, seat: number, instanceId: string): number {
+  const player = state.seats[seat];
+  const inst = state.cards[instanceId];
+  if (player === undefined || inst === undefined) return 0;
+  const def = state.cardDefs[inst.cardId];
+  if (def === undefined) return 0;
+  const abilities = activeAbilities(state, player);
+  const deckSize =
+    player.hand.length + player.inventory.length + player.discard.length + player.playArea.length;
+  const bloat = Math.max(0, deckSize - BLOAT_THRESHOLD);
+  const infectionLevel = player.infectionCards?.length ?? 0;
+  return cardOwnedValue(def, abilities, state, bloat, infectionLevel);
 }
