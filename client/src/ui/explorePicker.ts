@@ -113,7 +113,15 @@ export function resolveExploreLeader(
   seat: number,
   leader: 'main' | 'partner',
 ): 'main' | 'partner' {
-  return state.seats[seat]?.partnerInstanceId === undefined ? 'main' : leader;
+  if (state.seats[seat]?.partnerInstanceId === undefined) return 'main';
+  // A Main Character who cannot use Weapons can never lead an Explore (cu-006
+  // Ashley). Hand the lead to the Partner when it can fight, whatever the
+  // stored toggle says.
+  const mainLocked = leaderAbilities(state, seat, 'main').some(a => a.kind === 'cannotUseWeapons');
+  const partnerLocked = leaderAbilities(state, seat, 'partner').some(a => a.kind === 'cannotUseWeapons');
+  if (mainLocked && !partnerLocked) return 'partner';
+  if (partnerLocked && !mainLocked) return 'main';
+  return leader;
 }
 
 /** Stable key for a weapon-id set + explore count + X-ammo allocations, so

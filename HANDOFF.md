@@ -1,4 +1,43 @@
 # HANDOFF — resume here
+## CU-006 ASHLEY GRAHAM (WIP alternative print) (2026-12-08)
+
+Fan CHARACTER from the supplied `ashley wip.png`; art
+`CARD-ART/CU-006.png` (320x449 P-mode, scan letterboxed on `#141414`).
+60 Health; Manny-confirmed gates: L1 at 0 Decorations (starts at L1), L2
+at 8. This is a DIFFERENT print from cu-004, so it is its own card.
+
+- **L1 `cannotUseWeapons` + `setupNamedPartner` + `splitPartnerDamageWithMain`:**
+  she may never use Weapons or Explore, but `setup()` still gives her a
+  Partner even when the room has Partner Modification OFF (the card
+  overrides `partnerMode` and any manual pick). The partner is drawn from
+  every known CHARACTER whose name is EXACTLY `"Leon S. Kennedy"`
+  (`ch-002`, `ch-018`, `lk-001`), preferring a printing no seat already
+  controls. Because a Main who cannot use Weapons cannot lead, the
+  client/engine route every Explore to Leon: `canExploreLegally` and
+  `enumerateLegalActions` already accept any leader that can fight, and
+  `resolveExploreLeader` (client) now forces the Partner when the Main is
+  locked. The explore-weapon pool in `ai/enumerate.ts` unions BOTH leaders'
+  restrictions (it previously read the Main only, which would have left
+  Ashley with an empty pool).
+- **Damage split:** every Partner-damage site splits the hit through
+  `splitPartnerDamage` — single-explore tail, multi-explore tail, and
+  `settleHeldDamageLoss` (Kevlar / Hunk / Wesker / Chris held windows).
+  Leon (the Character taking the hit) rounds UP, Ashley rounds DOWN, the
+  same split Sherry's forced ally-explore uses. Single-explore splits the
+  RAW pre-clamp hit (`partnerDamageTaken`) so a lethal overkill still deals
+  Ashley her half. The ability is read via `characterAbilities` (Main only),
+  so an Ashley used as somebody else's Partner grants no split.
+- **L2 `turnStartPlusAction` + `plusBuyPassive` (1 each):** +1 Action and
+  +1 Buy at the start of her turn. Both are read through `seatAbilities`,
+  matching the existing turn-start boons (Ada's
+  `turnStartActionIfHpAtMost`, Claire/FCH-007's `plusBuyPassive`), so a
+  Partner copy still contributes under Partner Modification.
+- Tests: `customAshley006.test.ts` (6: print/gates/art/ability order,
+  automatic random exact-name Leon partner without `partnerMode`, Main
+  cannot lead but Partner can + enumeration offers it, 30 Damage splits
+  15/15, L1 no bonus, L2 +1 Action/+1 Buy). Full game-core suite
+  (1780), client (326), server + client + game-core typecheck all green.
+
 ## CU-004 ASHLEY GRAHAM (2026-12-07)
 
 Fan CHARACTER, print CU-001 (already Ricardo Irving's `cu-001`, so Ashley is

@@ -1,4 +1,4 @@
-import type { GameState, Action, PlayerState, CardDef, CardInstance, WeaponEffect, Prompt, CardReveal, TargetReason, WeaponTag, ItemEffect, AttackResult } from '../types';
+import type { GameState, Action, PlayerState, CardDef, CardInstance, WeaponEffect, Prompt, CardReveal, TargetReason, WeaponTag, ItemEffect, AttackResult, CharacterAbility } from '../types';
 import { validateAction } from './validate';
 import { draw, drawWithReshuffle, discardHand } from './deck';
 import { revealTop, revealBottom, sendToBottom, shuffleBack, insertAt, deckCount } from './mansion';
@@ -1048,6 +1048,25 @@ function transferKillerTrophy(state: GameState, killerSeat: number, victimSeat: 
 }
 
 /**
+ * cu-006 Ashley Graham L1: "damage done to Leon is split with Ashley."
+ *
+ * The Character actually taking the hit (the Partner, Leon) rounds up and
+ * Ashley rounds down -- the same split Sherry's forced explore uses. Only the
+ * MAIN character's copy counts: an Ashley dealt as somebody else's Partner has
+ * no Leon of her own, so this reads `characterAbilities`, never `seatAbilities`.
+ */
+function splitPartnerDamage(
+  abilities: readonly CharacterAbility[],
+  damage: number,
+): { readonly partnerDamage: number; readonly mainDamage: number } {
+  const total = Math.max(damage, 0);
+  if (total === 0 || !abilities.some(a => a.kind === 'splitPartnerDamageWithMain')) {
+    return { partnerDamage: total, mainDamage: 0 };
+  }
+  return { partnerDamage: Math.ceil(total / 2), mainDamage: Math.floor(total / 2) };
+}
+
+/**
  * Settle a HELD damage loss onto a seat. This is the shared tail of the
  * "hold at pre-damage Health and ask" windows (B4MC-CH-005 Jill's trash-to-negate,
  * CH-045 Hunk's -20, CH-049 Wesker's per-card reduction): the caller holds the
@@ -1070,26 +1089,35 @@ function settleHeldDamageLoss(
   // must not re-settle (or re-transfer a second trophy).
   if (cur.dead) return state;
   if (partnerLead) {
-    const nextHp = Math.max((cur.partnerHp ?? cur.hp) - applied, 0);
+    // cu-006 Ashley L1: a hit on the Partner is split with the Main.
+    const split = splitPartnerDamage(characterAbilities(state, seat), applied);
+    const nextHp = Math.max((cur.partnerHp ?? cur.hp) - split.partnerDamage, 0);
+    let out: GameState;
     if (nextHp > 0) {
-      return { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, partnerHp: nextHp } : x)) };
+      out = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, partnerHp: nextHp } : x)) };
+    } else {
+      let dead = removePartnerSkill(state, seat);
+      dead = {
+        ...dead,
+        seats: dead.seats.map(x => (x.seat === seat
+          ? {
+              ...x,
+              partnerInstanceId: undefined,
+              partnerAttached: undefined,
+              partnerLeading: undefined,
+              partnerSkillId: undefined,
+              partnerHp: undefined,
+              partnerMaxHp: undefined,
+            }
+          : x)),
+      };
+      out = dead;
     }
-    let dead = removePartnerSkill(state, seat);
-    dead = {
-      ...dead,
-      seats: dead.seats.map(x => (x.seat === seat
-        ? {
-            ...x,
-            partnerInstanceId: undefined,
-            partnerAttached: undefined,
-            partnerLeading: undefined,
-            partnerSkillId: undefined,
-            partnerHp: undefined,
-            partnerMaxHp: undefined,
-          }
-        : x)),
-    };
-    return dead;
+    // Ashley's half settles through the ordinary Main-damage path (downing,
+    // Outbreak death, trophies and all).
+    return split.mainDamage > 0
+      ? settleHeldDamageLoss(out, seat, split.mainDamage, false, killerSeat)
+      : out;
   }
   const nextHp = Math.max(cur.hp - applied, 0);
   if (nextHp > 0) {
@@ -4330,6 +4358,8 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         let partnerAttached = partnerAttachedAfter;
         const reaperTrashed: string[] = [];
         let newLeadingHp = leadingIsPartner ? (player.partnerHp ?? player.hp) : player.hp;
+        // cu-006: the pre-damage leading Health, used to split Partner damage.
+        const leadingStartHp = newLeadingHp;
         let downed = false;
         let resuscitatePending = false;
         const resuscitatePrompts: Prompt[] = [];
@@ -4630,7 +4660,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (trapHp !== undefined) newLeadingHp = trapHp;
 
         // ---- Card disposition ----
-        const newHp = leadingIsPartner ? player.hp : newLeadingHp;
+        // cu-006 Ashley L1: Damage dealt to her Partner is split with her.
+        let newHp = leadingIsPartner ? player.hp : newLeadingHp;
+        if (leadingIsPartner && newLeadingHp < leadingStartHp) {
+          const split = splitPartnerDamage(characterAbilities(state, seat), leadingStartHp - newLeadingHp);
+          newLeadingHp = Math.max(leadingStartHp - split.partnerDamage, 0);
+          if (split.mainDamage > 0) {
+            const ric = applyRicardoDamage(state, seat, player.hp, split.mainDamage);
+            state = ric.state;
+            newHp = ric.hp;
+          }
+        }
         const partnerDied = leadingIsPartner && newLeadingHp <= 0;
         const afterPartnerDeath = partnerDied ? removePartnerSkill(state, seat) : state;
         // Non-Infected reveals get a take/bottom choice; MA-039/072 extras shuffle back.
@@ -6217,13 +6257,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       }
 
       let newLeadingHp: number;
+      // cu-006: the raw Damage the Partner would take, before the HP clamp, so
+      // a lethal overkill still splits the full hit with Ashley.
+      let partnerDamageTaken = 0;
       if (damageOnAda) {
         const ric = applyRicardoDamage(state, seat, baseLeadingHp, kevlar.damage);
         state = ric.state;
         newLeadingHp = ric.hp;
       } else {
         const reduce = player.downed || player.dead ? 0 : ricardoReduction(abilities, kevlar.damage);
-        newLeadingHp = Math.max(baseLeadingHp - Math.max(kevlar.damage - reduce, 0), 0);
+        partnerDamageTaken = Math.max(kevlar.damage - reduce, 0);
+        newLeadingHp = Math.max(baseLeadingHp - partnerDamageTaken, 0);
         if (reduce > 0) state = queueRicardoL2Prompt(state, seat, kevlar.damage, reduce);
       }
       // MA-054o Kevlar Jacket: "you may move this card to the bottom of the
@@ -6281,7 +6325,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           state = queueJillNegatePrompt(state, seat, appliedLoss, handAfter);
         }
       }
-      const newHp = leadingIsPartner ? player.hp : newLeadingHp;
+      // cu-006 Ashley L1: Damage dealt to her Partner is split with her, so
+      // the Partner keeps its ceil half and Ashley takes the floor half. Held
+      // damage windows leave `newLeadingHp` at the pre-hit value; they settle
+      // through settleHeldDamageLoss, which splits there instead.
+      let newHp = leadingIsPartner ? player.hp : newLeadingHp;
+      if (leadingIsPartner && !reductionQueued && partnerDamageTaken > 0) {
+        const split = splitPartnerDamage(characterAbilities(state, seat), partnerDamageTaken);
+        newLeadingHp = Math.max(baseLeadingHp - split.partnerDamage, 0);
+        if (split.mainDamage > 0) {
+          const ric = applyRicardoDamage(state, seat, player.hp, split.mainDamage);
+          state = ric.state;
+          newHp = ric.hp;
+        }
+      }
       let downed = false;
       let hand: readonly string[] = handAfter;
       // JM-001 Jake Muller L1: the trashed ids leave the Discard Pile.

@@ -11,7 +11,7 @@ import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompt
 import { poisonDamageAtTurnStart, returnCountersToSupply } from './counters';
 import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
-import { CE_CARD_IDS } from '../data/custom';
+import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
 import { scoreTotal, revealedLocations, muralCubes, researcherInvested, shedInvested, diningXp, storeroomInvestors, teaRoomInvested, teaRoomCubes, stuffedDeerInvested, taxidermyActionBonus, applySetupEffects } from './locations';
 import { sumBonuses, applyBonusPools } from './cards';
@@ -581,7 +581,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     if (id === undefined) return undefined;
     const inPool = defsById.get(id);
     if (inPool !== undefined) return inPool;
-    const extra = ALL_CARDS.find(c => c.id === id && c.type === 'character');
+    const extra = [...ALL_CARDS, ...CUSTOM_CARDS].find(c => c.id === id && c.type === 'character');
     if (extra !== undefined) {
       defsById.set(extra.id, extra);
       cardDefs[extra.id] = extra;
@@ -603,6 +603,15 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   const remainingCharacters = [...characterIds];
   const claimedCharacters = new Set<string>();
   const claimedPartners = new Set<string>();
+
+  // Every known CHARACTER def, used by "a random character NAMED X becomes
+  // your Partner" setup effects (cu-006 Ashley -> Leon S. Kennedy). The
+  // scenario pool is smaller than this on purpose: the card may fetch any
+  // printing, including one the room did not deal.
+  const allCharacterDefs = new Map<string, CardDef>();
+  for (const c of [...cards, ...ALL_CARDS, ...CUSTOM_CARDS]) {
+    if (c.type === 'character') allCharacterDefs.set(c.id, c);
+  }
 
   const seats: PlayerState[] = setup.players.map((p, i) => {
     let characterCardId = p.characterCardId || undefined;
@@ -635,31 +644,54 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     // partnerMode is on or an explicit partnerCharacterId is provided.
     let partnerInstanceId: string | undefined;
     let partnerCardId: string | undefined;
-    const wantPartner = setup.partnerMode === true || !!p.partnerCharacterId;
+    // cu-006 Ashley: the card itself hands her a Partner, so it overrides both
+    // the room's Partner Modification setting and any manual partner pick.
+    const namedPartnerAbility = (def?.abilities ?? []).find(a => a.kind === 'setupNamedPartner');
+    const wantPartner = setup.partnerMode === true || !!p.partnerCharacterId || namedPartnerAbility !== undefined;
     if (wantPartner) {
-      partnerCardId = p.partnerCharacterId || undefined;
-      // A manual pick may name an out-of-pool character, so resolve its def
-      // before the partner-eligibility check below.
-      if (partnerCardId !== undefined) resolveCharacterDef(partnerCardId);
-      // A character that cannot receive attachments (Chris L1) can only ever
-      // be a Main character — never a Partner.
-      if (partnerCardId !== undefined && !canBePartner(defsById.get(partnerCardId))) {
-        throw new Error(`character ${partnerCardId} cannot be a partner`);
-      }
-      if (partnerCardId === undefined) {
-        // Random partners draw from the pool minus main-only characters.
-        const partnerPool = remainingCharacters.filter(id => canBePartner(defsById.get(id)));
+      if (namedPartnerAbility !== undefined && namedPartnerAbility.kind === 'setupNamedPartner') {
+        // Every printing whose name matches exactly is eligible (the database
+        // has three "Leon S. Kennedy" cards). Prefer one no other seat already
+        // controls; if they are all in play the card still grants a Partner.
+        const matches = [...allCharacterDefs.values()].filter(c =>
+          c.name === namedPartnerAbility.name && c.infectedCharacter !== true && canBePartner(c));
+        const free = matches.filter(c => !claimedCharacters.has(c.id) && !claimedPartners.has(c.id) && c.id !== characterCardId);
+        const partnerPool = free.length > 0 ? free : matches;
         if (partnerPool.length === 0) {
-          throw new Error(`not enough unique characters for partner of seat ${i}`);
+          throw new Error(`no character named ${namedPartnerAbility.name} can be this seat's partner`);
         }
         const pick = nextInt(rng, partnerPool.length);
         rng = pick.rng;
-        partnerCardId = partnerPool[pick.value] as string;
-        remainingCharacters.splice(remainingCharacters.indexOf(partnerCardId), 1);
-      } else if (remainingCharacters.includes(partnerCardId)) {
-        remainingCharacters.splice(remainingCharacters.indexOf(partnerCardId), 1);
-      } else if (claimedPartners.has(partnerCardId) || characterIds.includes(partnerCardId)) {
-        throw new Error(`character ${partnerCardId} already assigned to another player/partner`);
+        partnerCardId = (partnerPool[pick.value] as CardDef).id;
+        resolveCharacterDef(partnerCardId);
+        if (remainingCharacters.includes(partnerCardId)) {
+          remainingCharacters.splice(remainingCharacters.indexOf(partnerCardId), 1);
+        }
+      } else {
+        partnerCardId = p.partnerCharacterId || undefined;
+        // A manual pick may name an out-of-pool character, so resolve its def
+        // before the partner-eligibility check below.
+        if (partnerCardId !== undefined) resolveCharacterDef(partnerCardId);
+        // A character that cannot receive attachments (Chris L1) can only ever
+        // be a Main character — never a Partner.
+        if (partnerCardId !== undefined && !canBePartner(defsById.get(partnerCardId))) {
+          throw new Error(`character ${partnerCardId} cannot be a partner`);
+        }
+        if (partnerCardId === undefined) {
+          // Random partners draw from the pool minus main-only characters.
+          const partnerPool = remainingCharacters.filter(id => canBePartner(defsById.get(id)));
+          if (partnerPool.length === 0) {
+            throw new Error(`not enough unique characters for partner of seat ${i}`);
+          }
+          const pick = nextInt(rng, partnerPool.length);
+          rng = pick.rng;
+          partnerCardId = partnerPool[pick.value] as string;
+          remainingCharacters.splice(remainingCharacters.indexOf(partnerCardId), 1);
+        } else if (remainingCharacters.includes(partnerCardId)) {
+          remainingCharacters.splice(remainingCharacters.indexOf(partnerCardId), 1);
+        } else if (claimedPartners.has(partnerCardId) || characterIds.includes(partnerCardId)) {
+          throw new Error(`character ${partnerCardId} already assigned to another player/partner`);
+        }
       }
       if (partnerCardId !== undefined) claimedPartners.add(partnerCardId);
       partnerCardId = partnerCardId ?? '';
@@ -1572,13 +1604,16 @@ function startTurnInternal(state: GameState): GameState {
       // at or below the threshold.
       const adaBonus = seatAbils
         .filter(a => a.kind === 'turnStartActionIfHpAtMost' && player.hp <= a.threshold).length;
+      // cu-006 Ashley L2: +amount Action at the beginning of her turn.
+      const turnStartActionBonus = seatAbils
+        .reduce((sum, a) => sum + (a.kind === 'turnStartPlusAction' ? a.amount : 0), 0);
       // Final Action: cap actions at N (overrides other caps if lower).
       const faCap = finalActionBonus(state).actionsCap;
       if (faCap > 0) capped = Math.min(capped, faCap);
       // b4mc-ch-023 Jake L1: banked Actions from another player are added at
       // the start of this seat's next turn (a skipped turn loses them).
       const delayedActionBonus = player.skipNextTurn ? 0 : (player.bonusActionsAtTurnStart ?? 0);
-      return capped + adaBonus + delayedActionBonus;
+      return capped + adaBonus + turnStartActionBonus + delayedActionBonus;
     })(),
     // CR-001 Claire Redfield L1 (TACTICIAN): flat +amount Buy.
     buysLeft: 1 + plusBuyBonus(seatAbils),

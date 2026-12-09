@@ -950,6 +950,16 @@ export type CharacterAbility =
   /** cu-005 Ashley Graham (Resolute) L2: for every two Infected revealed
    *  during an Explore, she may put one at the bottom of the Mansion. */
   | { readonly kind: "ashleyResoluteBottomInfectedPerTwo"; readonly level: 1 | 2 }
+  /** cu-006 Ashley Graham L1: at the start of the game, a random CHARACTER
+   *  with this exact name becomes her Partner (whether or not the room enabled
+   *  Partner Modification). */
+  | { readonly kind: "setupNamedPartner"; readonly name: string; readonly level: 1 | 2 }
+  /** cu-006 Ashley Graham L1: Damage done to her Partner is split evenly with
+   *  her (the Partner rounds up, Ashley rounds down), like Sherry's forced
+   *  explore. Applies at every partner-damage site. */
+  | { readonly kind: "splitPartnerDamageWithMain"; readonly level: 1 | 2 }
+  /** cu-006 Ashley Graham L2: at the beginning of her turn, +amount Action. */
+  | { readonly kind: "turnStartPlusAction"; readonly amount: number; readonly level: 1 | 2 }
   /** PR-005 Albert Wesker L1: during your turn, if his Maximum Health is at most
    *  `hpThreshold`, get +1 card (once per turn). */
   | { readonly kind: "drawOncePerTurnIfMaxHpAtMost"; readonly hpThreshold: number; readonly level: 1 | 2 }

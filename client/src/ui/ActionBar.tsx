@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { JSX, ButtonHTMLAttributes } from 'react';
 import type { Action, CardDef, GameState } from '@re/game-core';
-import { enumerateLegalActions, isHeldWeaponDue } from '@re/game-core';
+import { enumerateLegalActions, isHeldWeaponDue, leaderAbilities } from '@re/game-core';
 import type { ConnectionStatus } from '../net/ws';
 import { ActionBarStats } from './ActionBarStats';
 import { CharacterCards } from './CharacterCards';
@@ -134,6 +134,18 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
   useEffect(() => {
     if (!hasPartner) setLeader('main');
   }, [hasPartner]);
+  // A Main who cannot use Weapons can never lead (cu-006 Ashley): show the
+  // Partner as the active toggle instead of a dead Main button. A Partner who
+  // cannot use Weapons (FCH-008 Sherry) is locked out the same way.
+  const mainCannotUseWeapons = leaderAbilities(state, seat, 'main').some(a => a.kind === 'cannotUseWeapons');
+  const partnerCannotUseWeapons = hasPartner &&
+    leaderAbilities(state, seat, 'partner').some(a => a.kind === 'cannotUseWeapons');
+  useEffect(() => {
+    if (hasPartner && mainCannotUseWeapons && !partnerCannotUseWeapons) setLeader('partner');
+  }, [hasPartner, mainCannotUseWeapons, partnerCannotUseWeapons]);
+  useEffect(() => {
+    if (partnerCannotUseWeapons) setLeader('main');
+  }, [partnerCannotUseWeapons]);
 
   // Weapons usable in an explore: hand weapons plus any play-area weapon an
   // ability lets this seat use again (Leon L2 pistolsTwicePerTurn).
@@ -728,16 +740,18 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
                         <span className="segmented-label">Leading</span>
                         <button
                           type="button"
-                          className={leader === 'main' ? 'segmented-option segmented-option-active' : 'segmented-option'}
+                          className={effectiveLeader === 'main' ? 'segmented-option segmented-option-active' : 'segmented-option'}
                           data-leader-option="main"
+                          disabled={mainCannotUseWeapons}
                           onClick={() => setLeader('main')}
                         >
                           Main
                         </button>
                         <button
                           type="button"
-                          className={leader === 'partner' ? 'segmented-option segmented-option-active' : 'segmented-option'}
+                          className={effectiveLeader === 'partner' ? 'segmented-option segmented-option-active' : 'segmented-option'}
                           data-leader-option="partner"
+                          disabled={partnerCannotUseWeapons}
                           onClick={() => setLeader('partner')}
                         >
                           Partner

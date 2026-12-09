@@ -2,7 +2,7 @@
 import type { Action, GameState, PlayerState, CardDef, CharacterAbility } from '../types';
 import { validateAction } from '../engine/validate';
 import { explorableWeapons, remainingWeaponUses } from '../engine/weaponReuse';
-import { characterAbilities, weaponCostCap, attachEligibleHandCards } from '../engine/abilities';
+import { characterAbilities, weaponCostCap, attachEligibleHandCards, leaderAbilities } from '../engine/abilities';
 
 import { skillXpRequired, skillXpOn, activeSkillIds } from '../engine/skill';
 import { exploreDamage, grantedExploresFor } from '../engine/explore';
@@ -246,17 +246,28 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
     // an ability lets this seat use again (Leon L2 pistolsTwicePerTurn). The
     // pool must match explore validation exactly, or legal explores go missing.
     // weaponCostCap (Josh L1): restricted weapons never enter the pool, so the
-    // UI and the bots cannot offer an explore validate would reject.
-    const costCap = weaponCostCap(characterAbilities(state, seat));
-    // FCH-008 Sherry Birkin cannot use Weapons, so she has no explore.
-    const cannotUseWeapons = characterAbilities(state, seat).some(a => a.kind === 'cannotUseWeapons');
+    // UI and the bots cannot offer an explore validate would reject. Partner
+    // Modification means the pool must consider BOTH possible leaders: cu-006
+    // Ashley's Main can never use Weapons but her Partner Leon can, so gating
+    // the pool on the Main alone would wrongly leave her no Weapons at all.
+    const exploreLeaders: readonly ('main' | 'partner')[] =
+      player.partnerInstanceId !== undefined ? ['main', 'partner'] : ['main'];
+    const leaderAbilitySets = exploreLeaders.map(l => leaderAbilities(state, seat, l));
+    const cannotUseWeapons = leaderAbilitySets.every(abils => abils.some(a => a.kind === 'cannotUseWeapons'));
+    const leaderCaps = leaderAbilitySets.map(abils => weaponCostCap(abils));
+    const costCap = leaderCaps.some(cap => cap === undefined)
+      ? undefined
+      : Math.max(...leaderCaps as readonly number[]);
     const weaponsAvailable = explorableWeapons(state, seat).filter(id => {
       if (cannotUseWeapons) return false;
       if (costCap === undefined) return true;
       const cd = state.cardDefs[state.cards[id]?.cardId ?? ''];
       return (cd?.cost ?? 0) < costCap;
     });
-    const singleWeaponLimiter = characterAbilities(state, seat).some(a => a.kind === 'singleWeaponLimiter');
+    // Only limit to one weapon when EVERY possible leader is limited; validate
+    // still rejects the restricted leader's multi-weapon combos.
+    const singleWeaponLimiter = leaderAbilitySets.every(abils =>
+      abils.some(a => a.kind === 'singleWeaponLimiter'));
 
     // 4b. Generate candidates. The exhaustive list is every subset of the pool
     // (the human picker needs it); bot builds receive a bounded damage/cost

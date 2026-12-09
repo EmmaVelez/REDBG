@@ -147,6 +147,34 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
+    // Fan character (WIP alternative Ashley print). The card hands her a
+    // Partner regardless of the room's Partner Modification setting: a random
+    // CHARACTER literally named "Leon S. Kennedy" (every printing is eligible).
+    // Because she cannot use Weapons, the seat explores with Leon leading; any
+    // Damage Leon takes is split evenly with her (Leon rounds up). Manny ruling:
+    // Level 1 at 0 Decorations (starts at L1), Level 2 at 8.
+    id: 'cu-006',
+    name: 'Ashley Graham',
+    type: 'character',
+    set: 'custom',
+    text: 'Ashley cannot use weapons or explore, at the start of the game one random character named "Leon S. Kennedy" becomes her partner, damage done to Leon is split with Ashley\nAt the beginning of her turn, gains +1 Action and +1 Buy.',
+    copies: 1,
+    maxHp: 60,
+    level1At: 0,
+    level2At: 8,
+    levels: [
+      { level: 1, text: 'Ashley cannot use weapons or explore, at the start of the game one random character named "Leon S. Kennedy" becomes her partner, damage done to Leon is split with Ashley' },
+      { level: 2, text: 'At the beginning of her turn, gains +1 Action and +1 Buy.' },
+    ],
+    abilities: [
+      { kind: 'cannotUseWeapons', level: 1 },
+      { kind: 'setupNamedPartner', name: 'Leon S. Kennedy', level: 1 },
+      { kind: 'splitPartnerDamageWithMain', level: 1 },
+      { kind: 'turnStartPlusAction', amount: 1, level: 2 },
+      { kind: 'plusBuyPassive', amount: 1, level: 2 },
+    ],
+  },
+  {
     id: 'ci-002',
     name: 'Infected Crow',
     type: 'infected',
