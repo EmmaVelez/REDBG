@@ -175,6 +175,32 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
+    // Fan character (CCH-001). The print code CH-006 is already the official
+    // Ada Wong, so Manny chose the CCH prefix for this card.
+    // L1: +2 cards at turn start; at the end of her turn she takes 5 Damage
+    // per card in her Discard Pile (counted BEFORE the end-of-turn discard).
+    // L2: her explores deal extra Damage equal to the gap between her printed
+    // starting Health (75) and her current Health.
+    id: 'cch-001',
+    name: 'Allyson',
+    type: 'character',
+    set: 'custom',
+    text: 'At the start of her turn, Allyson gets +2 cards. At the end of her turn she takes 5 damage per card in her discard pile.\nAllyson deals additional damage during her explores equal to the difference between her starting health and current health.',
+    copies: 1,
+    maxHp: 75,
+    level1At: 1,
+    level2At: 8,
+    levels: [
+      { level: 1, text: 'At the start of her turn, Allyson gets +2 cards. At the end of her turn she takes 5 damage per card in her discard pile.' },
+      { level: 2, text: 'Allyson deals additional damage during her explores equal to the difference between her starting health and current health.' },
+    ],
+    abilities: [
+      { kind: 'turnStartDrawCards', count: 2, level: 1 },
+      { kind: 'endOfTurnDamagePerDiscardCard', amount: 5, level: 1 },
+      { kind: 'exploreDamagePerMissingStartingHp', level: 2 },
+    ],
+  },
+  {
     id: 'ci-002',
     name: 'Infected Crow',
     type: 'infected',
@@ -2774,6 +2800,29 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     text: 'When this Event is Revealed, Remove it from the Game. The Exploring Character takes 10 Damage for each Action in their Play Area.',
     copies: 1,
     mansion: true,
+  },
+  // ── Custom item: CIT-001 Storage Box (fan design) ─────────────────────
+  // "Move any number of cards from your hand into storage and shuffle it.
+  //  You may Draw from storage instead of your inventory on your next turn.
+  //  Trash once used; if storage has 15 or more cards add 1 Rocket Launcher
+  //  to the bottom of it."
+  // Storage is a SHARED face-down deck between players (it starts empty).
+  // Ordering (Manny): move the chosen cards first, check the count (>= 15),
+  // THEN shuffle, and only then add the Rocket Launcher (we-008) to the
+  // bottom. The end-of-turn refill (the draw that builds next turn's hand)
+  // raises the storage/inventory allocation prompt for this seat.
+  // A market card (prints a cost) -> `pilesForScenario` gives it a
+  // `custom-CIT-001` Resource Area pile; it is NOT a mansion card.
+  {
+    id: 'CIT-001',
+    name: 'Storage Box',
+    type: 'item',
+    set: 'custom',
+    text: 'Move any number of cards from your hand into storage and shuffle it. You may Draw from storage instead of your inventory on your next turn. Trash once used. If storage has 15 or more cards, add 1 Rocket Launcher to the bottom of it.',
+    copies: 5,
+    cost: 30,
+    dependencies: ['we-008'],
+    itemEffects: [{ kind: 'storageBox' }],
   },
 ];
 

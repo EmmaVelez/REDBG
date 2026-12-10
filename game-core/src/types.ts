@@ -44,6 +44,7 @@ export type CardZone =
   | "infectionDeck" // Outbreak: face-down Infection Deck
   | "skillArea" // Mercenaries: Skill cards in a player's Skill Area
   | "supply"      // Unofficial Expansion: shared counter supply by the board
+  | "storage"     // Custom item CIT-001 Storage Box: shared face-down storage deck
   | "removed";     // removed from the game
 
 export interface CardLocation {
@@ -404,6 +405,8 @@ export type ItemEffect =
   // --- Unofficial Expansion (EX-007 Blue Herb) ---
   | { readonly kind: "returnToMarketAndRemoveCounters" } // EX-007: return this card to its own market pile; remove all Poison counters from your Characters
   | { readonly kind: "gainWeaponFromMarket"; readonly costLimit: number } // Antique Coin IT-000: gain one weapon from the Resource Area with cost <= Antique Coin's cost
+  // --- Custom item CIT-001 Storage Box ---
+  | { readonly kind: "storageBox" } // CIT-001: move any number of hand cards into the shared storage deck, shuffle it, then allow drawing from it next turn; may add a Rocket Launcher when the deck is large enough
 
 export type ActionEffect =
   | { readonly kind: "allWeaponsPlusDamageThisTurn"; readonly amount: number } // Deadly Aim: +10
@@ -1001,6 +1004,15 @@ export type CharacterAbility =
   | { readonly kind: "splitPartnerDamageWithMain"; readonly level: 1 | 2 }
   /** cu-006 Ashley Graham L2: at the beginning of her turn, +amount Action. */
   | { readonly kind: "turnStartPlusAction"; readonly amount: number; readonly level: 1 | 2 }
+  /** cch-001 Allyson L1: at the start of her turn, +count cards (on top of
+   *  the end-of-turn refill hand). */
+  | { readonly kind: "turnStartDrawCards"; readonly count: number; readonly level: 1 | 2 }
+  /** cch-001 Allyson L1: at the end of her turn she takes `amount` Damage per
+   *  card in her Discard Pile, counted BEFORE the end-of-turn discard. */
+  | { readonly kind: "endOfTurnDamagePerDiscardCard"; readonly amount: number; readonly level: 1 | 2 }
+  /** cch-001 Allyson L2: during her explores she deals additional Damage equal
+   *  to the difference between her printed starting Health and current Health. */
+  | { readonly kind: "exploreDamagePerMissingStartingHp"; readonly level: 1 | 2 }
   /** PR-005 Albert Wesker L1: during your turn, if his Maximum Health is at most
    *  `hpThreshold`, get +1 card (once per turn). */
   | { readonly kind: "drawOncePerTurnIfMaxHpAtMost"; readonly hpThreshold: number; readonly level: 1 | 2 }
@@ -1345,6 +1357,14 @@ export interface PlayerState {
   readonly cac005HealUsedThisTurn?: boolean;
   /** CAC-004 Resupply: the next Item gain routes to Hand this turn. */
   readonly nextItemToHand?: boolean;
+  /** CIT-001 Storage Box: the player has played the box and may allocate the
+   *  next end-of-turn refill draw between Inventory and the shared storage
+   *  deck. The allocation prompt is raised by applyEndOfTurn. */
+  readonly storageDrawPending?: boolean;
+  /** CIT-001 Storage Box: the chosen number of cards to draw from storage for
+   *  the current end-of-turn refill. `undefined` = not answered yet (raise the
+   *  prompt); 0 is a valid "all Inventory" answer. */
+  readonly pendingStorageDrawCount?: number;
   /** Reveal-time damage bonus armed for this explore (CH-017 L2 Helena and
    *  b4m-ch-011 Piers: discard at reveal for +10). -1 means "offered,
    *  awaiting an answer"; reset at turn start. */
@@ -1717,6 +1737,12 @@ export interface GameState {
    *  top is revealed (flipped face-up) the next time the Mansion is explored;
    *  its On Reveal effect fires at that moment. */
   readonly locationDeck?: readonly string[];
+
+  /** Custom item CIT-001 Storage Box: the shared face-down storage deck.
+   *  Top = index 0 (same convention as the other decks). It starts empty and
+   *  is fed by the Storage Box; any player may draw from it while the box is
+   *  active for them. */
+  readonly storage?: readonly string[];
 
   /** Mirror Corridor (fan Location): Infected revealed while this is set have
    *  their Health reduced to `max(min, hp − amount)`, for THIS turn only. */

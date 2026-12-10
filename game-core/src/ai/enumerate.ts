@@ -200,6 +200,12 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
     if (cardData) {
       const cardDef = state.cardDefs[cardData.cardId];
       if (cardDef?.type === 'item') {
+        // Temporary diagnostic: track CIT-001 usage by bots
+        const isStorageBox = cardData.cardId === 'CIT-001';
+        if (isStorageBox) {
+          // eslint-disable-next-line no-console
+          console.log(`[CIT-001-ENUM] Bot seat ${seat} considering playing Storage Box (instance ${instanceId}) from hand of length ${player.hand.length}`);
+        }
         // Alliance Partner Modification: a healing item (other than the Red
         // Herb) heals exactly ONE character. The bot considers both targets
         // so it can look after a hurt Partner; naming the target also applies
@@ -212,6 +218,10 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
           generatedActions.push({ type: 'playItem', seat, instanceId, healTarget: 'partner' });
         } else {
           generatedActions.push({ type: 'playItem', seat, instanceId });
+        }
+        if (isStorageBox) {
+          // eslint-disable-next-line no-console
+          console.log(`[CIT-001-ENUM] Bot seat ${seat} generated playItem action for Storage Box`);
         }
       }
     }

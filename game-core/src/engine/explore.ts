@@ -1,5 +1,5 @@
 import type { CardDef, WeaponEffect, InfectedEffect, GameState, WeaponTag, CharacterAbility } from '../types';
-import { characterAbilities, ammoReqForWeapon, passiveDamageBonus, exploreBigHandBonus, exploreActionsBonus, knifeWeaponsUsedThisTurn, revealHighHpInfectedBonusDamage, singleWeaponAmmoDiscount, chosenWeaponTypeAmmoDiscount, partnerAttachedDamageBonus, plusDamageIfTwoOrMoreWeapons, exploreBonusIfAmmoAbove, plusTagDamageIfAmmoAbove, plusTagDamage, actionDiscardDamage, emptyHandDamage, plusDamagePerUnusedAction, dualWieldBonus, leaderAbilities, exploreBonusIfFullHp, exploreDamageIfHpAtMost, exploreDamagePerHealedCharacter, stunRodChargeAmount, effectiveWeaponTags, rifleAndKnifeBonus, multiExplorePerPlayerBonus } from './abilities';
+import { characterAbilities, ammoReqForWeapon, passiveDamageBonus, exploreBigHandBonus, exploreActionsBonus, knifeWeaponsUsedThisTurn, revealHighHpInfectedBonusDamage, singleWeaponAmmoDiscount, chosenWeaponTypeAmmoDiscount, partnerAttachedDamageBonus, plusDamageIfTwoOrMoreWeapons, exploreBonusIfAmmoAbove, plusTagDamageIfAmmoAbove, plusTagDamage, actionDiscardDamage, emptyHandDamage, plusDamagePerUnusedAction, dualWieldBonus, leaderAbilities, exploreBonusIfFullHp, exploreDamageIfHpAtMost, exploreDamagePerMissingHp, exploreDamagePerHealedCharacter, stunRodChargeAmount, effectiveWeaponTags, rifleAndKnifeBonus, multiExplorePerPlayerBonus, characterSource } from './abilities';
 import { exploreAmmoReq } from './ammo';
 import { revealTop } from './mansion';
 import { activeSkillEffects, exploreSkillDamageBonus } from './skill';
@@ -187,7 +187,10 @@ export function exploreDamage(
     }
     return 0;
   })();
-  const abilities = leaderAbilities(state, seat, leader ?? 'main');
+  const leaderKey = leader ?? 'main';
+  const abilities = leaderAbilities(state, seat, leaderKey);
+  const leaderHp = leaderKey === 'partner' ? (player.partnerHp ?? player.hp) : player.hp;
+  const leaderStartingHp = characterSource(state, seat, leaderKey)?.def.maxHp ?? leaderHp;
   const defs = (weaponIds ?? []).map(id => {
     const inst = state.cards[id];
     return inst === undefined ? undefined : state.cardDefs[inst.cardId];
@@ -263,6 +266,7 @@ export function exploreDamage(
     exploreSkillDamageBonus(activeSkillEffects(state, seat), defs, state, seat, weaponIds ?? []) +
     exploreDamageIfHpAtMost(abilities, player.hp) +
     exploreBonusIfFullHp(abilities, player.hp, player.maxHp) +
+    exploreDamagePerMissingHp(abilities, leaderStartingHp, leaderHp) +
     exploreDamagePerHealedCharacter(abilities, (state.healedCharactersThisTurn ?? []).length) +
     actionDiscardDamage(abilities, player.actionsDiscardedThisTurn ?? 0) +
     emptyHandDamage(abilities, player.hand.filter(id => !weaponIds.includes(id)).length) +

@@ -71,6 +71,11 @@ export function sanitize(state: GameState, viewerSeat: number): GameState {
     ...(state.locationDeck !== undefined
       ? { locationDeck: state.locationDeck.map((_, i) => `${HIDDEN_ID}-loc-${i}`) }
       : {}),
+    // Custom item CIT-001 Storage Box: the shared storage deck is face-down,
+    // so even its owner only knows the count, never the shuffled order.
+    ...(state.storage !== undefined
+      ? { storage: state.storage.map((_, i) => `${HIDDEN_ID}-storage-${i}`) }
+      : {}),
   };
 }
 

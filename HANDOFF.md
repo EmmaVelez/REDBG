@@ -321,6 +321,58 @@ NOT started; this pass makes the inventory authoritative and collision-free.
   codes, art existence, Infected/weapon/skill/Location shape, canonical
   stats, legacy remaps). Full game-core suite 1795 passed (121 files), all
   workspaces typecheck clean.
+## CIT-001 STORAGE BOX ART (2026-12-09)
+
+Fan item `CIT-001` (30 cost, 5 copies; implemented in commits `4613afe` /
+`79d2932` / `cc51d55`) now ships its card face at
+`CARD-ART/CIT-001.png`. The supplied scan is already a full-bleed 375x523
+export (same geometry as `CI-010.png`), so it is copied as-is with no resize
+or letterbox - the shared `object-fit: cover` art layer fills the item frame
+edge to edge. `cardArtUrl`/`hasCardArt` are case-insensitive and Vite globs
+the directory, so no manifest or client change was needed. Verified: client
+build emits `assets/CIT-001-*.png`, `ui.test.tsx` 133/133 green.
+
+## CCH-001 ALLYSON (2026-12-09)
+
+Fan CHARACTER from the supplied `allyson wip.png`; art
+`CARD-ART/CCH-001.png` (320x449 P-mode, letterboxed on `#141414`).
+75 Health; gates: L1 at 1 Decoration, L2 at 8. The printed code CH-006
+collides with the official Ada Wong (`ch-006`), so Manny chose the `CCH`
+prefix.
+
+- **L1 `turnStartDrawCards` + `endOfTurnDamagePerDiscardCard`:** at the start
+  of her turn she gets +2 cards on top of the normal end-of-turn refill hand
+  (opens at 7). At the end of her turn she takes 5 Damage per card in her
+  Discard Pile. The count is the Discard Pile BEFORE the end-of-turn
+  discard/draw, so the hand and Play Area she is about to discard do not
+  count - only cards banked during the turn do. The damage runs through
+  `applyRicardoDamage` in `applyEndOfTurn`, so a lethal hit downs her via the
+  normal post-action `applyDownedHooks`.
+- **L2 `exploreDamagePerMissingStartingHp`:** +Damage during her explores
+  equal to `printed starting Health (75) - current Health`, floored at 0.
+  "Starting Health" is the character def's `maxHp`, NOT the mutable
+  `player.maxHp`, so a revive's -20 max still counts as missing Health;
+  healing to/above 75 gives 0. Wired into the shared `abilityDamage` term in
+  BOTH `actions.ts` and `explore.ts` (picker preview), leader-aware: a
+  partner-led explore uses the Partner's printed maxHp and `partnerHp`.
+- **Partner scope:** L1 is read from `characterAbilities` (Main only - it is
+  her own turn); L2 is read through `leaderAbilities`, so it applies only when
+  Allyson is the leading character (as Main or as the Partner).
+- The L1 pre-discard timing and the L2 printed-75 baseline are implementation
+  decisions from the ambiguous print text; adjust if the intended reading
+  differs.
+- Tests: `customAllyson.test.ts` (12: print/gates/art/ability order, +2 draw
+  at L1 and none at L0, pre-discard self-damage count, hand/Play Area not
+  counted, L0 gate, missing-HP preview, full/above starting Health, constant
+  75 after a max-HP loss, partner-led preview using the Partner's printed
+  maxHp/partnerHp, reducer defeat flip with a 40-HP Licker).
+- Gates: typecheck x3 clean; game-core 1793/1793 (121 files, soak included);
+  client 326/326; server 118/118; client build OK (CCH-001 asset in dist).
+  Duplicate-id scan: exactly one `cch-001` definition.
+- **Deploy note:** the first push went out without `abilities.ts` /
+  `explore.ts`, so Render failed typecheck with TS2305
+  (`exploreDamagePerMissingHp` not exported). The follow-up commit adds the
+  helper, the picker-preview wiring, the art and the tests.
 
 ## CU-006 ASHLEY GRAHAM (WIP alternative print) (2026-12-08)
 
