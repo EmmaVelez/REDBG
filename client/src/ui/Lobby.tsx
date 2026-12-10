@@ -57,6 +57,10 @@ export interface LobbyProps {
   readonly onResetCampaign: () => void;
   readonly onStart: () => void;
   readonly onStartHotseat: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, easyMode: boolean) => void;
+  /** Number of non-bot players currently seated in the room. */
+  readonly totalPlayers?: number;
+  /** List of all active room snapshots for lobby overview. */
+  readonly roomList?: ReadonlyArray<RoomSnapshot>;
 }
 
 const DEFAULT_NAMES = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
@@ -478,7 +482,7 @@ function PassAndPlay(props: {
   });
 
   return (
-    <details className="passandplay" data-testid="pass-and-play" open>
+    <details className="passandplay" data-testid="pass-and-play">
       <summary className="lobby-section">Pass &amp; Play (this device)</summary>
       <div className="passandplay-body">
       <p className="lobby-hint">No room or server needed — everyone shares this screen.</p>
@@ -702,6 +706,9 @@ export function Lobby({
           <p className="lobby-phase">
             Phase: {room.phase} · Scenario: <strong>{scenarioName}</strong>
           </p>
+          <div className="lobby-player-count">
+            Players: {room.players.filter(p => p.seat >= 0 && !p.isBot).length} / {room.maxSeats}
+          </div>
           {isBackForMoreScenario(room.scenario) && (
             <CampaignProgress
               scenario={room.scenario}

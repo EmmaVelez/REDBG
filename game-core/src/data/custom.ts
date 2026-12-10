@@ -2670,6 +2670,32 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     dependencies: ['ac-018'],
   },
   {
+    // Fan character (Lakkurakku promo print, same family as the CH-006 scans).
+    // The printed code is CH-006 (official Ada Wong), so it uses the family
+    // suffix. Stats read from the print: 70 Health, an empty L1 shield (0) and
+    // an L2 shield with 11 Decorations.
+    id: 'ch-006c',
+    name: 'Ada Wong',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: At the beginning of the game, shuffle "Crossbow" Weapon from the Resource Area or from outside the game into your Inventory.\nLevel 2: At the beginning of your turn, all other players trash the top card of their Inventory.',
+    copies: 1,
+    maxHp: 70,
+    level1At: 0,
+    level2At: 11,
+    levels: [
+      { level: 1, text: 'At the beginning of the game, shuffle "Crossbow" Weapon from the Resource Area or from outside the game into your Inventory.' },
+      { level: 2, text: 'At the beginning of your turn, all other players trash the top card of their Inventory.' },
+    ],
+    abilities: [
+      { kind: 'setupShuffleNamedWeaponIntoInventory', name: 'Crossbow', level: 1 },
+      { kind: 'turnStartOtherPlayersTrashInventoryTop', level: 2 },
+    ],
+    // The fan CW-034 Crossbow is the fallback when no Resource Area pile holds
+    // one; its def must exist even when the room did not tick it.
+    dependencies: ['cw-034'],
+  },
+  {
     id: 'ch-006a',
     name: 'Aya Brea',
     type: 'character',

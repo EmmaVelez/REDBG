@@ -646,6 +646,10 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     if (c.type === 'character') allCharacterDefs.set(c.id, c);
   }
 
+  // Fan Ada Wong promo (CH-006C) L1: her setup Crossbow is resolved after the
+  // Resource Area piles are built, so remember which seats control her.
+  const adaCrossbowSeats: number[] = [];
+
   const seats: PlayerState[] = setup.players.map((p, i) => {
     let characterCardId = p.characterCardId || undefined;
     if (characterCardId !== undefined) resolveCharacterDef(characterCardId);
@@ -814,6 +818,13 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     const inventoryWithStunRod = stunRodInstanceId === undefined
       ? inventory
       : rngShuffle([...inventory, stunRodInstanceId]);
+
+    // Fan Ada Wong promo (CH-006C) L1: she starts with a Crossbow shuffled
+    // into her Inventory. The physical card is picked once the market piles
+    // exist (below), so only record the seat here.
+    if (characterCardId === 'ch-006c' || partnerCardId === 'ch-006c') {
+      adaCrossbowSeats.push(i);
+    }
 
     return {
       seat: i,
@@ -1176,6 +1187,48 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
       }
     }
     marketPiles[pileSpec.pileId] = { pileId: pileSpec.pileId, cards: shuffled };
+  }
+
+  // Fan Ada Wong promo (CH-006C) L1: "At the beginning of the game, shuffle a
+  // 'Crossbow' Weapon from the Resource Area or from outside the game into
+  // your Inventory." The Resource Area is only built now, so resolve it here.
+  // A Crossbow already face-up in a pile is taken from there; when the room
+  // has none, one is created from outside the game (its def rides along as a
+  // dependency). The card then joins the deck below the opening hand.
+  for (const seatIndex of adaCrossbowSeats) {
+    let crossbowId: string | undefined;
+    for (const pile of Object.values(marketPiles)) {
+      const idx = pile.cards.findIndex(id => cardDefs[instances[id]?.cardId ?? '']?.name === 'Crossbow');
+      if (idx < 0) continue;
+      crossbowId = pile.cards[idx];
+      marketPiles[pile.pileId] = {
+        ...pile,
+        cards: [...pile.cards.slice(0, idx), ...pile.cards.slice(idx + 1)],
+      };
+      break;
+    }
+    const crossbowDef = cards.find(c => c.type === 'weapon' && c.name === 'Crossbow');
+    if (crossbowId !== undefined) {
+      instances[crossbowId] = {
+        ...instances[crossbowId]!,
+        location: { zone: 'inventory', index: 0, seat: seatIndex },
+      };
+    } else if (crossbowDef !== undefined) {
+      crossbowId = `${crossbowDef.id}#ada${seatIndex + 1}`;
+      let suffix = 1;
+      while (instances[crossbowId] !== undefined) {
+        crossbowId = `${crossbowDef.id}#ada${seatIndex + 1}_${suffix++}`;
+      }
+      register(crossbowId, crossbowDef.id, 'inventory');
+      instances[crossbowId] = {
+        ...instances[crossbowId]!,
+        location: { zone: 'inventory', index: 0, seat: seatIndex },
+      };
+    }
+    if (crossbowId === undefined) continue;
+    const target = drawnHands[seatIndex];
+    if (target === undefined) continue;
+    drawnHands[seatIndex] = { ...target, inventory: rngShuffle([...target.inventory, crossbowId]) };
   }
 
   // Outbreak: the Infection Deck (face down above the Mansion).
@@ -2257,6 +2310,21 @@ function startTurnInternal(state: GameState): GameState {
     }
   }
 
+  // Fan Ada Wong promo (CH-006C) L2: at the beginning of her turn, every other
+  // living player trashes the top card of their Inventory.
+  let removedAfterTrash: readonly string[] = state.removed;
+  if (seatAbilities(state, turnPlayer.seat).some(a => a.kind === 'turnStartOtherPlayersTrashInventoryTop')) {
+    const trashed: string[] = [];
+    turnSeats = turnSeats.map(s => {
+      if (s.seat === turnPlayer.seat || s.dead || s.downed) return s;
+      const top = s.inventory[0];
+      if (top === undefined) return s;
+      trashed.push(top);
+      return { ...s, inventory: s.inventory.slice(1) };
+    });
+    if (trashed.length > 0) removedAfterTrash = [...removedAfterTrash, ...trashed];
+  }
+
   const turnStartPrompts = [...abilityPrompts, ...skillPrompts, ...coverUpPrompts];
 
   // Aya Brea (ch-006a / ch-006b) L2: "Once, on your turn, you can use an ability
@@ -2267,6 +2335,7 @@ function startTurnInternal(state: GameState): GameState {
       ...state,
       version: newVersion,
       rngState: nextRng,
+      removed: removedAfterTrash,
       seats: turnSeats.map((s, i) => {
         // The Terrace free play refreshes for EVERY investor at the turn boundary.
         const refresh = terraceInvested(state, s.seat)
