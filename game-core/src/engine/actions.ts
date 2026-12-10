@@ -9321,6 +9321,38 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 ],
               };
             }
+            case 'gainAmmoOrItemFromResourceArea': {
+              // CH-006D Sherry Birkin L2: once per turn, gain 1 ammo or item
+              // card of her choice from the Resource Area. The options are
+              // the TOP card of every pile holding an Ammunition or Item
+              // card, plus Decline. "Gain" = Resource Area -> Discard Pile.
+              const options: string[] = [];
+              for (const pile of Object.values(state.marketPiles)) {
+                const top = pile.cards[0];
+                if (top === undefined) continue;
+                const d = cardDef(state, top);
+                if (d?.type === 'ammunition' || d?.type === 'item') {
+                  options.push(top);
+                }
+              }
+              if (options.length === 0) {
+                return { ...state, ...nextBase };
+              }
+              return {
+                ...state,
+                ...nextBase,
+                prompts: [
+                  ...state.prompts,
+                  {
+                    id: promptId,
+                    seat,
+                    text: 'Gain 1 ammo or item card of your choice from the top of a Resource Area pile.',
+                    options: [...options, 'Decline'],
+                    payload: { kind: 'gainAmmoOrItemFromResourceArea' },
+                  },
+                ],
+              };
+            }
             case 'peekHandDiscardChosenCard': {
               // CU-003 Quint Cetcham L2: look at another Player's Hand, then
               // choose a card there and Discard it (AC-038 Mind Control's
@@ -17259,6 +17291,39 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             ? { ...s, weaponDamageBonusThisTurn: s.weaponDamageBonusThisTurn + damageBonus }
             : s)),
         };
+      }
+
+      // --- CH-006D Sherry Birkin L2 — gain 1 ammo or item card of her
+      // choice from the top of a Resource Area pile (manual trigger). ---
+      if (kind === 'gainAmmoOrItemFromResourceArea') {
+        const gainedId = prompt.options[option];
+        if (gainedId === undefined || gainedId === 'Decline') {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        const pileEntry = Object.entries(state.marketPiles).find(
+          ([, pile]) => pile.cards[0] === gainedId
+        );
+        if (pileEntry === undefined) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        const [pileId, pile] = pileEntry;
+        const afterPile: GameState = {
+          ...state,
+          ...nextBase,
+          marketPiles: {
+            ...state.marketPiles,
+            [pileId]: { pileId, cards: pile.cards.slice(1) },
+          },
+          prompts: newPrompts,
+        };
+        const gDef = cardDef(state, gainedId);
+        return gainCard(afterPile, {
+          seat,
+          cardId: gDef?.id ?? (gainedId.split('#')[0] as string),
+          instanceId: gainedId,
+          destination: 'discard',
+          reason: 'ability',
+        });
       }
 
       // --- CU-003 Quint Cetcham L2 — step 1: reveal the chosen Player's Hand

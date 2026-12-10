@@ -189,7 +189,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     copies: 1,
     maxHp: 75,
     level1At: 1,
-    level2At: 8,
+    level2At: 5,
     levels: [
       { level: 1, text: 'At the start of her turn, Allyson gets +2 cards. At the end of her turn she takes 5 damage per card in her discard pile.' },
       { level: 2, text: 'Allyson deals additional damage during her explores equal to the difference between her starting health and current health.' },
@@ -2694,6 +2694,31 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     // The fan CW-034 Crossbow is the fallback when no Resource Area pile holds
     // one; its def must exist even when the room did not tick it.
     dependencies: ['cw-034'],
+  },
+  {
+    // Fan character (CH-006 family print, Sherry Birkin). 40 Health, L1 shield
+    // empty (0) and an L2 shield with 4 Decorations. She cannot explore or use
+    // Weapons herself, so her setup Partner leads; Damage done to that Partner
+    // is split with her (cu-006 Ashley's wiring, generic by kind).
+    id: 'ch-006d',
+    name: 'Sherry Birkin',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: Sherry can\'t explore or use weapons. At the start of the game one random character named "Claire Redfield" becomes her partner, damage done to Claire is split with Sherry.\nLevel 2: Once per turn Sherry can gain 1 ammo or item card of her choice from the resource area.',
+    copies: 1,
+    maxHp: 40,
+    level1At: 0,
+    level2At: 4,
+    levels: [
+      { level: 1, text: 'Sherry can\'t explore or use weapons. At the start of the game one random character named "Claire Redfield" becomes her partner, damage done to Claire is split with Sherry.' },
+      { level: 2, text: 'Once per turn Sherry can gain 1 ammo or item card of her choice from the resource area.' },
+    ],
+    abilities: [
+      { kind: 'cannotUseWeapons', level: 1 },
+      { kind: 'setupNamedPartner', name: 'Claire Redfield', level: 1 },
+      { kind: 'splitPartnerDamageWithMain', level: 1 },
+      { kind: 'gainAmmoOrItemFromResourceArea', level: 2 },
+    ],
   },
   {
     id: 'ch-006a',

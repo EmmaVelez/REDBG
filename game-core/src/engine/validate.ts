@@ -884,6 +884,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
         case 'revealWeaponTagFromHandForCards':
         case 'moveMansionBottomToTop':
         case 'gainMarketWeaponWithTagDuringTurn':
+        case 'gainAmmoOrItemFromResourceArea':
         case 'peekHandDiscardChosenCard':
         case 'jakeGoldDiscardForDamage':
         case 'fullHpBowBuffAndMansionPeek':
@@ -1051,6 +1052,19 @@ export function validateAction(state: GameState, action: Action): ValidationResu
             });
             if (!available) {
               return { ok: false, reason: 'useCharacterAbility: no weapon of that tag on top of a market pile' };
+            }
+          }
+          if (ability.kind === 'gainAmmoOrItemFromResourceArea') {
+            // CH-006D Sherry L2: needs an ammo or item card showing on top
+            // of a Resource Area pile to gain.
+            const available = Object.values(state.marketPiles).some(pile => {
+              const top = pile.cards[0];
+              if (top === undefined) return false;
+              const d = cardDef(state, top);
+              return d?.type === 'ammunition' || d?.type === 'item';
+            });
+            if (!available) {
+              return { ok: false, reason: 'useCharacterAbility: no ammo or item card on top of a Resource Area pile' };
             }
           }
           if (ability.kind === 'peekHandDiscardChosenCard') {

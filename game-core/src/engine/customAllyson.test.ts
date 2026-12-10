@@ -14,7 +14,7 @@ import type { CardDef, CardInstance, GameState } from '../types';
  * L1 (1 Decoration):
  *   "At the start of her turn, Allyson gets +2 cards. At the end of her turn
  *    she takes 5 damage per card in her discard pile."
- * L2 (8 Decorations):
+ * L2 (5 Decorations):
  *   "Allyson deals additional damage during her explores equal to the
  *    difference between her starting health and current health."
  */
@@ -72,14 +72,14 @@ function seat0(s: GameState, patch: Partial<GameState['seats'][number]>): GameSt
 }
 
 describe('cch-001 Allyson data', () => {
-  it('matches the print: 75 Health, gates 1 / 8, L1 draw + self-damage, L2 missing-HP damage', () => {
+  it('matches the print: 75 Health, gates 1 / 5, L1 draw + self-damage, L2 missing-HP damage', () => {
     const def = CUSTOM_CARDS.find(c => c.id === 'cch-001');
     expect(def).toBeDefined();
     expect(def!.name).toBe('Allyson');
     expect(def!.type).toBe('character');
     expect(def!.maxHp).toBe(75);
     expect(def!.level1At).toBe(1);
-    expect(def!.level2At).toBe(8);
+    expect(def!.level2At).toBe(5);
     expect(def!.abilities?.map(a => a.kind)).toEqual([
       'turnStartDrawCards',
       'endOfTurnDamagePerDiscardCard',
@@ -155,7 +155,7 @@ describe('cch-001 L1 end-of-turn self-damage', () => {
 
 describe('cch-001 L2 missing-Health explore damage', () => {
   it('adds the gap between printed starting Health (75) and current Health', () => {
-    const s = seat0(base(), { level: 2, decorations: 8, hp: 45 });
+    const s = seat0(base(), { level: 2, decorations: 5, hp: 45 });
     const knife = addInstance(s, 'we-004', 'hand');
 
     // Combat Knife is 5 base Damage; 75 - 45 = +30.
@@ -163,7 +163,7 @@ describe('cch-001 L2 missing-Health explore damage', () => {
   });
 
   it('adds nothing at full Health, before L2, or above starting Health', () => {
-    const full = seat0(base(), { level: 2, decorations: 8, hp: 75 });
+    const full = seat0(base(), { level: 2, decorations: 5, hp: 75 });
     const knife = addInstance(full, 'we-004', 'hand');
     expect(exploreDamage(knife.state, 0, [knife.id], 'main')).toBe(5);
 
@@ -171,13 +171,13 @@ describe('cch-001 L2 missing-Health explore damage', () => {
     const knife2 = addInstance(lowLevel, 'we-004', 'hand');
     expect(exploreDamage(knife2.state, 0, [knife2.id], 'main')).toBe(5);
 
-    const above = seat0(base(), { level: 2, decorations: 8, hp: 80 });
+    const above = seat0(base(), { level: 2, decorations: 5, hp: 80 });
     const knife3 = addInstance(above, 'we-004', 'hand');
     expect(exploreDamage(knife3.state, 0, [knife3.id], 'main')).toBe(5);
   });
 
   it('uses the printed 75 even after a max-HP loss', () => {
-    const s = seat0(base(), { level: 2, decorations: 8, hp: 55, maxHp: 55 });
+    const s = seat0(base(), { level: 2, decorations: 5, hp: 55, maxHp: 55 });
     const knife = addInstance(s, 'we-004', 'hand');
 
     // Current maxHp is 55, but the printed starting Health is still 75.
@@ -201,7 +201,7 @@ describe('cch-001 L2 missing-Health explore damage', () => {
     const partner = addInstance(s, 'cch-001', 'hand');
     s = partner.state;
     s = seat0(s, {
-      decorations: 8,
+      decorations: 5,
       partnerInstanceId: partner.id,
       partnerHp: 45,
       partnerMaxHp: 75,
@@ -212,25 +212,25 @@ describe('cch-001 L2 missing-Health explore damage', () => {
 
   it('turns a non-defeat into a defeat: 5 Damage vs 40 HP Licker', () => {
     // At full Health the 5-Damage Knife cannot defeat the 40-HP Licker.
-    let full = seat0(base(), { level: 2, decorations: 8, hp: 75 });
+    let full = seat0(base(), { level: 2, decorations: 5, hp: 75 });
     const knifeA = addInstance(full, 'we-004', 'hand');
     full = knifeA.state;
     const lickerA = addInstance(full, 'ma-006', 'mansionDeck');
     full = lickerA.state;
     full = seat0(full, { hand: [knifeA.id], exploresLeft: 1, turnAmmo: 0, hp: 75 });
     const notDefeated = applyAction(full, { type: 'explore', seat: 0, weapons: [knifeA.id], exploreCount: 1, leader: 'main' });
-    expect(notDefeated.seats[0]!.decorations).toBe(8);
+    expect(notDefeated.seats[0]!.decorations).toBe(5);
     expect(notDefeated.seats[0]!.hp).toBe(45); // Licker hit back for 30.
 
     // Missing 45 Health gives +45 Damage: 5 + 45 = 50, enough to defeat it.
-    let hurt = seat0(base(), { level: 2, decorations: 8, hp: 30 });
+    let hurt = seat0(base(), { level: 2, decorations: 5, hp: 30 });
     const knifeB = addInstance(hurt, 'we-004', 'hand');
     hurt = knifeB.state;
     const lickerB = addInstance(hurt, 'ma-006', 'mansionDeck');
     hurt = lickerB.state;
     hurt = seat0(hurt, { hand: [knifeB.id], exploresLeft: 1, turnAmmo: 0, hp: 30 });
     const defeated = applyAction(hurt, { type: 'explore', seat: 0, weapons: [knifeB.id], exploreCount: 1, leader: 'main' });
-    expect(defeated.seats[0]!.decorations).toBe(11);
+    expect(defeated.seats[0]!.decorations).toBe(8);
     expect(defeated.seats[0]!.hp).toBe(30); // No counter-hit.
   });
 });
