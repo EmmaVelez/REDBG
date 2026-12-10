@@ -108,7 +108,7 @@ export function canReuseWeapon(state: GameState, seat: number, weaponId: string)
   const player = state.seats[seat];
   if (player === undefined) return false;
   if (!player.playArea.includes(weaponId)) return false;
-  // B4M-WE-001 Remote Bomb: a copy held on an EARLIER turn is mandatory this
+  // B4M-WE-025 Remote Bomb: a copy held on an EARLIER turn is mandatory this
   // turn, so it is usable from the Play Area even though no reuse ability
   // applies to it. On the turn it was held it stays unavailable (the card
   // chose "not use it this turn").
@@ -120,7 +120,7 @@ export function canReuseWeapon(state: GameState, seat: number, weaponId: string)
 
 /**
  * True when this Play Area weapon is a Remote Bomb held on an earlier turn
- * (B4M-WE-001) and therefore must be used during the current turn. `heldWeaponTurns`
+ * (B4M-WE-025) and therefore must be used during the current turn. `heldWeaponTurns`
  * records the turn the card was put into the Play Area; on that same turn the
  * Bomb is deliberately unusable.
  */

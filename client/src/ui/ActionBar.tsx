@@ -312,6 +312,10 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
       const def = defForInstance(state, a.instanceId);
       return `Attach ${def?.name ?? a.instanceId} to Helena (face down)`;
     }
+    if (a.type === 'b4mQuickReload') {
+      const def = defForInstance(state, a.instanceId);
+      return `Quick Reload: discard ${def?.name ?? 'a card'}`;
+    }
     return a.type;
   };
   const player = state.seats[seat];
@@ -345,7 +349,7 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
     const def = abilityDef(a);
     return def?.levels?.find(l => l.level === abilityLevel(a))?.text ?? abilityLabel(a);
   };
-  // B4M-WE-001 Remote Bomb held last turn: the endTurn gate blocks until it is
+  // B4M-WE-025 Remote Bomb held last turn: the endTurn gate blocks until it is
   // used, so name it in the band above the buttons (the explore picker repeats
   // the warning on the weapon row itself).
   const heldDueName = state.activeSeat === seat

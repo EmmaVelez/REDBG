@@ -11,17 +11,18 @@ import { OUTBREAK_CARDS } from '../data/outbreak';
 import { FIRST_TIMER_PILES, PREMIER_CARDS, STANDARD_MANSION_DECK } from '../data/cards';
 
 /**
- * B4M-WE-001 Remote Bomb (fan print WE-026, JP 2025 "not for sale").
+ * B4M-WE-025 Remote Bomb (Back For More WE-025, JP 2025 "not for sale").
  *
  * "(TRASH ONCE USED) When you put this Weapon into your Play Area, you can
  *  choose not to use it this turn. In that case, do not Discard it at the end
  *  of your turn & you must use it next turn."
  *
- * The printed code WE-026 is the OFFICIAL Outbreak Standard Sidearm, so the
- * card lives in a new `b4m` fan family and the official card stays untouched.
+ * The printed code WE-025 is the OFFICIAL Outbreak card, so the expanded
+ * card lives in the `b4m` prefixed family and the official card stays
+ * untouched.
  */
 
-const ID = 'b4m-we-001';
+const ID = 'b4m-we-025';
 
 function def() {
   const d = CUSTOM_CARDS.find(c => c.id === ID);
@@ -107,7 +108,7 @@ function heldOnEarlierTurn(s: GameState): { state: GameState; id: string } {
   };
 }
 
-describe('B4M-WE-001 Remote Bomb — data', () => {
+describe('B4M-WE-025 Remote Bomb — data', () => {
   it('matches the printed card', () => {
     expect(def()).toEqual(expect.objectContaining({
       id: ID,
@@ -136,7 +137,7 @@ describe('B4M-WE-001 Remote Bomb — data', () => {
   });
 });
 
-describe('B4M-WE-001 Remote Bomb — holding it', () => {
+describe('B4M-WE-025 Remote Bomb — holding it', () => {
   it('moves it from hand to the Play Area unused and records the turn', () => {
     const { state, id } = place(game({ level: 1 }), 0, ID);
     const held = applyAction(state, { type: 'playWeapon', seat: 0, instanceId: id });
@@ -173,7 +174,7 @@ describe('B4M-WE-001 Remote Bomb — holding it', () => {
   });
 });
 
-describe('B4M-WE-001 Remote Bomb — must use it next turn', () => {
+describe('B4M-WE-025 Remote Bomb — must use it next turn', () => {
   it('is usable from the Play Area on the following turn', () => {
     const { state, id } = heldOnEarlierTurn(game({ level: 1 }));
     expect(isHeldWeaponDue(state, 0, id)).toBe(true);

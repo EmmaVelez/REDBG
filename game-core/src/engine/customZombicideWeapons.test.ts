@@ -182,7 +182,7 @@ describe('CW-025 Elephant Killer — recall an unused weapon', () => {
   });
 
   it('is reachable today only via a play-area copy no explore used', () => {
-    // NOTE: only B4M-WE-001 Remote Bomb can be put into the play area without
+    // NOTE: only B4M-WE-025 Remote Bomb can be put into the play area without
     // exploring (its hold action), so the "was not used" branch stays dormant
     // for normal weapons. The rule is implemented as printed regardless.
     const { state, id } = place(game({ level: 1 }), 0, 'cw-025', 'playArea');

@@ -2048,6 +2048,19 @@ h1, h2 { margin: 0 0 8px; }
 .optional-modes { display: flex; flex-direction: column; gap: 2px; }
 .optional-modes > summary { cursor: pointer; font-size: 0.9em; color: var(--muted-foreground); padding: 2px 0; }
 
+/* ---- Back For More campaign-skill shop ---- */
+.campaign-shop { border: 1px solid var(--border); border-radius: 6px; background: var(--panel); padding: 14px; margin: 14px 0; max-width: 100%; }
+.campaign-shop > summary { cursor: pointer; list-style-position: inside; }
+.campaign-shop-body { display: flex; flex-direction: column; gap: 10px; }
+.campaign-seat { border-top: 1px solid var(--border); padding-top: 8px; min-width: 0; }
+.campaign-seat:first-of-type { border-top: none; padding-top: 0; }
+.campaign-seat-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.campaign-seat-head input { max-width: 6em; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; }
+.campaign-owned { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; margin: 4px 0 0; }
+.campaign-buy { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.campaign-buy button { width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: 6px 8px; }
+.campaign-progress { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+
 /* ---- seat-swap overlay (pass the device) ---- */
 .seat-swap-backdrop {
   position: fixed;
@@ -3633,3 +3646,217 @@ h1, h2 { margin: 0 0 8px; }
 }
 
 .location-badge { background: #6b4f1d; }
+
+/* ---- Back For More status strip (round / countdown / location / mercenary) ---- */
+.board-b4m {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 2px;
+}
+
+.b4m-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.b4m-header .board-section-title { margin: 0; }
+
+.b4m-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #d9cfc0;
+  white-space: nowrap;
+}
+
+.b4m-chip-muted { color: var(--muted); }
+.b4m-chip-safe { border-color: #3f7d4a; color: #9fe0ac; }
+.b4m-chip-alert { border-color: #a4472f; color: #ffb59c; }
+.b4m-chip-bonus,
+.b4m-chip-score { border-color: #7a6a2f; color: #ffe08a; font-weight: 700; }
+
+.b4m-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.b4m-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.b4m-section-title {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.b4m-empty { color: var(--muted); font-size: 11px; }
+
+.b4m-countdown-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.b4m-countdown-tile {
+  position: relative;
+  width: 76px;
+  flex: 0 0 auto;
+}
+
+.b4m-countdown-tile .card { width: 100%; }
+.b4m-countdown-revealed { outline: 2px solid #a4472f; border-radius: 9px; }
+
+/* Time Counters / damage / location counters ride on the card corner. */
+.b4m-counter-badge {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #f0d090, #d9b26a 60%, #a8823f);
+  border: 1px solid #5a4632;
+  color: #1a120b;
+  font-size: 10px;
+  font-weight: 800;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.b4m-counter-location {
+  top: auto;
+  left: auto;
+  bottom: -7px;
+  right: -7px;
+  background: radial-gradient(circle at 35% 30%, #b8d8f0, #7aa6c9 60%, #3f6b8f);
+  border-color: #2f4a5f;
+  color: #0b1116;
+}
+
+.b4m-damage-badge {
+  position: absolute;
+  bottom: 4px;
+  right: -5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #7d1f1f;
+  border: 1px solid #c25a4a;
+  color: #ffd7cf;
+  font-size: 10px;
+  font-weight: 800;
+  z-index: 2;
+}
+
+.b4m-revealed-badge {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #a4472f;
+  color: #ffe6de;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  z-index: 2;
+  white-space: nowrap;
+}
+
+.b4m-location-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+
+.b4m-location-tile {
+  position: relative;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.b4m-location-tile .card { width: 100%; }
+
+.b4m-location-facedown img {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  border: 1px dashed #5a4632;
+  border-radius: 8px;
+  background: #17100b;
+}
+
+.b4m-location-name {
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+  color: #e8dcc8;
+}
+
+.b4m-civilians { display: flex; flex-wrap: wrap; gap: 6px; }
+.b4m-civilian { border-color: #7a6a2f; }
+.b4m-civilian-rescued { border-color: #3f7d4a; color: #9fe0ac; }
+
+.b4m-shuffle { display: flex; flex-direction: column; gap: 5px; }
+.b4m-shuffle-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.b4m-shuffle-buttons .btn { font-size: 11px; }
+
+/* ---- Mercenary teams ---- */
+.b4m-mercenary { display: flex; flex-direction: column; gap: 8px; }
+.b4m-teams { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.b4m-team {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.b4m-team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.b4m-team-combo { display: flex; flex-wrap: wrap; gap: 6px; }
+.b4m-team-combo-active .b4m-chip:first-child { border-color: #3f7d4a; color: #9fe0ac; }
+
+.b4m-combo-cards { display: flex; flex-wrap: wrap; gap: 5px; }
+.b4m-combo-cards .card { width: 52px; }
+
+@media (max-width: 720px) {
+  .app-board .board-b4m { margin: 6px 0 2px; }
+  .app-board .b4m-body { gap: 10px; }
+  .app-board .b4m-countdown-tile { width: 58px; }
+  .app-board .b4m-location-tile { width: 66px; }
+  .app-board .b4m-team { min-width: 0; flex: 1 1 100%; }
+  .app-board .b4m-combo-cards .card { width: 40px; }
+  .app-board .b4m-chip { font-size: 10px; padding: 1px 6px; }
+}

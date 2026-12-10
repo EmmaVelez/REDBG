@@ -5,6 +5,7 @@ import { explorableWeapons, remainingWeaponUses } from '../engine/weaponReuse';
 import { characterAbilities, weaponCostCap, attachEligibleHandCards, leaderAbilities } from '../engine/abilities';
 
 import { skillXpRequired, skillXpOn, activeSkillIds } from '../engine/skill';
+import { b4mCampaignSkillActive } from '../engine/campaignSkills';
 import { exploreDamage, grantedExploresFor } from '../engine/explore';
 import { canInvest, readingRoomInvested, storeroomRearrangeInvested, greenhouseInvested, cardXp, elevatorInvested } from '../engine/locations';
 import { exploreAmmoReq } from '../engine/ammo';
@@ -227,7 +228,7 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
     }
   }
 
-  // --- 3b. playWeapon (B4M-WE-001 Remote Bomb) ---
+  // --- 3b. playWeapon (B4M-WE-025 Remote Bomb) ---
   // Putting the Bomb into the Play Area unused is a free placement, not an
   // Explore. It is offered only for cards printed with the hold effect (the
   // server rejects every other weapon).
@@ -624,6 +625,19 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
     const def = state.cardDefs[cardData.cardId];
     if ((def?.itemEffects ?? []).some(e => e.kind === 'attachThenRemoveForCardsAndGold')) {
       generatedActions.push({ type: 'removeAttachedItem', seat, instanceId });
+    }
+  }
+
+  // --- 6e. b4mQuickReload (CS-022, human-only free action) ---
+  // Bots do not use this optional free action; humans get one guided button per
+  // hand card, then a prompt picks the Ammunition card.
+  if (player.controller === 'human' && b4mCampaignSkillActive(state, seat, 'b4m-cs-022')) {
+    const hasAmmoInDiscard = player.discard.some(id =>
+      state.cardDefs[state.cards[id]?.cardId ?? '']?.type === 'ammunition');
+    if (hasAmmoInDiscard) {
+      for (const instanceId of player.hand) {
+        generatedActions.push({ type: 'b4mQuickReload', seat, instanceId });
+      }
     }
   }
 

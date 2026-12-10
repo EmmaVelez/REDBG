@@ -110,6 +110,32 @@ describe('game server over WebSocket', () => {
     server.close();
   });
 
+  it('nextChapter banks the Chapter points and opens the next B4M Chapter', async () => {
+    const server = startServer({ tokenSeq: ['tok-chapter'] });
+    const c = connect(server);
+    await open(c);
+    await c.next(); // welcome
+    c.send({ kind: 'createRoom', playerName: 'Manny', scenario: 'b4mJake1', partnerMode: false });
+    const lobby = await c.next();
+    expect(lobby.kind).toBe('roomState');
+    c.send({ kind: 'setCampaignPoints', points: { 0: 10 } });
+    await c.next(); // roomState with the banked points
+    c.send({ kind: 'startGame' });
+    expect((await c.next()).kind).toBe('gameStarted');
+    expect((await c.next()).kind).toBe('stateSync');
+    c.send({ kind: 'nextChapter' });
+    const next = await c.next();
+    expect(next.kind).toBe('roomState');
+    if (next.kind === 'roomState') {
+      expect(next.room.phase).toBe('lobby');
+      expect(next.room.scenario).toBe('b4mJake2');
+      expect(next.room.campaign).toBe('jake');
+      // The starting 10 carry over; no Decorations yet to add.
+      expect(next.room.campaignPoints?.[0]).toBe(10);
+    }
+    c.ws.close();
+  });
+
   it('createRoom carries usherMode/clockMode/ceMode through to the started game', async () => {
     const server = startServer({ tokenSeq: ['tok-mode'] });
     const c = connect(server);

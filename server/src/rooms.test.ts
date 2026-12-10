@@ -196,6 +196,9 @@ describe('createRoomStore', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
+      campaignSkills: {},
+      campaignPoints: {},
     });
   });
 

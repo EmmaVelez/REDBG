@@ -6,8 +6,8 @@ import { createHost } from './host';
 import type { GameHost, HostResult } from './host';
 import { createRoomStore } from './rooms';
 import type { RoomStore } from './rooms';
-import { seatAwaitingAction } from '@re/game-core';
-import type { GameState } from '@re/game-core';
+import { seatAwaitingAction, b4mCampaignPointsEarned, b4mNextChapterScenario, isBackForMoreScenario } from '@re/game-core';
+import type { GameState, ScenarioId } from '@re/game-core';
 
 /**
  * WebSocket game server (M3-T04). Wires the protocol to the room store and
@@ -130,6 +130,35 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     for (const ws of watchersOf(roomCode)) {
       send(ws, { kind: 'stateSync', view: { seat: -1, state: hideAll(host.state) } });
     }
+  };
+
+  /**
+   * Compute the Skill Points a finished Back For More Chapter banks: every
+   * seat earns Decorations x seated players. Returns undefined for non-B4M
+   * rooms. The caller must flip the room back to `lobby` before applying it,
+   * because `setCampaignPoints` is lobby-only.
+   */
+  const earnedChapterPoints = (roomCode: string): Readonly<Record<number, number>> | undefined => {
+    const room = roomStore.getRoom(roomCode);
+    const state = hosts.get(roomCode)?.state;
+    if (room === undefined || state === undefined || !isBackForMoreScenario(room.scenario)) return undefined;
+    const players = room.players.filter(p => p.seat >= 0).length;
+    const points = { ...(room.campaignPoints ?? {}) };
+    for (const seat of state.seats) {
+      points[seat.seat] = (points[seat.seat] ?? 0) + b4mCampaignPointsEarned(seat.decorations ?? 0, players);
+    }
+    return points;
+  };
+
+  /** Drop the finished Chapter's live host and timer, then publish the lobby. */
+  const closeChapter = (roomCode: string): void => {
+    hosts.delete(roomCode);
+    const timer = botPassTimers.get(roomCode);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      botPassTimers.delete(roomCode);
+    }
+    broadcastRoomState(roomCode);
   };
 
   /** Bot actions per advanceBots pass. A YIELD POINT, not a stop: the pass
@@ -273,7 +302,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           return;
         }
         if (session.clientId === null) return; // identity issued at connect
-        const room = roomStore.createRoom(session.clientId, msg.playerName, msg.scenario, msg.partnerMode, msg.mainCharacterId, msg.partnerCharacterId, msg.skillSystem, msg.customCards, msg.mansionAttachmentMode, msg.mercenariesBasicResources, msg.usherMode, msg.clockMode, msg.ceMode, msg.infectionMode);
+        const room = roomStore.createRoom(session.clientId, msg.playerName, msg.scenario, msg.partnerMode, msg.mainCharacterId, msg.partnerCharacterId, msg.skillSystem, msg.customCards, msg.mansionAttachmentMode, msg.mercenariesBasicResources, msg.usherMode, msg.clockMode, msg.ceMode, msg.infectionMode, msg.customStartingInventories);
         session.roomCode = room.roomCode;
         broadcastRoomState(room.roomCode);
         return;
@@ -515,6 +544,90 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         try {
           roomStore.setCustomStartingInventories(session.roomCode, session.clientId, msg.customStartingInventories);
           broadcastRoomState(session.roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
+      case 'setEasyMode': {
+        if (session.roomCode === null || session.clientId === null) return;
+        try {
+          roomStore.setEasyMode(session.roomCode, session.clientId, msg.easyMode);
+          broadcastRoomState(session.roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
+      case 'buyCampaignSkill': {
+        if (session.roomCode === null || session.clientId === null) return;
+        try {
+          roomStore.buyCampaignSkill(session.roomCode, session.clientId, msg.cardId);
+          broadcastRoomState(session.roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
+      case 'setCampaignPoints': {
+        if (session.roomCode === null || session.clientId === null) return;
+        try {
+          roomStore.setCampaignPoints(session.roomCode, session.clientId, msg.points);
+          broadcastRoomState(session.roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
+      case 'resetCampaign': {
+        if (session.roomCode === null || session.clientId === null) return;
+        try {
+          roomStore.resetCampaign(session.roomCode, session.clientId);
+          broadcastRoomState(session.roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
+      case 'returnToLobby': {
+        if (session.roomCode === null || session.clientId === null) return;
+        const roomCode = session.roomCode;
+        try {
+          // Bank the finished Chapter's Skill Points before dropping the host
+          // state: every seat earns Decorations x players in the game.
+          const points = earnedChapterPoints(roomCode);
+          roomStore.returnToLobby(roomCode, session.clientId);
+          if (points !== undefined) {
+            roomStore.setCampaignPoints(roomCode, session.clientId, points);
+          }
+          closeChapter(roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
+      case 'nextChapter': {
+        if (session.roomCode === null || session.clientId === null) return;
+        const roomCode = session.roomCode;
+        try {
+          const roomBefore = roomStore.getRoom(roomCode);
+          if (roomBefore === undefined) return;
+          const next = b4mNextChapterScenario(roomBefore.scenario);
+          if (next === undefined) throw new Error('no next Chapter');
+          // Bank this Chapter first, then open the next one in the lobby so
+          // the players can spend points on Campaign Skills between Chapters.
+          const points = earnedChapterPoints(roomCode);
+          roomStore.advanceChapter(roomCode, session.clientId, next as ScenarioId);
+          if (points !== undefined) {
+            roomStore.setCampaignPoints(roomCode, session.clientId, points);
+          }
+          closeChapter(roomCode);
         } catch (e) {
           send(ws, { kind: 'error', message: (e as Error).message });
         }

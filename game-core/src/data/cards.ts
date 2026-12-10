@@ -4,6 +4,9 @@ import { OUTBREAK_CARDS } from './outbreak';
 import { MERCENARIES_CARDS } from './mercenaries';
 import { NIGHTMARE_CARDS } from './nightmare';
 import { CUSTOM_CARDS, CE_CARD_IDS } from './custom';
+import { BACK_FOR_MORE_CARDS } from './backForMore';
+import { B4M_SCENARIOS, B4M_SCENARIO_IDS, b4mResourcePiles, b4mScenario } from './backForMoreScenarios';
+import type { B4mScenarioDef } from './backForMoreScenarios';
 
 export const PREMIER_CARDS: ReadonlyArray<CardDef> = [
   // Characters
@@ -221,7 +224,7 @@ export const BATTLE_HARDENED_VETERAN_PILES: ReadonlyArray<{ pileId: string; card
   { pileId: 'sub', cardIds: ['we-003'] }
 ];
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   // Basic Resources (Alliance rulebook ch. V)
@@ -427,13 +430,15 @@ export interface ScenarioDef {
   readonly id: ReadonlyArray<ScenarioId>[0];
   readonly name: string;
   readonly description: string;
-  readonly piles: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }>;
+  readonly piles: ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }>;
   readonly alliance?: boolean;
   /** Outbreak mode: infection levels, Infection Deck, Infected Characters. */
   readonly outbreak?: boolean;
   readonly mansionCards?: ReadonlyArray<{ cardId: string; count: number }>;
   /** Nightmare: the Infected whose defeat ends the game. */
   readonly winInfectedCardId?: string;
+  /** Back For More: the split-Mansion / Co-Op scenario definition. */
+  readonly b4m?: B4mScenarioDef;
 }
 
 
@@ -645,7 +650,13 @@ export const MERCENARIES_BASIC_RESOURCE_CARDS: readonly string[] = [
   'we-050',
 ];
 
-export function pilesForScenario(id: ScenarioId, opts?: { readonly customCards?: readonly string[]; readonly mercenariesBasicResources?: boolean; readonly infectionMode?: boolean }): ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> {
+export function pilesForScenario(id: ScenarioId, opts?: { readonly customCards?: readonly string[]; readonly mercenariesBasicResources?: boolean; readonly infectionMode?: boolean }): ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }> {
+  // Back For More: the Resource Area is generated from the scenario's Resource
+  // setup, not the generic pile picker.
+  const b4mDef = b4mScenario(id);
+  if (b4mDef !== undefined) {
+    return b4mResourcePiles(b4mDef);
+  }
   const found = SCENARIOS.find(s => s.id === id);
   if (found === undefined) {
     throw new Error(`unknown scenario: ${String(id)}`);
@@ -798,6 +809,16 @@ export const SCENARIOS = [
   OUTBREAK_SCENARIO_DEF,
   MERCENARIES_SCENARIO_DEF,
   NIGHTMARE_SCENARIO_DEF,
+  // Back For More: 12 Co-Op Chapters + 3 Classic Mansions. Their piles are
+  // computed by `pilesForScenario` from the scenario's Resource setup, and
+  // `setup` builds the split Mansion from `b4m.mansion`.
+  ...B4M_SCENARIOS.map(def => ({
+    id: def.id as ScenarioId,
+    name: def.name,
+    description: def.description,
+    piles: [] as ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }>,
+    b4m: def,
+  })),
 ];
 
 /**
@@ -821,6 +842,11 @@ export function isExpansionScenario(id: ScenarioId): boolean {
   return EXPANSION_SCENARIOS.has(id);
 }
 
+/** Back For More scenarios play with the B4M card pool only. */
+export function isBackForMoreScenario(id: ScenarioId): boolean {
+  return B4M_SCENARIO_IDS.includes(id);
+}
+
 /**
  * The card database a scenario plays with. Single source of truth for the
  * server host, the pass-and-play client, and the bot soak — the mapping used
@@ -828,6 +854,12 @@ export function isExpansionScenario(id: ScenarioId): boolean {
  * Expansion scenarios need ALL_CARDS or their piles resolve to nothing.
  */
 export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean }): ReadonlyArray<CardDef> {
+  if (isBackForMoreScenario(id)) {
+    // B4M scenarios use the Back For More pool only: it includes the basic
+    // resources and the hand-implemented customs, so the stat-based starter
+    // picker resolves the B4M printings.
+    return BACK_FOR_MORE_CARDS;
+  }
   const base = isExpansionScenario(id) ? ALL_CARDS : PREMIER_CARDS;
   if (opts?.skillSystem !== true && opts?.customCards === undefined && opts?.mercenariesBasicResources !== true && opts?.usherMode !== true && opts?.clockMode !== true && opts?.ceMode !== true && opts?.infectionMode !== true) {
     return base;
@@ -852,7 +884,7 @@ export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?:
     for (const cardId of selected) {
       const def = CUSTOM_CARDS.find(c => c.id === cardId);
       // A fan card may name another card it needs (an OFFICIAL one included):
-      // B4MC-CH-005's Stun Rod is the real we-028.
+      // B4M-CH-005's Stun Rod is the real we-028.
       for (const dep of def?.dependencies ?? []) wanted.add(dep);
       for (const dep of def?.definitionOnlyDependencies ?? []) {
         wanted.add(dep);

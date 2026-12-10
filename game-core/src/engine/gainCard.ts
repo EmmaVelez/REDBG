@@ -180,7 +180,29 @@ export function gainCard(state: GameState, req: GainCardRequest): GameState {
     }
   }
 
-  // CAC-005 Combat Medic: the FIRST gain of the turn offers a 10 Health heal.
+  // b4m-ch-014 Leon L1: when he gains an Item or Ammunition into his Discard
+// Pile, he may put it on top of another Player's Inventory instead.
+const gainedType = s.cardDefs[req.cardId]?.type;
+if (dest === 'discard'
+    && (gainedType === 'item' || gainedType === 'ammunition')
+    && abilities.some(a => a.kind === 'gainItemOrAmmoToOtherInventoryOnGain')
+    && gainedIds.length > 0) {
+  const others = s.seats.filter(x => x.seat !== seat && !x.dead && !x.downed);
+  if (others.length > 0) {
+    s = {
+      ...s,
+      prompts: [...s.prompts, {
+        id: `leon-gain-${seat}-${gainedIds[0] ?? 'card'}-v${s.version}`,
+        seat,
+        text: `Move the gained ${s.cardDefs[req.cardId]?.name ?? 'card'} to another Player's Inventory top?`,
+        options: ['Keep', ...others.map(x => String(x.seat))],
+        payload: { kind: 'b4mLeonGainRedirect', instanceIds: gainedIds.join(',') },
+      }],
+    };
+  }
+}
+
+// CAC-005 Combat Medic: the FIRST gain of the turn offers a 10 Health heal.
   // The card must be in the player's PLAY AREA (i.e. played this turn).
   if ((newPlayer.gainedThisTurn ?? []).length === 1
     && newPlayer.cac005HealUsedThisTurn !== true

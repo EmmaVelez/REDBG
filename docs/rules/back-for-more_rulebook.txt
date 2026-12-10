@@ -1,0 +1,459 @@
+# Back For More — Rulebook Digest (transcribed)
+
+Source: `C:\Users\Manny\dev\back 4 more\Back For More Rulebook v2.pdf`
+(scanned, 48 pages; page images rendered to `b4m_pages/page-01..48.png`).
+"Book page N" = PDF page N+2. This digest transcribes the pages the engine
+needs. Core rules that this repo already implements (turn flow, explore steps,
+damage, level-up, dying, buying, end of turn) are summarised only where B4M
+changes them.
+
+Credit: Game Design & Graphics: Jem Perks. Lead Playtesters: Sunny Leung,
+Jennifer Lau. Campaign Skills Icons: icons8.
+
+---
+
+## Book p.07 — Game modes
+
+- **Classic Story Mode** — the original way to play; the basis for all other
+  modes.
+- **Mercenaries Mode** — fast-paced, compete for a high score in limited turns.
+- **Co-Op Story Mode** — work together to survive; designed for the Campaign
+  rules. *The main focus of this set.*
+
+## Book p.12 — Game flow + NEW: Rounds
+
+Each turn: **1 Action, 1 Buy, 1 Explore**, then discard hand/Play Area and
+draw 5. Options, any order: play Actions, play Items/Ammo, activate Character
+effects, Explore, Buy.
+
+**NEW — Round:** once all Players have taken a turn, a new Round begins.
+Rounds matter in Co-Op Story Mode (p.26).
+
+## Book p.13–17 — Action / Item / Ammo / effect / explore steps
+
+Unchanged from the core rules already implemented:
+
+1. Play Action: 1 Action; resolve Bonus Icons then text; card stays in Play Area.
+2. Play Item/Ammo: free; resolve bonuses then text.
+3. Activate Character effect: meet Decoration requirement; effects with "can"
+   are once per turn / per printed timing; if a non-Infected and an Infected
+   effect share a timing, the Infected effect applies first.
+4. Character base Damage is 0 if not printed.
+5. Explore steps: announce → play Weapons (each once unless stated) → pay Ammo
+   Requirement from Ammo in Play Area → total Damage = Weapon Damage + Character
+   Damage + effects → resolve Weapon effects → Reveal top of Mansion.
+6. Reveal: if an Infected has an effect, apply it where it says; if a
+   non-Infected and an Infected share timing, Infected first. If total Damage ≥
+   Infected Health, it is Defeated and attached to the Character (Decorations
+   added). Otherwise it damages the Character and goes to the bottom.
+7. Level Up: at the printed Decoration amount; Level 2 has Level 1 + Level 2
+   effects.
+8. Failing to Defeat an Infected: apply "not Defeated" effects first, then the
+   Infected deals its Damage.
+
+## Book p.17 — Penalty for 0 Health (Classic)
+
+Character is turned face down; hand/Play Area/Discard shuffle into Inventory;
+attached cards stay. A face-down Character and their Player do not exist (cannot
+be targeted/affected). On their next turn: flip face up, **max Health −20**,
+Heal to new max, draw 5, end turn. If max Health ≤ 0 → **Permanently Defeated**.
+
+## Book p.18 — Extra Explore (Classic)
+
+A Player with multiple Explores may use them one at a time or all at once.
+**All at once (Classic):** total Damage must equal/exceed the **combined**
+Health of all revealed Infected. If not, the Character takes the **total Damage
+of all revealed Infected**, and all undefeated Infected go to the bottom in
+random order.
+
+> This rule works **differently in Co-Op Story Mode** (p.30).
+
+## Book p.19–20 — Buying / end of turn
+
+Unchanged: Buy spends Gold; bought card goes to Discard. Multiple Buys combine
+Gold. End of turn: discard unattached Play Area + hand, draw 5, pass left.
+Insufficient Inventory → draw as many as possible, shuffle Discard, continue.
+
+## Book p.21–23 — Classic Resource / Mansion setups
+
+**Resource setups** (same pile structure as the campaign resources, see p.34+):
+
+- **Zombie Hunter**: Can't Let Go, Assault or Assist, Destroy The Evidence,
+  Welcome to the Club, Pursue and Evade, Global Battle, Last Stand,
+  Survival Knife +, Wing Shooter +; Assault Rifle FST & Assault Rifle RN,
+  Shotgun & Hydra, Sniper Rifle & Anti-Materiel Rifle, Crossbow &
+  Crossbow – Pipe Bomb, Incendiary Grenades & Remote Bomb.
+- **J'avo Hunter**: Fateful Encounter, Assault or Assist, Combat Medic,
+  Gather Intel, High-Speed Chase, Global Battle, This Shit Ends Now!,
+  Survival Knife +, Triple Shot +; Assault Rifle FST & Bear Commander,
+  Shotgun & Assault Shotgun, Sniper Rifle & Anti-Materiel Rifle,
+  Combat Gloves & Survival Gloves, Hand Grenades & Grenade Launcher.
+
+**Mansion setups:**
+
+- **Zombie Apocalypse** (Normal): 3 C-Virus Zombie, 3 C-Virus Zombie Dog,
+  2 C-Virus Zombie (Exhumed), 3 C-Virus Zombie (Frenzied), 3 C-Virus Zombie
+  (Ancient Axe), 2 C-Virus Zombie (Dynamite), 2 C-Virus Zombie Horde,
+  2 C-Virus Zombie Cop, 2 Shrieker, 2 Bloodshot, 1 Whopper, 1 Snake,
+  2 Item Crate, 1 Viral Gas Cloud, 1 Lepotica **[BOSS]**.
+- **Neo Umbrella** (Hard): 2 Rasklapanje (Hands), 3 Neo Umbrella J'avo,
+  3 N.U. J'avo (Blade), 3 N.U. J'avo (Green Eyes), 3 N.U. J'avo (Machine Gun),
+  2 N.U. Telo-Eksplozija (JM), 2 N.U. Noga-Oklop (JM), 2 N.U. Begunats-Oklop
+  (JM), 2 N.U. Ruka-Srp (JM), 1 Rasklapanje, 1 Gnezdo (CM), 1 Ustanak,
+  1 Telo-Magla (JM), 2 Item Crate, 1 Explosive Barrel, 1 Iluzija **[BOSS]**.
+- **Mutation Mayhem** (randomised, Varied): 3 J'avo Militia (Knife),
+  3 J'avo Militia (Machine Gun), 2 J'avo Gangster (Stun Rod), 2 J'avo Gangster
+  (Sword), 6 × [2-Decoration Mutations], 6 × [3-Decoration Mutations],
+  4 × [4–5 Decoration Mutations], 1 Telo-Magla (JM), 2 Item Crate,
+  1 Ubistvo **[BOSS]**. Group all JM/CM Infected into piles by Decoration
+  amount (2 / 3 / 4+5), shuffle each pile, add that many random cards.
+
+## Book p.24–25 — Mercenary Mode
+
+Same rules as Classic except:
+
+- Setup: any Resource setup; use a Classic Mansion setup **plus** 2 Combo Bonus,
+  1 Time Bonus +1, 1 Time Bonus +2, 1 Time Bonus +3. Track turns.
+- Start with **7 turns per Player** (solo: 15), plus Time Bonus cards.
+- Game ends after all turns are depleted, when the Mansion is empty, or when
+  only 1 Team is not Permanently Defeated.
+- **Teams**: 1v1, 1v1v1, or 2v2. A Defeated Infected is **not attached** to the
+  Character; it starts/continues that Team's **Combo Pile**. To keep a combo
+  going, the Team must Defeat an Infected every round; at the end of a round,
+  total the combo: sum the printed Decorations on the Combo Pile × the number
+  of cards in it, add to the Team's overall total, then attach those Infected
+  to the Team's Characters however the Team agrees. The **Combo Bonus** card is
+  worth 0 Decorations on its own.
+- Highest Combo total wins; tie → Character with most Health.
+- Defeating a BOSS does **not** end a solo Mercenary game.
+- A Character at 0 Health is eliminated; if all of a Team's Characters are at
+  0, that Team loses.
+- The set's Mercenary Mode is designed to work with the **Campaign Skill**
+  system.
+
+## Book p.26 — Co-Op Story Mode (NEW)
+
+- Co-operate to survive; designed for Campaigns. Unless stated otherwise, uses
+  Classic Story Mode rules.
+- **Variable Rounds:** at the start of each Round, Players choose turn order
+  (who is 1st, 2nd, …). After each Player has had a turn, a new Round begins
+  and turn order is chosen again.
+  - The **first 2 Rounds are "safe"**: Players choose whether to Explore.
+  - From Round 3 on, **each Player must Explore at least once** per turn.
+  - Easy Mode (p.32) adds 2 more safe Rounds.
+- **Game End / Victory:** if **any** Player's Character is **Permanently
+  Defeated, all Players lose**. When a **BOSS** is Defeated, the game ends and
+  all Players win, then advance to the next Chapter. All Players keep their
+  Decoration total; there is no single winner.
+- A Player who is merely downed (not permanently) uses the normal penalty.
+
+## Book p.27 — Assist + Basic Infected (NEW)
+
+**ASSIST.** When a card has an Assist effect, it may be used in its normal way
+**or** its Assist effect used to help another Player. Assist effects can **only
+be used during another Player's turn**. The card prints conditions that must be
+met and a cost to pay (Discard or Trash the card, …). After the cost, apply the
+Assist effect.
+
+Example — **AC-001 Assault or Assist**: normal +2 Cards; *Assist:* When an
+Infected is Revealed, you can Trash this card from your Hand. In that case, if
+that Infected has more Health than the Exploring Character, move that Infected
+to the bottom of the Mansion.
+
+**BASIC INFECTED.** Mansion setups list amounts as **"2-6"**. This means add
+**2 copies per Player beyond the first** (2 at 1 player, 4 at 2, 6 at 3+).
+This balances the game by Player count.
+
+## Book p.28 — Mansion preparation + Location cards (NEW)
+
+Each Chapter has a Mansion list with: **Core** deck, **Part A**, **Part B**, and
+**2 Location cards**. Cards marked **"Side"** do **not** go into the Mansion;
+keep them on-hand because other card effects require them.
+
+Setup:
+
+1. Shuffle the Core deck, split into **2 equal piles**.
+2. Set aside **Location B**. Shuffle the other Part B cards into one pile, place
+   it face down, then place **Location B face down on top**.
+3. Set aside **Location A**. Shuffle the other Part A cards into the remaining
+   Core pile, place it face down **on top of the first pile**.
+4. Place **Location A face up** next to the Mansion.
+
+**LOCATION CARDS** (new type; see p.06). A Location starts face up next to the
+Mansion; its effects apply as soon as the game begins. When another Location is
+Revealed, apply its triggered effects (if any), then it **replaces** the
+previous Location (remove the first Location from the game). Locations remain
+next to the Mansion and cannot be removed in any other way.
+
+> Consequence: the Part B pile sits **below** the Part A+Core pile, with
+> Location B on top of it; the top Location A+Core pile is explored first.
+> Location B is revealed when that pile is exhausted, the Part B+Mansion-B
+> pile (under it) is then explored, and the Chapter ends with Location B in
+> play.
+>
+> **Location A and Location B are two different named Location cards** (e.g.
+> Jake Ch.1 uses *Edonia – City Center* as A and *Edonia – Mountain* as B),
+> not two sides of one card. Each Chapter's Mansion list names both.
+
+## Book p.29 — The Countdown Area (NEW)
+
+Some cards delay Revealing cards from the Mansion. When a card is put into the
+**Countdown Area**, place it next to the Mansion with the printed number of
+**Time Counters**.
+
+- At the start of **each Player's turn**, remove **1 Time Counter** from each
+  card in the Countdown Area. (If their Character is face down, no Time Counter
+  is removed.)
+- If a card in the Countdown Area has **no Time Counters** when a Character
+  Explores, it is treated as **being Revealed**.
+  - If a Revealed Infected is not Defeated, it deals Damage to the Exploring
+    Character and goes to the bottom of the Mansion as normal.
+- Infected in the Countdown Area **can be dealt Damage and Defeated before they
+  count as Revealed**. When a Character Explores, if they Defeat all Revealed
+  Infected, they may deal **excess Damage** to any Infected in the Countdown
+  Area. Damage on Countdown Infected persists between turns.
+- When a Character Explores, they count as **Battling** all Revealed Infected
+  **plus** all Infected in the Countdown Area (even if they don't damage the
+  latter) for effect purposes.
+- If an effect puts an Infected into the Countdown Area when it was Revealed
+  and not Defeated, it stays there with any Damage already on it; damage
+  persists once it is in the Countdown Area.
+
+## Book p.30 — Multiple Infected in Co-Op (NEW) + Countdown example
+
+- **NEW:** when Battling more than 1 Infected in Co-Op, you do **not** need
+  enough Damage to Defeat all of them. Defeat as many as your Damage allows
+  (allocate Damage), then each **undefeated** Infected deals its Damage to the
+  Character and goes to the bottom of the Mansion.
+  - Example: 30 Damage vs a 10-Health and a 40-Health Infected → Defeat the
+    10-Health one; the 40-Health one damages you and goes to the bottom.
+- Countdown example: an "Ogroman" sits in Countdown with 2 Time Counters. A
+  J'avo is revealed at 10 Health. The Character deals 10 to Defeat the J'avo,
+  then deals **excess** Damage to the Ogroman (tracked with a damage counter).
+  The Ogroman still has Time Counters, so it is **not Revealed** and its
+  "when not Defeated" effect does not trigger.
+
+## Book p.31 — Playing a Campaign (NEW)
+
+- A Campaign links several games ("Chapters"). The set has 4 Campaigns, each
+  with **3 Chapters** (12 games total). The outline gives the order and
+  suggested Character cards.
+- Campaign rules can be applied to **any** mode. Players agree on a number of
+  games; after each game they use Decorations to buy Campaign Skills.
+- **Campaign Skill Cards** (new type). After each game:
+  1. Each Player adds up the **Decorations they earned** this game.
+  2. Multiply by the **number of Players** in the game.
+  3. The result is **Skill Points** to spend on Campaign Skill cards.
+  - Leftover Skill Points are noted and carried into later games.
+- The Character **starts every game with all Campaign Skills purchased during
+  the Campaign attached** to them.
+- Campaign Skills have a **Decoration Requirement** and work just like a
+  Character's effects.
+- Starting a **new Campaign** loses all Campaign Skills and Skill Points.
+- A Lv.2 Skill does **not** require the Lv.1 version.
+
+## Book p.32 — Campaign setup (NEW)
+
+- 4 Campaigns: **Jake's Story**, **Chris's Story**, **Leon's Story**,
+  **Ada's Story**. Each has its own Resource setup; each Chapter has its own
+  Mansion setup. Each Campaign has 3 Chapters; the suggested order is free to
+  break.
+- **Easy Mode:** add 2 more safe Rounds at the start; Heal each Character to
+  full when the **2nd Location** is Revealed.
+- **Characters in Campaigns:** use the Main Characters; Supporting Characters
+  are optional. Most Characters have 3 costumes/versions; you may change
+  costume during a Campaign (the third is designed for Mercenary Mode). Stick
+  to one Character for a Campaign is recommended. If you do change Character,
+  your Campaign Skills and Skill Points stay with you.
+
+## Book p.33–46 — Campaign outlines
+
+### Campaign 1 — Jake's Story
+- Main: **Jake Muller**, **Sherry Birkin**. Supporting: **Chris Redfield**,
+  **Piers Nivans**. (Leon & Helena are also suitable Supporting Characters for
+  Chapter 2.)
+
+#### Jake Chapter 1 — Edonia
+Resources: **J'avo Hunter** (see p.21).
+Mansion — Core:
+3× J'avo Militia (Machine Gun), 1× Glava-Dim (JM), 2× J'avo Militia (Rifle),
+2× J'avo Militia (Rocket), 1× Glava-Begunats (JM), 1× Noga-Oklop (JM),
+1× Glava-Smech (JM), 1× Telo-Magla (JM), 2× Item Crate.
+Part A: 1× **Edonia – City Center** (Location A), **2-6 J'avo**,
+3× J'avo Militia (Knife), 2× Ogroman, 1× Mounted Turret.
+Part B: 1× **Edonia – Mountain** (Location B), 2× Oko, 2× Mesec (CM),
+1× Ustanak (Claw), 1× Ustanak (Cannon), 1× Ustanak (Drill) **[BOSS]**,
+1× Run!.
+
+#### Jake Chapter 2 — Lanshiang
+Resources: **J'avo Hunter**.
+Mansion — Core:
+2× J'avo Gangster (Uzi), 1× Glava-Dim (JM), 3× J'avo Gangster (Machine Gun),
+2× Noga-Let (JM), 1× Telo-Eksplozija (JM), 1× Glava-Sluz (JM),
+1× Noga-Skakanje (JM), 1× Ruka-Bedem (JM), 1× Telo-Krljust (JM),
+3× Striklac (CM), 1× Telo-Magla (JM), 2× Item Crate.
+Part A: 1× **Lanshiang – Test Facility** (Location A), **2-6 J'avo**,
+3× J'avo Gangster (Stun Rod), 1× J'avo Gangster (Guard).
+Part B: 1× **Lanshiang – Crash Site** (Location B), 2× Ustanak (Claw),
+2× Ustanak (Blaster), 1× Ustanak (Cage) **[BOSS]**, 1× Run!,
+1× Explosive Barrel.
+Side: 8× Key Item.
+
+#### Jake Chapter 3 — Neo Umbrella
+Resources: **J'avo Hunter**.
+Mansion — Core:
+1× N.U. Telo-Eksplozija (JM), 1× Telo-Magla (JM), 1× Item Crate.
+Part A: 1× **Neo Umbrella – Deep Sea Base** (Location A), **2-6 J'avo**,
+3× Rasklapanje (Hands), 3× Rasklapanje (Legs), 3× Rasklapanje (Body),
+1× Environmental Kill.
+Part B: 1× **Neo Umbrella – Power Plant** (Location B), 2× Neo Umbrella J'avo,
+2× N.U. J'avo (Blade), 2× N.U. J'avo (Machine Gun), 1× N.U. Noga-Oklop (JM),
+1× N.U. Ruka-Srp (JM), 1× N.U. Begunats-Oklop (JM),
+1× N.U. Smech-Oklop (JM), 1× Ustanak (Claw), 1× Ustanak (Chain),
+1× Ustanak (Melee), 1× Run!.
+Side: 1× Ustanak (FINAL BATTLE) **[BOSS]**.
+
+### Campaign 2 — Chris's Story
+- Main: **Chris Redfield**, **Piers Nivans**. Supporting: **Jake Muller**,
+  **Sherry Birkin**.
+
+#### Chris Chapter 1 — Edonia
+Resources: **J'avo Hunter**.
+Mansion — Core:
+1× Chrysalid, 3× J'avo Militia (Machine Gun), 2× Glava-Dim (JM),
+2× J'avo Militia (Rifle), 2× J'avo Militia (Rocket),
+1× Telo-Eksplozija (JM), 1× Glava-Begunats (JM), 1× Glava-Sluz (JM),
+1× Ruka-Bedem (JM), 1× Telo-Krljust (JM), 1× Telo-Magla (JM), 2× Item Crate.
+Part A: 1× **Edonia – Bridge** (Location A), **2-6 J'avo**,
+3× J'avo Militia (Knife), 1× Tank Blockade.
+Part B: 1× **Edonia – City Hall** (Location B), 1× Ogroman, 2× Striklac (CM),
+1× Napad (CM), 1× Napad Horde **[BOSS]**, 1× Mounted Turret.
+Side: all spare "Complete Mutation" Infected.
+
+#### Chris Chapter 2 — Lanshiang
+Resources: **J'avo Hunter**.
+Mansion — Core:
+1× Chrysalid, 2× J'avo Gangster (Uzi), 3× J'avo Gangster (Machine Gun),
+2× Noga-Let (JM), 1× Glava-Sluz (JM), 1× Noga-Oklop (JM),
+1× Ruka-Hvatanje (JM), 1× Ruka-Srp (JM), 1× Telo-Magla (JM), 2× Item Crate.
+Side: 4× Civilian, all spare "Complete Mutation" Infected.
+Part A: 1× **Lanshiang – Tower Blocks** (Location A), **2-6 J'avo**,
+3× J'avo Gangster (Sword), 2× Noga-Trchanje (JM).
+Part B: 1× **Lanshiang – Walled City** (Location B), 2× Noga-Skakanje (JM),
+1× Napad (CM), 1× Gnezdo (CM), 1× Iluzija **[BOSS]**, 1× Aerial Assault.
+
+#### Chris Chapter 3 — Neo Umbrella
+Resources: **J'avo Hunter**.
+Mansion — Core:
+1× Chrysalid, 3× N.U. J'avo (Blade), 1× N.U. Telo-Eksplozija (JM),
+3× N.U. J'avo (Green Eyes), 3× N.U. J'avo (Machine Gun),
+3× N.U. Noga-Oklop (JM), 2× N.U. Ruka-Srp (JM),
+2× N.U. Begunats-Oklop (JM), 1× Telo-Magla (JM), 2× Item Crate.
+Side: all spare "Complete Mutation" Infected, 1× Enhanced C-Virus,
+3× Haos Heart, 1× Haos (FINAL BATTLE) **[BOSS]**.
+Part A: 1× **Neo Umbrella – Hangar Bay** (Location A), **2-6 J'avo**,
+3× Neo Umbrella J'avo.
+Part B: 1× **Neo Umbrella – Abyssal Lab** (Location B), 1× Napad (CM),
+1× Gnezdo (CM), 2× N.U. Smech-Oklop (JM), 1× Haos.
+
+### Campaign 3 — Leon's Story
+- Main: **Leon Kennedy**, **Helena Harper**. Supporting: **Ada Wong**,
+  **Agent**.
+
+#### Leon Chapter 1 — Tall Oaks
+Resources: **Zombie Hunter**.
+Mansion — Core:
+3× C-Virus Zombie Dog, 3× C-Virus Zombie (Axe), 3× C-Virus Zombie Horde,
+2× C-Virus Zombie Cop, 1× Shrieker, 1× Bloodshot, 1× Whopper, 1× Snake,
+2× Item Crate.
+Side: 1× Viral Gas Cloud, 4× Civilian.
+Part A: 1× **Tall Oaks – Ivy University** (Location A), **2-6 C-Virus Zombie**,
+3× C-Virus Zombie (Frenzied), 1× Siege.
+Part B: 1× **Tall Oaks – Cathedral** (Location B), 3× C-Virus Zombie (Exhumed),
+1× Shrieker, 1× Bloodshot, 1× Lepotica **[BOSS]**.
+
+#### Leon Chapter 2 — Tall Oaks
+Resources: **Zombie Hunter**.
+Mansion — Core:
+3× C-Virus Zombie Dog, 3× C-Virus Zombie (Ancient Axe),
+3× C-Virus Zombie (Dynamite), 2× Shrieker, 2× Bloodshot, 1× Snake,
+2× Item Crate.
+Part A: 1× **Tall Oaks – Family Catacombs** (Location A),
+**2-6 C-Virus Zombie**, 3× C-Virus Zombie (Exhumed), 1× Deborah Harper.
+Part B: 1× **Tall Oaks – Flooded Caves** (Location B),
+3× C-Virus Zombie (Armoured), 1× Whopper, 1× Brzak **[BOSS]**,
+1× Explosive Barrel.
+
+#### Leon Chapter 3 — Lanshiang
+Resources: **Zombie Hunter**. (Note on card: add **Rocket Launcher** to the
+Explosives Resource pile.)
+Mansion — Core: 1× Snake, 2× Item Crate, 1× Explosive Barrel.
+Part A: 1× **Lanshiang – Outdoor Market** (Location A),
+**2-6 C-Virus Zombie**, 3× Rasklapanje (Hands), 3× Rasklapanje (Legs),
+3× Rasklapanje (Body), 1× Environmental Kill.
+Part B: 1× **Lanshiang – Quad Tower** (Location B),
+3× C-Virus Zombie (Frenzied), 2× C-Virus Zombie (Knives),
+2× C-Virus Zombie (Axe), 2× C-Virus Zombie Cop, 2× C-Virus Zombie (BSAA),
+1× Derek Simmons (Beast), 1× Derek Simmons (Centaur),
+1× Derek Simmons (Dinosaur), 1× Rapid Mutation, 1× Viral Gas Cloud.
+Side: 1× Lightning Rod, 1× Derek Simmons (FINAL BATTLE) **[BOSS]**.
+
+### Campaign 4 — Ada's Story
+- Main: **Ada Wong**. Supporting by Chapter: Ch1 **Leon & Helena**,
+  Ch2 **Jake & Sherry**, Ch3 **Chris & Piers**. **Agent** is always allowed.
+
+#### Ada Chapter 1 — Tall Oaks
+Resources: **Zombie Hunter**.
+Mansion — Core:
+2× C-Virus Zombie Dog, 3× C-Virus Zombie (Ancient Axe),
+3× C-Virus Zombie (Dynamite), 3× C-Virus Zombie (Armoured), 2× Shrieker,
+2× Bloodshot, 1× Snake, 2× Item Crate.
+Side: 2× Napad (CM), 1× Twisted Puzzles.
+Part A: 1× **Tall Oaks – Crypt** (Location A), **2-6 C-Virus Zombie**,
+3× C-Virus Zombie (Exhumed), 1× C-Virus Zombie (Red Hood).
+Part B: 1× **Tall Oaks – Underground Lab** (Location B),
+2× C-Virus Zombie Horde, 1× Napad (CM), 1× Whopper,
+1× Napad Horde **[BOSS]**.
+
+#### Ada Chapter 2 — Lanshiang
+Resources: **Zombie Hunter**.
+Mansion — Core:
+3× J'avo Gangster (Sword), 2× C-Virus Zombie (Knives), 1× Noga-Let (JM),
+1× Glava-Dim (JM), 1× Glava-Begunats (JM), 1× Glava-Sluz (JM),
+1× Noga-Skakanje (JM), 1× Ruka-Bedem (JM), 1× Telo-Magla (JM),
+2× Item Crate, 1× Explosive Barrel.
+Side: 1× Run!.
+Part A: 1× **Lanshiang – City Streets** (Location A),
+**2-6 C-Virus Zombie**, 3× C-Virus Zombie (Frenzied),
+3× C-Virus Zombie Horde.
+Part B: 1× **Lanshiang – Harbour** (Location B), 1× Glava-Smech (JM),
+1× Ruka-Hvatanje (JM), 1× Ruka-Srp (JM), 2× Striklac (CM),
+1× Ubistvo **[BOSS]**.
+
+#### Ada Chapter 3 — Neo Umbrella
+Resources: **Zombie Hunter**.
+Mansion — Core:
+2× N.U. J'avo (Blade), 1× N.U. J'avo (Green Eyes),
+1× N.U. Telo-Eksplozija (JM), 1× N.U. Noga-Oklop (JM),
+1× N.U. Begunats-Oklop (JM), 1× N.U. Ruka-Srp (JM),
+1× N.U. Smech-Oklop (JM), 1× Gnezdo (CM), 1× Telo-Magla (JM),
+2× Item Crate, 1× Explosive Barrel.
+Side: all spare "Complete Mutation" Infected,
+1× Carla Radames (FINAL BATTLE) **[BOSS]**.
+Part A: 1× **Neo Umbrella – Aircraft Carrier** (Location A),
+**2-6 J'avo**, 3× Neo Umbrella J'avo, 3× N.U. J'avo (Machine Gun).
+Part B: 1× **Neo Umbrella – Corrupted Ship** (Location B), 8× Carla Spore.
+
+## Book p.46 — Terminology additions
+
+- **Assist:** an effect that can only be used in another Player's turn.
+- **Boss:** Defeat this Infected to end a Story Mode game.
+- **Round:** once each Player has had 1 turn, a new Round begins.
+- **Time Counter:** tracks how many turns a card has remaining in Countdown.
+
+## Print abbreviations
+
+- **(JM)** = J'avo Mutation print (`MA-0xxJM`), **(CM)** = Complete Mutation
+  print (`MA-0xxCM`). `2-6` = Basic Infected scaling (2 copies per Player
+  beyond the first).
+- "N.U." = Neo Umbrella.

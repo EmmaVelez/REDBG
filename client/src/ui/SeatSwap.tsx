@@ -24,10 +24,14 @@ export interface SeatSwapProps {
   /** Ranked players, best first (game over). Optional so the old winner line
    *  still renders when the caller has no standings to hand. */
   readonly standings?: readonly GameStanding[];
+  /** B4M campaign: open the next Chapter instead of dropping to the lobby. */
+  readonly onNextChapter?: () => void;
+  /** Name of the next Chapter, shown on the Next Chapter button. */
+  readonly nextChapterTitle?: string;
   readonly onContinue: () => void;
 }
 
-export function SeatSwap({ mode, nextName, winners, endReason, playerNames, standings, onContinue }: SeatSwapProps): JSX.Element {
+export function SeatSwap({ mode, nextName, winners, endReason, playerNames, standings, onNextChapter, nextChapterTitle, onContinue }: SeatSwapProps): JSX.Element {
   if (mode === 'gameOver') {
     const names = (winners ?? [])
       .map(s => playerNames?.[s] ?? `Player ${s + 1}`)
@@ -62,9 +66,20 @@ export function SeatSwap({ mode, nextName, winners, endReason, playerNames, stan
               ))}
             </ol>
           )}
-          <button type="button" className="btn-primary" onClick={onContinue}>
-            Back to lobby
-          </button>
+          {onNextChapter !== undefined ? (
+            <>
+              <button type="button" className="btn-primary" onClick={onNextChapter}>
+                Next Chapter{nextChapterTitle !== undefined ? ` — ${nextChapterTitle}` : ''}
+              </button>
+              <button type="button" className="btn-secondary" onClick={onContinue}>
+                Back to lobby
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-primary" onClick={onContinue}>
+              Back to lobby
+            </button>
+          )}
         </div>
       </div>
     );

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import type { ServerMessage, ClientMessage } from '@re/server';
 import type { CardDef, GameState, TargetReason, Action } from '@re/game-core';
-import { seatAwaitingAction } from '@re/game-core';
+import { seatAwaitingAction, isBackForMoreScenario, b4mNextChapterScenario, SCENARIOS } from '@re/game-core';
 import { useGameStore } from './store';
 import { createGameSocket } from './net/ws';
 import { ActionBar } from './ui/ActionBar';
@@ -395,6 +395,18 @@ export function App(): JSX.Element {
     revealPending,
   });
 
+  // Campaign progression: only a won Co-Op Chapter opens the next one. The host
+  // (or the shared device in pass-and-play) gets the Next Chapter button.
+  const nextChapterScenario = gameOver?.endReason === 'coopBossDefeated'
+    ? hotseat !== null
+      ? b4mNextChapterScenario(hotseat.scenario)
+      : room !== null
+        ? b4mNextChapterScenario(room.scenario)
+        : undefined
+    : undefined;
+  const canAdvanceChapter = nextChapterScenario !== undefined
+    && (hotseat !== null || (room !== null && mySeat === 0));
+
   // Card Reference page — show all cards grouped by type
   if (viewMode === 'cardReference') {
     prevStateRef.current = null;
@@ -424,11 +436,15 @@ export function App(): JSX.Element {
         onSetCeMode={ceMode => dispatchClient({ kind: 'setCeMode', ceMode })}
         onSetInfectionMode={infectionMode => dispatchClient({ kind: 'setInfectionMode', infectionMode })}
         onSetCustomStartingInventories={customStartingInventories => dispatchClient({ kind: 'setCustomStartingInventories', customStartingInventories })}
+        onSetEasyMode={easyMode => dispatchClient({ kind: 'setEasyMode', easyMode })}
         onSetCustomCards={customCards => dispatchClient({ kind: 'setCustomCards', customCards })}
         onSetMansionAttachmentMode={mansionAttachmentMode => dispatchClient({ kind: 'setMansionAttachmentMode', mansionAttachmentMode })}
         onSetCharacterSelection={(main?: string, partner?: string) => dispatchClient({ kind: 'setCharacterSelection', mainCharacterId: main, partnerCharacterId: partner })}
+        onBuyCampaignSkill={cardId => dispatchClient({ kind: 'buyCampaignSkill', cardId })}
+        onSetCampaignPoints={points => dispatchClient({ kind: 'setCampaignPoints', points })}
+        onResetCampaign={() => dispatchClient({ kind: 'resetCampaign' })}
         onStart={() => dispatchClient({ kind: 'startGame' })}
-        onStartHotseat={(names, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories) => useGameStore.getState().startHotseat(names, Math.floor(Date.now() % 2 ** 31), scenario, { skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories })}
+        onStartHotseat={(names, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode) => useGameStore.getState().startHotseat(names, Math.floor(Date.now() % 2 ** 31), scenario, { skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode })}
       />
     );
   }
@@ -614,10 +630,18 @@ export function App(): JSX.Element {
           endReason={gameOver?.endReason}
           playerNames={seatNames}
           standings={standings}
+          nextChapterTitle={nextChapterScenario === undefined ? undefined : SCENARIOS.find(s => s.id === nextChapterScenario)?.name}
+          onNextChapter={canAdvanceChapter
+            ? () => (hotseat !== null
+                ? useGameStore.getState().advanceHotseatChapter()
+                : useGameStore.getState().nextChapter())
+            : undefined}
           onContinue={() =>
             hotseat !== null
               ? useGameStore.getState().quitHotseat()
-              : useGameStore.getState().leaveToLobby()
+              : room !== null && mySeat === 0 && isBackForMoreScenario(room.scenario)
+                ? useGameStore.getState().returnToLobby()
+                : useGameStore.getState().leaveToLobby()
           }
         />
       )}

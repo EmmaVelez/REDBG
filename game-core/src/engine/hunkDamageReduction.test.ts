@@ -11,7 +11,7 @@ import { MERCENARIES_PILES, MERCENARIES_MANSION } from '../data/cards';
  *
  * The reduction used to be folded into `exploreParams.damageReduction` (always
  * on). It is a CHOICE, so the explore now HOLDS the leading character at its
- * pre-damage Health — exactly like B4MC-CH-005 Jill's trash-to-negate hold —
+ * pre-damage Health — exactly like B4M-CH-005 Jill's trash-to-negate hold —
  * and the resolver applies either the reduced or the full loss. That keeps the
  * lethal-hit semantics honest: a Decline can still down him.
  */

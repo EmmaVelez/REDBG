@@ -1037,6 +1037,22 @@ describe('SeatSwap (M4-T10)', () => {
     expect(html).toContain('7 ★');
     expect(html).toContain('is-winner');
   });
+
+  it('gameOver offers the next campaign Chapter when one exists', () => {
+    const html = renderToStaticMarkup(
+      <SeatSwap
+        mode="gameOver"
+        winners={[0]}
+        playerNames={['Chris', 'Jill']}
+        nextChapterTitle="Jake 2 — Lanshiang"
+        onNextChapter={() => {}}
+        onContinue={() => {}}
+      />
+    );
+    expect(html).toContain('Next Chapter');
+    expect(html).toContain('Jake 2 — Lanshiang');
+    expect(html).toContain('Back to lobby');
+  });
 });
 
 describe('ActionBar (T07)', () => {
@@ -1549,7 +1565,11 @@ describe('Lobby (T08)', () => {
     onSetCeMode: () => {},
     onSetInfectionMode: () => {},
     onSetCustomStartingInventories: () => {},
+    onSetEasyMode: () => {},
     onSetCharacterSelection: () => {},
+    onBuyCampaignSkill: () => {},
+    onSetCampaignPoints: () => {},
+    onResetCampaign: () => {},
     onStart: () => {},
     onStartHotseat: () => {},
     ...over,
@@ -1589,6 +1609,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room })} />);
     expect(html).toContain('ABCDEF');
@@ -1596,6 +1617,37 @@ describe('Lobby (T08)', () => {
     expect(html).toContain('Bot');
     expect(html).toContain('Start game');
     expect(html).toContain('Spy Games');
+  });
+
+  it('shows campaign progress, Easy Mode and the Chapter 1 restart for B4M', () => {
+    const room = {
+      roomCode: 'ABCDEF',
+      phase: 'lobby' as const,
+      maxSeats: 4,
+      scenario: 'b4mJake2' as const,
+      players: [{ clientId: 'c1', name: 'Me', seat: 0, isBot: false, connected: true }],
+      partnerMode: false,
+      skillSystem: false,
+      customCards: [] as string[],
+      mansionAttachmentMode: 1 as const,
+      mercenariesBasicResources: false,
+      usherMode: false,
+      clockMode: false,
+      ceMode: false,
+      infectionMode: false,
+      customStartingInventories: false,
+      easyMode: false,
+      campaign: 'jake',
+      campaignSkills: {},
+      campaignPoints: {},
+    };
+    const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
+    expect(html).toContain('data-testid="campaign-progress"');
+    expect(html).toContain('Campaign:');
+    expect(html).toContain('Story');
+    expect(html).toContain('Chapter 2 / 3');
+    expect(html).toContain('data-testid="easy-mode-toggle"');
+    expect(html).toContain('Restart campaign (Chapter 1)');
   });
 
   it('offers the Mercenaries Basic Resources toggle in every lobby surface', () => {
@@ -1620,6 +1672,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="mercenaries-basic-resources-toggle"');
@@ -1644,6 +1697,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     });
 
     // Manual picks may name ANY expansion's character (Manny ruling), so the
@@ -1677,6 +1731,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     for (const id of ['CH-031', 'CH-032', 'CH-033']) {
@@ -1710,6 +1765,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="usher-toggle"');
@@ -1746,6 +1802,7 @@ describe('Lobby (T08)', () => {
       ceMode: true,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="clock-toggle"');
@@ -1775,6 +1832,7 @@ describe('Lobby (T08)', () => {
       ceMode: true,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="ce-toggle"');
@@ -1802,6 +1860,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: true,
       customStartingInventories: false,
+      easyMode: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom).toContain('data-testid="infection-toggle"');
@@ -1825,6 +1884,7 @@ describe('Lobby (T08)', () => {
       ceMode: true,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     // CE events attach when revealed, so the mode selector must be offered
     // even though no attachable event was picked in the custom-card picker.
@@ -1859,6 +1919,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const inRoom = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(inRoom.match(/<details[^>]*class="optional-modes"/g)?.length).toBeGreaterThanOrEqual(1);
@@ -1946,6 +2007,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(html).toContain('Custom Cards (1 selected)');
@@ -1969,6 +2031,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const off = renderToStaticMarkup(<Lobby {...lobbyProps({ room: base, clientId: 'c1' })} />);
     expect(off).not.toContain('value="cu-001"');
@@ -2001,6 +2064,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     // Main character dropdown still offers Chris
@@ -2030,6 +2094,7 @@ describe('Lobby (T08)', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      easyMode: false,
     };
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     // Main character dropdown still offers Sherry
@@ -2279,8 +2344,8 @@ describe('ZonePile hover fan (discard contents)', () => {
   });
 });
 
-describe('B4M-WE-001 Remote Bomb UI', () => {
-  const BOMB = 'b4m-we-001#ui';
+describe('B4M-WE-025 Remote Bomb UI', () => {
+  const BOMB = 'b4m-we-025#ui';
 
   function bombState(): GameState {
     const s = startTurn(
@@ -2290,7 +2355,7 @@ describe('B4M-WE-001 Remote Bomb UI', () => {
         FIRST_TIMER_PILES,
       ),
     );
-    return withWeapon(s, 'b4m-we-001', BOMB);
+    return withWeapon(s, 'b4m-we-025', BOMB);
   }
 
   it('offers holding the Bomb as an "Other actions" button', () => {
@@ -2311,7 +2376,7 @@ describe('B4M-WE-001 Remote Bomb UI', () => {
   });
 });
 
-describe('b4mc-ch-020 Piers Nivans market pricing', () => {
+describe('b4m-ch-012 Piers Nivans market pricing', () => {
   function piersBoard(level: 0 | 1, gold: number): GameState {
     const s = startTurn(
       setup(
@@ -2326,7 +2391,7 @@ describe('b4mc-ch-020 Piers Nivans market pricing', () => {
         FIRST_TIMER_PILES,
       ),
     );
-    const piersDef = CUSTOM_CARDS.find(c => c.id === 'b4mc-ch-020');
+    const piersDef = CUSTOM_CARDS.find(c => c.id === 'b4m-ch-012');
     const ammoDef = PREMIER_CARDS.find(c => c.id === 'am-002');
     if (piersDef === undefined || ammoDef === undefined) throw new Error('missing fixture defs');
     const charInst = s.seats[0]?.characterInstanceId as string;

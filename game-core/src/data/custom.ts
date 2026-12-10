@@ -595,8 +595,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   },
 
   {
-    // Fan card (printed code CH-007). B4MC Chris Redfield. Gates 3 / 6.
-    id: 'b4mc-ch-007',
+    // Fan card (printed code CH-007). B4M Chris Redfield. Gates 3 / 6.
+    id: 'b4m-ch-007',
     name: 'Chris Redfield',
     type: 'character',
     set: 'custom',
@@ -615,8 +615,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
-    // Fan card (printed code CH-008). B4MC Chris Redfield. Gates 2 / 7.
-    id: 'b4mc-ch-008',
+    // Fan card (printed code CH-008). B4M Chris Redfield. Gates 2 / 7.
+    id: 'b4m-ch-008',
     name: 'Chris Redfield',
     type: 'character',
     set: 'custom',
@@ -635,8 +635,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
-    // Fan card (printed code CH-009). B4MC Chris Redfield. Single level, gate 3.
-    id: 'b4mc-ch-009',
+    // Fan card (printed code CH-009). B4M Chris Redfield. Single level, gate 3.
+    id: 'b4m-ch-009',
     name: 'Chris Redfield',
     type: 'character',
     set: 'custom',
@@ -654,10 +654,10 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Fan card (printed code CH-003, IP 2025 "not for sale"). Jake Muller.
     // The printed code collides with Premier Claire (ch-003), so this print
-    // uses the B4MC-CH prefix. Single level, gate 3: during your turn, Gain a
+    // uses the B4M-CH prefix. Single level, gate 3: during your turn, Gain a
     // "Knife" Weapon from a market pile top; in that case your Weapons get
     // +5 Damage this turn.
-    id: 'b4mc-ch-019',
+    id: 'b4m-ch-003',
     name: 'Jake Muller',
     type: 'character',
     set: 'custom',
@@ -676,7 +676,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Official card (printed code CH-005). Jill Valentine (Pirate, Revelations
     // alternate costume). Gates 4 / 7. The code is ALSO taken by the PREMIER
-    // ch-005 (Barry Burton) and by the B4MC fan print b4mc-ch-005 (Sherry
+    // ch-005 (Barry Burton) and by the B4M fan print b4m-ch-005 (Sherry
     // Birkin), so this official custom print gets ch-005p (ch-000 Rachael is
     // the other custom official character).
     id: 'ch-005p',
@@ -701,7 +701,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Official card (printed code CH-005 variant). Jill Valentine (tactical
     // costume). Gates 5 / 9. The third custom print to carry the CH-005 code
-    // (premier Barry ch-005, B4MC Sherry b4mc-ch-005, pirate Jill ch-005p) —
+    // (premier Barry ch-005, B4M Sherry b4m-ch-005, pirate Jill ch-005p) —
     // this one is ch-005q. L1: +5 Damage per Action card SHE discards this
     // turn (played Action cards don't count — they sit in the play area and
     // the discard-diff hook only sees the pile). L2: end of turn keep up to 3
@@ -1508,11 +1508,11 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     actionEffects: [{ kind: 'mysteriousFindRoll' }],
   },
 
-  // ── Fan characters (B4MC-CH-004..006, Sherry Birkin) ─────────────────────
+  // ── Fan characters (B4M-CH-004..006, Sherry Birkin) ─────────────────────
   // Three JP-2025 promo prints. The printed code collides with official
   // CH-004..CH-006, so the family prefix keeps them distinct.
   {
-    id: 'b4mc-ch-004',
+    id: 'b4m-ch-004',
     name: 'Sherry Birkin',
     type: 'character',
     set: 'custom',
@@ -1533,7 +1533,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   // ── Fan characters: Helena Harper (JP 2025 prints, CH-016/017/018) ─────
   // The printed codes collide with official CH-016..018, hence the prefix.
   {
-    id: 'b4mc-ch-016',
+    id: 'b4m-ch-016',
     name: 'Helena Harper',
     type: 'character',
     set: 'custom',
@@ -1552,7 +1552,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
-    id: 'b4mc-ch-017',
+    id: 'b4m-ch-017',
     name: 'Helena Harper',
     type: 'character',
     set: 'custom',
@@ -1571,7 +1571,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
-    id: 'b4mc-ch-018',
+    id: 'b4m-ch-018',
     name: 'Helena Harper',
     type: 'character',
     set: 'custom',
@@ -1589,7 +1589,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   // ── Fan character: Leon Kennedy (JP print, CH-015) ─────────────────────
   // The printed code collides with official CH-015, hence the family prefix.
   {
-    id: 'b4mc-ch-015',
+    id: 'b4m-ch-015',
     name: 'Leon Kennedy',
     type: 'character',
     set: 'custom',
@@ -1607,7 +1607,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
-    id: 'b4mc-ch-005',
+    id: 'b4m-ch-005',
     name: 'Sherry Birkin',
     type: 'character',
     set: 'custom',
@@ -1628,7 +1628,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     dependencies: ['we-028'],
   },
   {
-    id: 'b4mc-ch-006',
+    id: 'b4m-ch-006',
     name: 'Sherry Birkin',
     type: 'character',
     set: 'custom',
@@ -1645,10 +1645,10 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   },
   {
     // Fan character (JP 2025 print, code CH-012). Printed CH-012 is the
-    // official Alliance Josh Stone (`ch-012`), so this joins the `b4mc-ch`
+    // official Alliance Josh Stone (`ch-012`), so this joins the `b4m-ch`
     // fan family at the next free id. The card prints only one level
     // (L1 at 3 Decorations).
-    id: 'b4mc-ch-020',
+    id: 'b4m-ch-012',
     name: 'Piers Nivans',
     type: 'character',
     set: 'custom',
@@ -1667,8 +1667,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Fan character (JP 2025 print, code CH-011). Piers Nivans at 70 Health,
     // gates 4 / 8. The printed code collides with official Carlos Oliveira
-    // (`ch-011`), so this uses the `b4mc-ch` fan prefix.
-    id: 'b4mc-ch-021',
+    // (`ch-011`), so this uses the `b4m-ch` fan prefix.
+    id: 'b4m-ch-011',
     name: 'Piers Nivans',
     type: 'character',
     set: 'custom',
@@ -1689,8 +1689,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Fan character (JP 2025 print, code CH-010). Piers Nivans at 70 Health,
     // gates 1 / 7. The printed code collides with official Rebecca Chambers
-    // (`ch-010`), so this uses the `b4mc-ch` fan prefix.
-    id: 'b4mc-ch-022',
+    // (`ch-010`), so this uses the `b4m-ch` fan prefix.
+    id: 'b4m-ch-010',
     name: 'Piers Nivans',
     type: 'character',
     set: 'custom',
@@ -1712,8 +1712,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Fan character (JP 2025 print, code CH-002). Jake Muller at 80 Health,
     // gates 2 / 6. The printed code collides with official Leon S. Kennedy
-    // (`ch-002`), so this uses the `b4mc-ch` fan prefix.
-    id: 'b4mc-ch-023',
+    // (`ch-002`), so this uses the `b4m-ch` fan prefix.
+    id: 'b4m-ch-002',
     name: 'Jake Muller',
     type: 'character',
     set: 'custom',
@@ -1946,16 +1946,16 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     weaponEffects: [{ kind: 'plusDamagePerActionPlayedThisTurn', amount: 5 }],
   },
 
-  // ── Fan weapon: B4M-WE-001 Remote Bomb (prints WE-026, JP 2025) ─────────
+  // ── Back For More WE-025 Remote Bomb (JP 2025) ────────────────────────
   // Manny's card print: WEAPON, cost 50, Ammo Requirement 0, Damage 25,
-  // "Explosive". The printed code WE-026 collides with the OFFICIAL Outbreak
-  // Standard Sidearm (`we-026`), so this starts the `b4m-we` fan family.
+  // "Explosive". The printed code WE-025 collides with the OFFICIAL Outbreak
+  // card (`we-025`), so Back For More uses the `b4m-we` prefixed family.
   // The Bomb can be put into the Play Area unused; it survives that turn's
   // end-of-turn discard and must be used in an Explore on the following turn.
   // Once used it follows the normal Explosive rule (trash, or discard under
   // Jill L2 / Grenade Launcher).
   {
-    id: 'b4m-we-001',
+    id: 'b4m-we-025',
     name: 'Remote Bomb',
     type: 'weapon',
     set: 'custom',
@@ -1971,10 +1971,11 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
 
   {
     // Manny's card print: WEAPON, cost 70, Ammo Requirement 40, Damage 30,
-    // "Pistol", printed code WE-009, footer "JP 2025 not for sale". The
-    // official premier we-009 is the starting Handgun, so the card continues
-    // the b4m-we fan family (b4m-we-001 is the Remote Bomb).
-    id: 'b4m-we-002',
+    // "Pistol", printed code WE-008, footer "JP 2025 not for sale". The
+    // official premier we-008 is Albert 01-R; Back For More also prints a
+    // WE-008 (Assault Rifle FST), so this promo print uses the `p` suffix to
+    // stay distinct from both (b4m-we-025 is the Remote Bomb).
+    id: 'b4m-we-008p',
     name: 'Albert 01-R',
     type: 'weapon',
     set: 'custom',

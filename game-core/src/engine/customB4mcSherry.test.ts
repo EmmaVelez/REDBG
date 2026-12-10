@@ -8,12 +8,12 @@ import { validateAction } from './validate';
 import { cardsForScenario, pilesForScenario, STANDARD_MANSION_DECK } from '../data/cards';
 
 /**
- * B4MC-CH-004..006 — three JP-2025 Sherry Birkin promo prints. The printed
+ * B4M-CH-004..006 — three JP-2025 Sherry Birkin promo prints. The printed
  * codes collide with official CH-004..CH-006, so the family prefix keeps the
  * ids distinct.
  */
 
-const CUSTOM_IDS = ['b4mc-ch-004', 'b4mc-ch-005', 'b4mc-ch-006'] as const;
+const CUSTOM_IDS = ['b4m-ch-004', 'b4m-ch-005', 'b4m-ch-006'] as const;
 
 let counter = 0;
 function nextId(cardId: string): string {
@@ -21,7 +21,7 @@ function nextId(cardId: string): string {
   return `${cardId}#t${counter}`;
 }
 
-function b4mcGame(characterCardId: string, over: Partial<PlayerState> = {}): GameState {
+function b4mGame(characterCardId: string, over: Partial<PlayerState> = {}): GameState {
   const s = setup(
     {
       seed: 5,
@@ -57,14 +57,14 @@ function handWeapon(s: GameState, seat = 0): string {
   return id;
 }
 
-describe('B4MC Sherry Birkin data', () => {
+describe('B4M Sherry Birkin data', () => {
   it('has the three printed cards with their stats and level requirements', () => {
     const defs = new Map(
       cardsForScenario('firstTimer', { customCards: [...CUSTOM_IDS] }).map(c => [c.id, c]),
     );
-    const four = defs.get('b4mc-ch-004');
-    const five = defs.get('b4mc-ch-005');
-    const six = defs.get('b4mc-ch-006');
+    const four = defs.get('b4m-ch-004');
+    const five = defs.get('b4m-ch-005');
+    const six = defs.get('b4m-ch-006');
     expect(four).toMatchObject({ name: 'Sherry Birkin', maxHp: 100, level1At: 2, level2At: 5 });
     expect(five).toMatchObject({ name: 'Sherry Birkin', maxHp: 100, level1At: 0, level2At: 7 });
     expect(six).toMatchObject({ name: 'Sherry Birkin', maxHp: 90, level1At: 4 });
@@ -75,28 +75,28 @@ describe('B4MC Sherry Birkin data', () => {
 
   it('pulls the official Stun Rod into the def pool as a dependency', () => {
     const ids = new Set(
-      cardsForScenario('firstTimer', { customCards: ['b4mc-ch-005'] }).map(c => c.id),
+      cardsForScenario('firstTimer', { customCards: ['b4m-ch-005'] }).map(c => c.id),
     );
     expect(ids.has('we-028')).toBe(true);
   });
 });
 
-describe('B4MC-CH-004', () => {
+describe('B4M-CH-004', () => {
   it('L1 heals her 10 at the start of each turn', () => {
-    const s = tune(b4mcGame('b4mc-ch-004'), { level: 1, hp: 50, maxHp: 100 });
+    const s = tune(b4mGame('b4m-ch-004'), { level: 1, hp: 50, maxHp: 100 });
     const next = startTurn(s);
     expect(next.seats[0]?.hp).toBe(60);
   });
 
   it('L1 does nothing at level 0 (ability locked)', () => {
-    const s = tune(b4mcGame('b4mc-ch-004'), { level: 0, hp: 50, maxHp: 100 });
+    const s = tune(b4mGame('b4m-ch-004'), { level: 0, hp: 50, maxHp: 100 });
     const next = startTurn(s);
     expect(next.seats[0]?.hp).toBe(50);
   });
 
   it('L2 gives +5 per Character healed this turn', () => {
     // hp 90 so her own L1 heal actually raises Health and counts.
-    const s = tune(b4mcGame('b4mc-ch-004'), { level: 2, hp: 90 });
+    const s = tune(b4mGame('b4m-ch-004'), { level: 2, hp: 90 });
     const weapon = handWeapon(s);
     const base = exploreDamage(s, 0, [weapon]);
     // Sherry's own L1 heal at turn start counts as one healed Character.
@@ -109,7 +109,7 @@ describe('B4MC-CH-004', () => {
   });
 
   it('the heal tracker records a Main and a Partner heal once each', () => {
-    const s = b4mcGame('b4mc-ch-004');
+    const s = b4mGame('b4m-ch-004');
     const before = tune(s, { hp: 40, partnerInstanceId: 'ch-002#p1', partnerHp: 40, partnerMaxHp: 80 });
     const after = tune(before, { hp: 50, partnerHp: 60 });
     expect(applyHealTracking(before, after).healedCharactersThisTurn).toEqual(['0:main', '0:partner']);
@@ -118,9 +118,9 @@ describe('B4MC-CH-004', () => {
   });
 });
 
-describe('B4MC-CH-005', () => {
+describe('B4M-CH-005', () => {
   it('shuffles a Stun Rod into the Inventory at setup (Main)', () => {
-    const s = b4mcGame('b4mc-ch-005');
+    const s = b4mGame('b4m-ch-005');
     expect(s.seats[0]?.inventory.some(id => s.cards[id]?.cardId === 'we-028')).toBe(true);
   });
 
@@ -129,7 +129,7 @@ describe('B4MC-CH-005', () => {
       {
         seed: 9,
         players: [
-          { name: 'Hero', controller: 'human', characterCardId: 'ch-002', partnerCharacterId: 'b4mc-ch-005' },
+          { name: 'Hero', controller: 'human', characterCardId: 'ch-002', partnerCharacterId: 'b4m-ch-005' },
           { name: 'Foe', controller: 'human', characterCardId: 'ch-003' },
         ],
       },
@@ -141,7 +141,7 @@ describe('B4MC-CH-005', () => {
   });
 
   it('L1: the manual charge costs 1 Action and adds +10 to a Stun Rod explore', () => {
-    let s = tune(b4mcGame('b4mc-ch-005'), { level: 1 });
+    let s = tune(b4mGame('b4m-ch-005'), { level: 1 });
     s = addCard(s, 0, 'we-028');
     const rod = s.seats[0]!.hand.find(id => s.cards[id]?.cardId === 'we-028')!;
     const base = exploreDamage(s, 0, [rod]);
@@ -159,13 +159,13 @@ describe('B4MC-CH-005', () => {
   });
 
   it('L1: charging with no Action to spend is rejected', () => {
-    const s = tune(b4mcGame('b4mc-ch-005'), { level: 1, actionsLeft: 0 });
+    const s = tune(b4mGame('b4m-ch-005'), { level: 1, actionsLeft: 0 });
     const res = validateAction(s, { type: 'useCharacterAbility', seat: 0, abilityIndex: 0 });
     expect(res.ok).toBe(false);
   });
 
   it('L2: +10 while she is at full Health, nothing when wounded', () => {
-    let s = tune(b4mcGame('b4mc-ch-005'), { level: 2, hp: 100 });
+    let s = tune(b4mGame('b4m-ch-005'), { level: 2, hp: 100 });
     s = addCard(s, 0, 'we-028');
     const rod = s.seats[0]!.hand.find(id => s.cards[id]?.cardId === 'we-028')!;
     expect(exploreDamage(s, 0, [rod])).toBe(20);
@@ -174,14 +174,14 @@ describe('B4MC-CH-005', () => {
   });
 });
 
-describe('B4MC-CH-006', () => {
+describe('B4M-CH-006', () => {
   it('L1 heals 10 at turn start', () => {
-    const s = tune(b4mcGame('b4mc-ch-006'), { level: 1, hp: 50, maxHp: 90 });
+    const s = tune(b4mGame('b4m-ch-006'), { level: 1, hp: 50, maxHp: 90 });
     expect(startTurn(s).seats[0]?.hp).toBe(60);
   });
 
   it('L1: at full Health she gets +10 Damage this turn INSTEAD', () => {
-    let s = tune(b4mcGame('b4mc-ch-006'), { level: 1, hp: 90, maxHp: 90 });
+    let s = tune(b4mGame('b4m-ch-006'), { level: 1, hp: 90, maxHp: 90 });
     s = addCard(s, 0, 'we-009');
     const next = startTurn(s);
     expect(next.seats[0]?.hp).toBe(90);
@@ -191,13 +191,13 @@ describe('B4MC-CH-006', () => {
   });
 });
 
-describe('B4MC reachability', () => {
+describe('B4M reachability', () => {
   it('the characters are legal mains and partners', () => {
     for (const id of CUSTOM_IDS) {
       const def = cardsForScenario('firstTimer', { customCards: [id] }).find(c => c.id === id) as CardDef;
       expect(def.type).toBe('character');
     }
     // A game with all three selected sets up without throwing.
-    expect(() => b4mcGame('b4mc-ch-004')).not.toThrow();
+    expect(() => b4mGame('b4m-ch-004')).not.toThrow();
   });
 });

@@ -7,7 +7,7 @@ import { ALL_CARDS, PREMIER_CARDS, FIRST_TIMER_PILES, STANDARD_MANSION_DECK } fr
 import { chrisL1TurnDamageBonus, chrisL2TopOfMansion } from './abilities';
 
 /**
- * B4MC Chris Redfield fan prints (JP 2025, "not for sale").
+ * B4M Chris Redfield fan prints (JP 2025, "not for sale").
  *  CH-007  90 Health, gates 3 / 6
  *    L1: Once per round, when an Infected would deal any Damage, you can lower
  *        that Damage's number by 10. In that case, Gain 1 "Ammo x10".
@@ -23,9 +23,9 @@ import { chrisL1TurnDamageBonus, chrisL2TopOfMansion } from './abilities';
  *        turn.
  */
 
-const CH007 = 'b4mc-ch-007';
-const CH008 = 'b4mc-ch-008';
-const CH009 = 'b4mc-ch-009';
+const CH007 = 'b4m-ch-007';
+const CH008 = 'b4m-ch-008';
+const CH009 = 'b4m-ch-009';
 
 function def(id: string) {
   const d = CUSTOM_CARDS.find(c => c.id === id);
@@ -95,7 +95,7 @@ function clearTurnStartPrompts(s: GameState): GameState {
 // Data
 // ---------------------------------------------------------------------------
 
-describe('B4MC Chris data', () => {
+describe('B4M Chris data', () => {
   it('CH-007 matches the printed card (90 Health, gates 3 / 6)', () => {
     expect(def(CH007)).toEqual(expect.objectContaining({
       id: CH007, name: 'Chris Redfield', type: 'character', set: 'custom', copies: 1,

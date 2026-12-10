@@ -1,6 +1,7 @@
 import type { CharacterAbility, GameState, PlayerState, CardDef, WeaponTag, Prompt } from '../types';
 import { drawWithReshuffle } from './deck';
 import { abilitiesForLevel, levelForDecorations } from './characters';
+import { b4mMustExplore } from './backForMore';
 
 /**
  * Passive character-ability queries (batch 1: damage/ammo/economy passives).
@@ -95,7 +96,10 @@ export function seatAbilities(state: GameState, seat: number): readonly Characte
 export function mustExploreNow(state: GameState, seat: number): boolean {
   const player = state.seats[seat];
   if (player === undefined) return false;
-  return player.mustExplore === true || (player.exploresRequiredThisTurn ?? 0) > 0;
+  if (player.mustExplore === true || (player.exploresRequiredThisTurn ?? 0) > 0) return true;
+  // Back For More Co-Op: from the first non-safe Round every Player must
+  // Explore at least once on their own turn.
+  return b4mMustExplore(state, seat);
 }
 
 /**
@@ -196,13 +200,15 @@ export function requiredAmmoForWeapons(
   ammoByWeapon?: Readonly<Record<string, number>>,
 ): number {
   const abils = abilities ?? characterAbilities(state, seat);
-  return weaponIds.reduce((sum, id) => {
+  const total = weaponIds.reduce((sum, id) => {
     const def = defs(id);
     if (def?.xAmmo === true) {
       return sum + Math.min(ammoByWeapon?.[id] ?? 0, def.ammoCap ?? Infinity);
     }
     return sum + ammoReqForWeapon(abils, def, effectiveWeaponTags(state, seat, id));
   }, 0);
+  const pistols = weaponIds.filter(id => (defs(id)?.weaponTags ?? []).includes('pistol')).length;
+  return Math.max(total - pistolExploreAmmoDiscount(abils, pistols), 0);
 }
 
 /** Cost of a card for this seat after any weaponBuyCostReduction (Mikhail
@@ -210,19 +216,35 @@ export function requiredAmmoForWeapons(
  * reduction's tag). Called from validate's affordability check, the buy apply
  * path, and the bot's affordable-piles pricing so one rule answers everywhere.
  */
-export function buyCostAfterReduction(abilities: readonly CharacterAbility[], def: CardDef | undefined): number {
+export function buyCostAfterReduction(
+  abilities: readonly CharacterAbility[],
+  def: CardDef | undefined,
+  /** b4m-ch-022 Agent L1: the card type he chose at Level 1. */
+  chosenCardType?: string,
+): number {
   if (def === undefined || def.cost === undefined) return def?.cost ?? 0;
-  // b4mc-ch-020 Piers Nivans L1: Ammunition cards cost 10 less to Buy.
+  let cost = def.cost;
+  // b4m-ch-012 Piers Nivans L1: Ammunition cards cost 10 less to Buy.
   if (def.type === 'ammunition') {
     const ammoReduction = abilities.find(a => a.kind === 'ammoBuyCostReduction');
-    if (ammoReduction === undefined || ammoReduction.kind !== 'ammoBuyCostReduction') return def.cost;
-    return Math.max(0, def.cost - ammoReduction.amount);
+    if (ammoReduction !== undefined && ammoReduction.kind === 'ammoBuyCostReduction') {
+      cost = Math.max(0, cost - ammoReduction.amount);
+    }
+  } else if (def.type === 'weapon') {
+    const reduction = abilities.find(a => a.kind === 'weaponBuyCostReduction');
+    if (reduction !== undefined && reduction.kind === 'weaponBuyCostReduction'
+        && (reduction.tag === undefined || (def.weaponTags ?? []).includes(reduction.tag))) {
+      cost = Math.max(0, cost - reduction.amount);
+    }
   }
-  if (def.type !== 'weapon') return def.cost;
-  const reduction = abilities.find(a => a.kind === 'weaponBuyCostReduction');
-  if (reduction === undefined || reduction.kind !== 'weaponBuyCostReduction') return def.cost;
-  if (reduction.tag !== undefined && !(def.weaponTags ?? []).includes(reduction.tag)) return def.cost;
-  return Math.max(0, def.cost - reduction.amount);
+  // b4m-ch-022 Agent L1: cards of the chosen type cost 10 less.
+  if (chosenCardType !== undefined && def.type === chosenCardType) {
+    const typeReduction = abilities.find(a => a.kind === 'chosenCardTypeBuyDiscount');
+    if (typeReduction !== undefined && typeReduction.kind === 'chosenCardTypeBuyDiscount') {
+      cost = Math.max(0, cost - typeReduction.amount);
+    }
+  }
+  return cost;
 }
 
 /**
@@ -239,7 +261,9 @@ export function passiveDamageBonus(
   abilities: readonly CharacterAbility[],
   weaponDefs: readonly (CardDef | undefined)[],
   infectedFought: number,
-  handCount: number = 0
+  handCount: number = 0,
+  /** b4m-ch-022 Agent L2: the Weapon type he chose at Level 2. */
+  chosenWeaponType?: string,
 ): number {
   let bonus = 0;
   for (const ability of abilities) {
@@ -279,8 +303,52 @@ export function passiveDamageBonus(
       }
       if (tags.size >= 2) bonus += ability.amount;
     }
+    // b4m-ch-001 Jake L2: using a Weapon with a printed 0 Ammo Requirement.
+    if (ability.kind === 'exploreBonusIfZeroAmmoWeapon') {
+      if (weaponDefs.some(def => def !== undefined && (def.ammoReq ?? 0) === 0)) {
+        bonus += ability.amount;
+      }
+    }
+    // b4m-ch-013 Leon L2: 2+ "Pistol" Weapons.
+    if (ability.kind === 'pistolsExploreAmmoDiscountAndDamage') {
+      const pistols = weaponDefs.filter(
+        def => def !== undefined && (def.weaponTags ?? []).includes('pistol'),
+      ).length;
+      if (pistols >= ability.threshold) bonus += ability.amount;
+    }
+    // b4m-ch-022 Agent L2: a Knife plus the chosen Weapon type.
+    if (ability.kind === 'knifeAndChosenWeaponTypeBonus' && chosenWeaponType !== undefined) {
+      const hasKnife = weaponDefs.some(
+        def => def !== undefined
+          && (def.weaponType === 'knife' || (def.weaponTags ?? []).includes('knife')),
+      );
+      const hasChosen = weaponDefs.some(def => def?.weaponType === chosenWeaponType);
+      if (hasKnife && hasChosen) bonus += ability.amount;
+    }
   }
   return bonus;
+}
+
+/**
+ * b4m-ch-013 Leon L2: the flat total Ammo discount when exploring with
+ * `threshold` or more "Pistol" Weapons. Applied once to the explore total.
+ */
+export function pistolExploreAmmoDiscount(
+  abilities: readonly CharacterAbility[],
+  pistols: number,
+): number {
+  let discount = 0;
+  for (const a of abilities) {
+    if (a.kind === 'pistolsExploreAmmoDiscountAndDamage' && pistols >= a.threshold) {
+      discount += a.ammoDiscount;
+    }
+  }
+  return discount;
+}
+
+/** b4m-ch-019 Ada L1: 10 instead of 20 when a Maximum-Health reduction applies. */
+export function halveMaxHpReduction(abilities: readonly CharacterAbility[]): boolean {
+  return abilities.some(a => a.kind === 'halveMaxHpReduction');
 }
 
 /** Wesker L1: +Gold that turn whenever he Explores. */
@@ -364,7 +432,7 @@ export function exploreDamageIfHpAtMost(
   return 0;
 }
 
-/** B4MC-CH-005 L2: +amount damage when exploring while at FULL Health. */
+/** B4M-CH-005 L2: +amount damage when exploring while at FULL Health. */
 export function exploreBonusIfFullHp(
   abilities: readonly CharacterAbility[],
   hp: number,
@@ -377,7 +445,7 @@ export function exploreBonusIfFullHp(
   return bonus;
 }
 
-/** B4MC-CH-004 L2: +amount damage per Character healed this turn. */
+/** B4M-CH-004 L2: +amount damage per Character healed this turn. */
 export function exploreDamagePerHealedCharacter(
   abilities: readonly CharacterAbility[],
   healedCount: number,
@@ -389,12 +457,12 @@ export function exploreDamagePerHealedCharacter(
   return bonus;
 }
 
-/** B4MC-CH-005 L1: the Action cost of charging the Stun Rod (1 Action). */
+/** B4M-CH-005 L1: the Action cost of charging the Stun Rod (1 Action). */
 export function stunRodChargeCost(abilities: readonly CharacterAbility[]): number {
   return abilities.some(a => a.kind === 'stunRodCharge') ? 1 : 0;
 }
 
-/** B4MC-CH-005 L1: the +Damage a charged Stun Rod explore gets. */
+/** B4M-CH-005 L1: the +Damage a charged Stun Rod explore gets. */
 export function stunRodChargeAmount(abilities: readonly CharacterAbility[]): number {
   let amount = 0;
   for (const a of abilities) {
@@ -410,7 +478,7 @@ export function healedCharacterKey(seat: number, character: 'main' | 'partner'):
 
 /**
  * Record every Character whose Health ROSE between two states, for
- * B4MC-CH-004 L2 ("+5 Damage for each Character that has been Healed this
+ * B4M-CH-004 L2 ("+5 Damage for each Character that has been Healed this
  * turn"). A Character healed twice still counts once; a heal that was capped
  * at max Health (no actual rise) does not count.
  *
@@ -513,7 +581,7 @@ export function knifeWeaponsUsedThisTurn(state: GameState, seat: number): number
   return count;
 }
 
-/** CH-017 L2 / b4mc-ch-021 L1: the reveal-time discard ability, if unused
+/** CH-017 L2 / b4m-ch-011 L1: the reveal-time discard ability, if unused
  *  this round. The caller decides whether the revealed card qualifies and
  *  which cards the prompt may offer. */
 export function revealDiscardForDamageAbility(
@@ -1225,7 +1293,7 @@ export function jakeDefeatDecorationBonus(
   return bonus;
 }
 // ---------------------------------------------------------------------------
-// B4MC Chris Redfield prints (b4mc-ch-007..009)
+// B4M Chris Redfield prints (b4m-ch-007..009)
 // ---------------------------------------------------------------------------
 
 /** The fan cards' reactive abilities apply only during that character's OWN
@@ -1236,7 +1304,7 @@ function isOwnTurn(state: GameState, seat: number): boolean {
 }
 
 /**
- * B4MC-CH-007 Chris L1 - "Once per round, when an Infected would deal any
+ * B4M-CH-007 Chris L1 - "Once per round, when an Infected would deal any
  * Damage, you can lower that Damage's number by 10. In that case, Gain 1
  * 'Ammo x10'."
  *
@@ -1246,7 +1314,7 @@ function isOwnTurn(state: GameState, seat: number): boolean {
  * reduction (0 when it does not apply).
  */
 /**
- * B4MC-CH-005 Jill Valentine L1 / "All your 'Pistol' and 'Machine Gun' Weapons
+ * B4M-CH-005 Jill Valentine L1 / "All your 'Pistol' and 'Machine Gun' Weapons
  * get +10 Damage" - +amount damage to every weapon carrying any of the listed
  * tags. Per weapon, so it stacks with each matching weapon used in the explore.
  */
@@ -1279,13 +1347,13 @@ export function plusTagDamage(
 }
 
 /**
- * B4MC-CH-005 Jill Valentine L2 - "When Jill would take any Damage, you can
+ * B4M-CH-005 Jill Valentine L2 - "When Jill would take any Damage, you can
  * Trash 1 card to negate the Damage."
  *
  * The explore holds the Character at her pre-damage Health and queues this
  * prompt (both single- and multi-explore, Main-leading explore damage only -
  * the partner-led, poison, trap, AoE and off-turn damage sites are not wired,
- * the same gap the other B4MC prints document). The resolver trashes the
+ * the same gap the other B4M prints document). The resolver trashes the
  * chosen hand card (the damage stays negated) or applies the loss (Decline).
  * The caller must check the ability is active (level-gated abilities list),
  * the hand is non-empty and `loss > 0` before calling.
@@ -1364,7 +1432,7 @@ export function queueWeskerReductionPrompt(
 }
 
 /**
- * B4MC-CH-007 CHRIS REDFIELD L1 (Mercenaries): "Once per round, the first
+ * B4M-CH-007 CHRIS REDFIELD L1 (Mercenaries): "Once per round, the first
  * Infected Damage he takes on his own turn is lowered by 10. In that case, gain
  * 1 'Ammo x10'." Same hold-and-settle shape; accepting also consumes the once-
  * per-round latch and pays the Ammo.
@@ -1515,7 +1583,7 @@ export function queueKevlarJacketPrompt(
 }
 
 /**
- * B4MC-CH-007 Chris Redfield L1 (Mercenaries): "Once per round, the first
+ * B4M-CH-007 Chris Redfield L1 (Mercenaries): "Once per round, the first
  * Infected Damage he takes on his own turn is lowered by 10. In that case, gain
  * 1 'Ammo x10'."
  *
@@ -1536,7 +1604,7 @@ export function leaderInfectedReduction(
   return ability.amount;
 }
 
-/** Mark B4MC-CH-007 L1 as used for the rest of the round. */
+/** Mark B4M-CH-007 L1 as used for the rest of the round. */
 export function markChrisL1ReductionUsed(state: GameState, seat: number): GameState {
   return {
     ...state,
@@ -1547,7 +1615,67 @@ export function markChrisL1ReductionUsed(state: GameState, seat: number): GameSt
 }
 
 /**
- * B4MC-CH-008 Chris L1 - "If an Infected dealt Damage this round, Chris does
+ * b4m-ch-014 Leon L2: "Once per round, when an Infected would deal any Damage,
+ * you can lower that Damage's number by 20. In that case, Leon takes 10
+ * Damage." Returns the reduction (0 when unavailable/unused).
+ */
+export function leaderInfectedSelfDamageReduction(
+  state: GameState,
+  seat: number,
+  abilities: readonly CharacterAbility[],
+): { readonly reduce: number; readonly selfDamage: number } {
+  const player = state.seats[seat];
+  if (player === undefined || player.dead || player.downed) return { reduce: 0, selfDamage: 0 };
+  if (!isOwnTurn(state, seat)) return { reduce: 0, selfDamage: 0 };
+  const ability = abilities.find(a => a.kind === 'infectedDamageReductionOncePerRoundSelfDamage');
+  if (ability === undefined || ability.kind !== 'infectedDamageReductionOncePerRoundSelfDamage') {
+    return { reduce: 0, selfDamage: 0 };
+  }
+  if (player.roundUsedAbilities?.infectedDamageReductionOncePerRoundSelfDamage === true) {
+    return { reduce: 0, selfDamage: 0 };
+  }
+  return { reduce: ability.amount, selfDamage: ability.selfDamage };
+}
+
+/** Mark b4m-ch-014 Leon L2 as used for the rest of the round. */
+export function markLeonL2ReductionUsed(state: GameState, seat: number): GameState {
+  return {
+    ...state,
+    seats: state.seats.map(s => (s.seat === seat
+      ? { ...s, roundUsedAbilities: { ...(s.roundUsedAbilities ?? {}), infectedDamageReductionOncePerRoundSelfDamage: true } }
+      : s)),
+  };
+}
+
+/** Queue the b4m-ch-014 Leon L2 reduction choice, holding the damage. */
+export function queueLeonL2ReductionPrompt(
+  state: GameState,
+  seat: number,
+  loss: number,
+  amount: number,
+  selfDamage: number,
+  partnerLead: boolean,
+): GameState {
+  return {
+    ...state,
+    prompts: [...state.prompts, {
+      id: `leon-l2-reduce-${seat}-v${state.version}`,
+      seat,
+      text: `Lower this Infected Damage by ${amount}, then Leon takes ${selfDamage} Damage?`,
+      options: [`Reduce by ${amount}`, 'Decline'],
+      payload: {
+        kind: 'leonL2DamageReduction',
+        loss: String(loss),
+        amount: String(amount),
+        selfDamage: String(selfDamage),
+        leader: partnerLead ? 'partner' : 'main',
+      },
+    }],
+  };
+}
+
+/**
+ * B4M-CH-008 Chris L1 - "If an Infected dealt Damage this round, Chris does
  * +10 Damage this turn. If a Character is face down, Chris does +20 Damage
  * instead." Computed at the start of his turn from the round flag.
  */
@@ -1656,7 +1784,7 @@ export function markUseAnotherCharacterUsed(state: GameState, seat: number): Gam
 }
 
 /**
- * B4MC-CH-008 Chris L2 - "Once per round, when an Infected is not Defeated,
+ * B4M-CH-008 Chris L2 - "Once per round, when an Infected is not Defeated,
  * you can put it on top of the Mansion (even if it's the BOSS)." Automatic:
  * the first not-defeated Infected on his own turn in a round goes on top.
  */
@@ -1669,7 +1797,7 @@ export function chrisL2TopOfMansion(state: GameState, seat: number): boolean {
 }
 
 /**
- * Fan character (b4mc-ch-015 Leon): is the trash-claim still available this
+ * Fan character (b4m-ch-015 Leon): is the trash-claim still available this
  * round? Uses the shared round mechanism (`roundUsedAbilities`), which the
  * turn-start code clears for every seat when the turn circles back to the
  * first living player.
@@ -1691,7 +1819,7 @@ export function markLeonTrashClaimUsed(state: GameState, seat: number): GameStat
   };
 }
 
-/** Mark B4MC-CH-008 L2 as used for the rest of the round. */
+/** Mark B4M-CH-008 L2 as used for the rest of the round. */
 export function markChrisL2TopUsed(state: GameState, seat: number): GameState {
   return {
     ...state,
@@ -1702,7 +1830,7 @@ export function markChrisL2TopUsed(state: GameState, seat: number): GameState {
 }
 
 /**
- * B4MC-CH-007 Chris L2 - "Once during your turn, when you Trash a card, get
+ * B4M-CH-007 Chris L2 - "Once during your turn, when you Trash a card, get
  * +1 card." True while the seat could still draw from a Trash this turn.
  */
 export function chrisL2CanDrawOnTrash(state: GameState, seat: number): boolean {

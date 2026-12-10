@@ -5,6 +5,7 @@ import {
   ammoReqForWeapon,
   singleWeaponAmmoDiscount,
   chosenWeaponTypeAmmoDiscount,
+  pistolExploreAmmoDiscount,
   effectiveWeaponTags,
 } from './abilities';
 import { activeSkillEffects } from './skill';
@@ -103,12 +104,20 @@ export function requiredAmmoForExplore(
    */
   ammoByWeapon?: Readonly<Record<string, number>>,
 ): number {
-  return weaponIds.reduce((sum, id) => {
+  const abils = abilities ?? characterAbilities(state, seat);
+  const total = weaponIds.reduce((sum, id) => {
     const inst = state.cards[id];
     const def = inst === undefined ? undefined : state.cardDefs[inst.cardId];
     if (def?.xAmmo === true) {
       return sum + Math.min(ammoByWeapon?.[id] ?? 0, def.ammoCap ?? Infinity);
     }
-    return sum + exploreAmmoReq(state, seat, id, weaponIds.length, abilities);
+    return sum + exploreAmmoReq(state, seat, id, weaponIds.length, abils);
   }, 0);
+  // b4m-ch-013 Leon L2: a flat total discount for 2+ "Pistol" Weapons.
+  const pistols = weaponIds.filter(id => {
+    const inst = state.cards[id];
+    const def = inst === undefined ? undefined : state.cardDefs[inst.cardId];
+    return (def?.weaponTags ?? []).includes('pistol');
+  }).length;
+  return Math.max(total - pistolExploreAmmoDiscount(abils, pistols), 0);
 }

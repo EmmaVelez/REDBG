@@ -3,6 +3,7 @@ import { characterAbilities, ammoReqForWeapon, passiveDamageBonus, exploreBigHan
 import { exploreAmmoReq } from './ammo';
 import { revealTop } from './mansion';
 import { activeSkillEffects, exploreSkillDamageBonus } from './skill';
+import { b4mCampaignExploreDamage } from './campaignSkills';
 
 export interface ExploreWeapon {
   readonly damage: number;
@@ -24,9 +25,15 @@ export interface ExploreWeapon {
 export function grantedExploresFor(weaponDefs: readonly (CardDef | undefined)[]): number {
   let total = 0;
   for (const def of weaponDefs) {
-    for (const e of def?.weaponEffects ?? []) {
+    const effects = def?.weaponEffects ?? [];
+    // A weapon that carries both `grantExplores` and the Flashbang suppression
+    // kind uses `grantExplores` as its authoritative Explore count; the
+    // suppression kind's implicit +1 only applies when it is the sole source
+    // (B4M-WE-011/013 combine both).
+    const explicit = effects.some(e => e.kind === 'grantExplores');
+    for (const e of effects) {
       if (e.kind === 'grantExplores') total += e.amount;
-      else if (e.kind === 'grantExploreAndSuppressLowHpInfected') total += 1;
+      else if (e.kind === 'grantExploreAndSuppressLowHpInfected' && !explicit) total += 1;
     }
   }
   return total;
@@ -118,6 +125,20 @@ export function computeDamage(params: DamageParams): number {
         if (effect.kind === 'dealDamageToTwoInfected'
             && (params.infectedBattledThisTurn ?? 0) >= 2) {
           damage += weapon.damage;
+        }
+        // B4M-WE-006 Wing Shooter: +N while using more than one "Pistol".
+        if (effect.kind === 'plusDamageIfMultiplePistols'
+            && weapons.filter(w => (w.tags ?? []).includes('pistol')).length > 1) {
+          damage += effect.amount;
+        }
+        // B4M-WE-009/010: other Weapons carrying `tag` get +N this turn. Only
+        // the weapons used together in this batch are counted here; the buff is
+        // persisted for later Explores in the same turn (see actions.ts).
+        if (effect.kind === 'buffOtherWeaponsByTagThisTurn') {
+          const others = weapons.filter(
+            (w, idx) => idx !== weaponIndex && (w.tags ?? []).includes(effect.tag),
+          ).length;
+          damage += effect.amount * others;
         }
       }
     }
@@ -224,7 +245,7 @@ export function exploreDamage(
   // front (`davidKnifeAsk`) and re-dispatches it after `davidKnifeChoice` moves
   // the picked knife to the Play Area, so nothing is added here silently.
   const abilityDamage =
-    passiveDamageBonus(abilities, defs, battledCount, player.hand.length) +
+    passiveDamageBonus(abilities, defs, battledCount, player.hand.length, player.agentWeaponType) +
     exploreBigHandBonus(abilities, state.seats) +
     exploreActionsBonus(
       abilities,
@@ -246,6 +267,9 @@ export function exploreDamage(
     actionDiscardDamage(abilities, player.actionsDiscardedThisTurn ?? 0) +
     emptyHandDamage(abilities, player.hand.filter(id => !weaponIds.includes(id)).length) +
     plusDamagePerUnusedAction(abilities, player.actionsLeft) +
+    // Back For More Campaign Skills (weapon Mastery, Grenade, Rock Steady,
+    // Shooting Wild, Blitz, Limit Breaker) mirror the reducer.
+    b4mCampaignExploreDamage(state, seat, defs) +
     (player.firstExploreDamageBonus ?? 0);
   // ch-006a Aya Brea L1 / ch-006b Aya Brea L1 — mirror the reducer terms so the
   // picker's preview agrees with the resolved combat.
@@ -458,23 +482,16 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
 
 export interface MultiExploreTarget {
   readonly cardId: string;
+  /** Instance id when the target came from a real card (used by Location
+   *  triggers such as LO-001 that move an Infected out of the battle). */
+  readonly instanceId?: string;
   readonly hp: number;
   readonly attack: number;
   readonly infectedEffects?: readonly InfectedEffect[];
 }
 
-/**
- * Resolve a MULTI-EXPLORE engagement: N revealed Infected battled as one
- * combined fight (rulebook "Extra Explore"). The player's total Damage is
- * compared against the combined Health; on failure the player takes the
- * combined Damage.
- *
- * Every combat-affecting on-reveal Infected effect is applied per revealed
- * card, so a batch behaves like N overlapping single battles pooled into one.
- * `weapons`/`ammo`/character context are optional so the MA-039 event (which
- * only passes the pooled damage) keeps working unchanged.
- */
-export function resolveMultiExplore(params: {
+/** Inputs shared by `resolveMultiExplore` and `coopAllocationChoices`. */
+export interface MultiExploreParams {
   readonly damage: number;
   readonly revealed: readonly MultiExploreTarget[];
   /** Fan Location (Mirror Corridor): reduce each revealed Infected's Health. */
@@ -505,18 +522,40 @@ export function resolveMultiExplore(params: {
    * Infected. Merged with `explosiveDamage` — both are per-Infected splashes.
    */
   readonly splashDamageToEachRevealed?: number;
-}): {
-  readonly defeated: boolean;
+  /**
+   * Co-Op (Back For More): allocate the pooled Damage among the revealed
+   * Infected instead of comparing it to their combined Health. Without
+   * `chosenDefeatedIndices` the allocation is greedy by ascending Health
+   * (the deterministic bot default); with it, the player's chosen subset is
+   * honoured (damage is spent in the order supplied).
+   */
+  readonly coopAllocation?: boolean;
+  /**
+   * Co-Op: the revealed indices the exploring Player chose to Defeat. Empty
+   * means "Defeat none". Ignored without `coopAllocation`.
+   */
+  readonly chosenDefeatedIndices?: readonly number[];
+}
+
+interface MultiExploreTotals {
+  readonly damage: number;
+  readonly effectiveHps: readonly number[];
+  readonly effectiveAttacks: readonly number[];
+  readonly cannotDefeatFlags: readonly boolean[];
   readonly combinedHp: number;
   readonly combinedAttack: number;
-  /** Per revealed index: defeated by the SK-036 Explosive splash (or by the pooled hit). */
-  readonly splashDefeated: readonly boolean[];
-  /** Combined attack of the revealed Infected that survived the splash. */
-  readonly survivingAttack: number;
+  readonly splashDamage: number;
   readonly shuffleBackCards: readonly string[];
   readonly blockedByCannotDefeat: boolean;
-  readonly effectiveDamage: number;
-} {
+}
+
+/**
+ * Compute the per-Infected effective Health/Attack of a pooled engagement,
+ * applying every reveal modifier once per revealed card. Shared by
+ * `resolveMultiExplore` and `coopAllocationChoices` so the player prompt and
+ * the resolved battle can never disagree.
+ */
+function computeMultiExploreTotals(params: MultiExploreParams): MultiExploreTotals {
   const { revealed } = params;
   const count = params.attachedInfectedCount ?? 0;
   const weapons = params.weapons ?? [];
@@ -539,11 +578,12 @@ export function resolveMultiExplore(params: {
 
   const effectiveHps: number[] = [];
   const effectiveAttacks: number[] = [];
+  const cannotDefeatFlags: boolean[] = [];
   let combinedHp = 0;
   let combinedAttack = 0;
   for (let i = 0; i < revealed.length; i++) {
     const target = revealed[i];
-    if (target === undefined) { effectiveHps.push(0); effectiveAttacks.push(0); continue; }
+    if (target === undefined) { effectiveHps.push(0); effectiveAttacks.push(0); cannotDefeatFlags.push(false); continue; }
     let hp = target.hp + hpBuffFor(i);
     let atk = target.attack + dmgBuffFor(i);
     if (target.infectedEffects?.some(e => e.kind === 'plusHpIfAttackedWithAnotherInfected') && revealed.length > 1) {
@@ -573,6 +613,7 @@ export function resolveMultiExplore(params: {
     const cannotAct = target.infectedEffects?.some(e => e.kind === 'cannotBeDefeatedIfActionsAtLeast' && (params.actionsInPlayArea ?? 0) >= e.count) ?? false;
     const cannotAmmo = target.infectedEffects?.some(e => e.kind === 'cannotBeDefeatedIfAmmoX10InDiscard' && (params.ammoX10InDiscardCount ?? 0) >= 1) ?? false;
     if (cannotInv || cannotAct || cannotAmmo) blockedByCannotDefeat = true;
+    cannotDefeatFlags.push(cannotInv || cannotAct || cannotAmmo);
     // CI-011 Queen Leech: its Health IS the leading exploring Character's
     // Maximum Health — it replaces the printed value outright.
     if (target.infectedEffects?.some(e => e.kind === 'onRevealHpEqualsExploringCharacterMaxHp')) {
@@ -585,16 +626,123 @@ export function resolveMultiExplore(params: {
     if (params.infectedHpBonus !== undefined) {
       hp += params.infectedHpBonus;
     }
-    if (params.infectedHpBonus !== undefined) {
-      hp += params.infectedHpBonus;
-    }
-    if (params.infectedHpBonus !== undefined) {
-      hp += params.infectedHpBonus;
-    }
     combinedHp += hp;
     combinedAttack += atk;
     effectiveHps.push(hp);
     effectiveAttacks.push(atk);
+  }
+
+  const splashDamage = (params.explosiveDamage ?? 0) + (params.splashDamageToEachRevealed ?? 0);
+  const shuffleBackCards = revealed
+    .filter(target => target.infectedEffects?.some(e => e.kind === 'shuffleBackIfNotDefeated' || e.kind === 'onNotDefeatedGainAmmoAndShuffle') ?? false)
+    .map(target => target.cardId);
+
+  return {
+    damage,
+    effectiveHps,
+    effectiveAttacks,
+    cannotDefeatFlags,
+    combinedHp,
+    combinedAttack,
+    splashDamage,
+    shuffleBackCards,
+    blockedByCannotDefeat,
+  };
+}
+
+/**
+ * Resolve a MULTI-EXPLORE engagement: N revealed Infected battled as one
+ * combined fight (rulebook "Extra Explore"). The player's total Damage is
+ * compared against the combined Health; on failure the player takes the
+ * combined Damage.
+ *
+ * Every combat-affecting on-reveal Infected effect is applied per revealed
+ * card, so a batch behaves like N overlapping single battles pooled into one.
+ * `weapons`/`ammo`/character context are optional so the MA-039 event (which
+ * only passes the pooled damage) keeps working unchanged.
+ */
+export function resolveMultiExplore(params: MultiExploreParams): {
+  readonly defeated: boolean;
+  readonly combinedHp: number;
+  readonly combinedAttack: number;
+  /** Per revealed index: defeated by the SK-036 Explosive splash (or by the pooled hit). */
+  readonly splashDefeated: readonly boolean[];
+  /** Combined attack of the revealed Infected that survived the splash. */
+  readonly survivingAttack: number;
+  /** Damage left after every revealed Infected was Defeated (Countdown spill-over). */
+  readonly excessDamage: number;
+  readonly shuffleBackCards: readonly string[];
+  readonly blockedByCannotDefeat: boolean;
+  readonly effectiveDamage: number;
+} {
+  const { revealed } = params;
+  const totals = computeMultiExploreTotals(params);
+  const damage = totals.damage;
+  const effectiveHps = totals.effectiveHps;
+  const effectiveAttacks = totals.effectiveAttacks;
+  const cannotDefeatFlags = totals.cannotDefeatFlags;
+  const combinedHp = totals.combinedHp;
+  const combinedAttack = totals.combinedAttack;
+  const splashDamage = totals.splashDamage;
+  const splashActive = splashDamage > 0;
+  const shuffleBackCards = totals.shuffleBackCards;
+  const blockedByCannotDefeat = totals.blockedByCannotDefeat;
+
+  if (params.coopAllocation === true) {
+    // Back For More Co-Op: each Infected is fought individually. Spend the
+    // pooled Damage on the player's chosen targets when the allocation prompt
+    // answered; otherwise (bots / no prompt) use the deterministic greedy
+    // default (cheapest Health first, BOSS last), so as many as possible are
+    // Defeated. Every survivor deals its own Damage.
+    let remaining = Math.max(damage, 0);
+    const allocated: boolean[] = revealed.map(() => false);
+    const chosen = params.chosenDefeatedIndices;
+    if (chosen !== undefined) {
+      const seen = new Set<number>();
+      for (const i of chosen) {
+        if (!Number.isInteger(i) || i < 0 || i >= revealed.length) continue;
+        if (seen.has(i)) continue;
+        seen.add(i);
+        if (cannotDefeatFlags[i] === true) continue;
+        const hp = Math.max(effectiveHps[i] ?? 0, 0);
+        if (hp <= remaining) {
+          remaining -= hp;
+          allocated[i] = true;
+        }
+      }
+      // Zero-Health Infected are Defeated for free.
+      for (let i = 0; i < revealed.length; i++) {
+        if (cannotDefeatFlags[i] !== true && (effectiveHps[i] ?? 0) <= 0) allocated[i] = true;
+      }
+    } else {
+      const order = revealed.map((_, i) => i).sort((a, b) =>
+        ((effectiveHps[a] ?? 0) - (effectiveHps[b] ?? 0)) || (a - b));
+      for (const i of order) {
+        if (cannotDefeatFlags[i] === true) continue;
+        const hp = Math.max(effectiveHps[i] ?? 0, 0);
+        if (hp <= remaining) {
+          remaining -= hp;
+          allocated[i] = true;
+        }
+      }
+    }
+    const splashDefeated: boolean[] = revealed.map((_, i) =>
+      cannotDefeatFlags[i] !== true
+      && (allocated[i] === true || (splashActive && (effectiveHps[i] ?? 0) <= splashDamage)));
+    const defeated = splashDefeated.every(Boolean);
+    const survivingAttack = revealed.reduce((sum, _, i) =>
+      sum + (splashDefeated[i] === true ? 0 : (effectiveAttacks[i] ?? 0)), 0);
+    return {
+      defeated,
+      combinedHp,
+      combinedAttack: Math.max(combinedAttack, 0),
+      splashDefeated,
+      survivingAttack,
+      excessDamage: defeated ? remaining : 0,
+      shuffleBackCards,
+      blockedByCannotDefeat,
+      effectiveDamage: damage,
+    };
   }
 
   const defeated = !blockedByCannotDefeat && damage >= combinedHp;
@@ -602,16 +750,11 @@ export function resolveMultiExplore(params: {
   // Infected at the same time. The Explosive damage is applied to EACH
   // revealed Infected individually, so a weaker one can be defeated while a
   // stronger one survives the splash.
-  const explosiveDamage = (params.explosiveDamage ?? 0) + (params.splashDamageToEachRevealed ?? 0);
-  const splashActive = !blockedByCannotDefeat && explosiveDamage > 0;
   const splashDefeated: boolean[] = revealed.map((_, i) =>
-    defeated || (splashActive && (effectiveHps[i] ?? 0) <= explosiveDamage));
+    defeated || (splashActive && (effectiveHps[i] ?? 0) <= splashDamage));
   const survivingAttack = defeated
     ? 0
     : revealed.reduce((sum, _, i) => sum + (splashDefeated[i] === true ? 0 : (effectiveAttacks[i] ?? 0)), 0);
-  const shuffleBackCards = revealed
-    .filter(target => target.infectedEffects?.some(e => e.kind === 'shuffleBackIfNotDefeated' || e.kind === 'onNotDefeatedGainAmmoAndShuffle') ?? false)
-    .map(target => target.cardId);
 
   return {
     defeated,
@@ -619,8 +762,80 @@ export function resolveMultiExplore(params: {
     combinedAttack: Math.max(combinedAttack, 0),
     splashDefeated,
     survivingAttack,
+    excessDamage: defeated ? Math.max(damage - combinedHp, 0) : 0,
     shuffleBackCards,
     blockedByCannotDefeat,
     effectiveDamage: damage,
   };
+}
+
+export interface CoopAllocationChoiceTarget {
+  readonly index: number;
+  readonly cardId: string;
+  readonly hp: number;
+  readonly attack: number;
+  readonly cannotDefeat: boolean;
+  readonly splashDefeated: boolean;
+}
+
+export interface CoopAllocationChoices {
+  /** True when the pooled Damage is short AND more than one allocation is possible. */
+  readonly needed: boolean;
+  readonly damage: number;
+  readonly targets: readonly CoopAllocationChoiceTarget[];
+  /** Feasible Defeat sets (revealed indices), best first; `[]` = Defeat none. */
+  readonly options: readonly (readonly number[])[];
+}
+
+/**
+ * Back For More Co-Op (B4M p.26): which revealed Infected can the pooled
+ * Damage Defeat? Returns the feasible Defeat sets so the client can offer a
+ * player-facing allocation choice. When the Damage is enough for everything
+ * (or only one target exists / nothing is affordable) `needed` is false and
+ * the deterministic greedy allocation is used instead.
+ */
+export function coopAllocationChoices(params: MultiExploreParams): CoopAllocationChoices {
+  const totals = computeMultiExploreTotals(params);
+  const targets: CoopAllocationChoiceTarget[] = params.revealed.map((target, i) => {
+    const hp = Math.max(totals.effectiveHps[i] ?? 0, 0);
+    const attack = Math.max(totals.effectiveAttacks[i] ?? 0, 0);
+    const cannotDefeat = totals.cannotDefeatFlags[i] === true;
+    const splashDefeated = !cannotDefeat && totals.splashDamage > 0 && hp <= totals.splashDamage;
+    return { index: i, cardId: target.cardId, hp, attack, cannotDefeat, splashDefeated };
+  });
+  const allocatable = targets.filter(t => !t.cannotDefeat && !t.splashDefeated && t.hp > 0);
+  const totalAllocatableHp = allocatable.reduce((sum, t) => sum + t.hp, 0);
+  const damage = Math.max(totals.damage, 0);
+  if (params.revealed.length <= 1 || allocatable.length === 0 || damage >= totalAllocatableHp) {
+    return { needed: false, damage, targets, options: [] };
+  }
+
+  // Every subset of the allocatable targets whose combined Health fits in the
+  // pooled Damage is a legal Defeat set. `[]` (Defeat none) is always legal,
+  // which matters for Infected with punishing on-Defeat effects.
+  const feasible: number[][] = [[]];
+  for (const t of allocatable) {
+    const snapshot = feasible.slice();
+    for (const subset of snapshot) {
+      const spent = subset.reduce((sum, idx) => sum + (targets[idx]?.hp ?? 0), 0);
+      if (spent + t.hp <= damage) feasible.push([...subset, t.index]);
+    }
+  }
+  if (feasible.length <= 1) {
+    return { needed: false, damage, targets, options: [] };
+  }
+  const attackOf = (subset: readonly number[]) =>
+    subset.reduce((sum, idx) => sum + (targets[idx]?.attack ?? 0), 0);
+  const hpOf = (subset: readonly number[]) =>
+    subset.reduce((sum, idx) => sum + (targets[idx]?.hp ?? 0), 0);
+  feasible.sort((a, b) =>
+    (attackOf(b) - attackOf(a))
+    || (hpOf(b) - hpOf(a))
+    || (b.length - a.length)
+    || (a.join(',') < b.join(',') ? -1 : a.join(',') > b.join(',') ? 1 : 0));
+  // Keep the prompt readable: the strongest allocations + "Defeat none".
+  const MAX_OPTIONS = 24;
+  const capped = feasible.length > MAX_OPTIONS ? feasible.slice(0, MAX_OPTIONS - 1) : feasible;
+  const trimmed = capped.some(subset => subset.length === 0) ? capped : [...capped, []];
+  return { needed: true, damage, targets, options: trimmed };
 }

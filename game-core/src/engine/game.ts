@@ -5,7 +5,8 @@ import { levelForDecorations, revive, abilitiesForLevel, flipDown, canBePartner,
 import { dropEmptyPrompts } from './prompts';
 import { withBonusesAndDraws } from './actions';
 import { advanceTurn, isTurnEligible } from './turn';
-import { healAtTurnStart, applyInfectionDecreaseDraws, plusBuyBonus, seatAbilities, partnerAbilities, chrisL1TurnDamageBonus, applyHealTracking } from './abilities';
+import { healAtTurnStart, applyInfectionDecreaseDraws, plusBuyBonus, seatAbilities, partnerAbilities, chrisL1TurnDamageBonus, applyHealTracking, halveMaxHpReduction } from './abilities';
+import { b4mCampaignSkillCleanup } from './campaignSkills';
 
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersToSupply } from './counters';
@@ -17,6 +18,10 @@ import { scoreTotal, revealedLocations, muralCubes, researcherInvested, shedInve
 import { sumBonuses, applyBonusPools } from './cards';
 import { helenaLowHpDrawAvailable } from './abilities';
 import { getCustomStartingInventory, usesMercenariesAmmoForCustomInventory } from '../data/customStartingInventories';
+import { b4mBasicInfectedCount, b4mMutationPool } from '../data/backForMoreScenarios';
+import type { B4mScenarioDef } from '../data/backForMoreScenarios';
+import { b4mTurnStart } from './backForMore';
+import { b4mMercenarySetup, b4mMercenaryCheckWin } from './b4mMercenary';
 
 /** Check if any active mansion attachment has the given effect kind. */
 export function hasMansionAttachmentEffect(state: GameState, kind: string): boolean {
@@ -233,6 +238,34 @@ function turnStartAbilityPrompts(
   };
 
   const prompts: Prompt[] = [];
+
+  // b4m-ch-022 Agent: "When Agent becomes Level 1/2, choose ..." — the choice
+  // is offered at the first turn start after the level is reached.
+  if (abilities.some(a => a.kind === 'chosenCardTypeBuyDiscount') && player.agentCardType === undefined) {
+    prompts.push({
+      id: `ability-${player.seat}-agent-card-v${newVersion}`,
+      seat: player.seat,
+      text: 'Agent: choose a card type. Cards of that type cost 10 less to buy.',
+      options: ['weapon', 'ammunition', 'item', 'action', 'infected', 'character', 'Decline'],
+      payload: { kind: 'agentChooseCardType' },
+    });
+  }
+  if (abilities.some(a => a.kind === 'knifeAndChosenWeaponTypeBonus') && player.agentWeaponType === undefined) {
+    const weaponTypes = [...new Set(
+      Object.values(state.cardDefs)
+        .filter(d => d.type === 'weapon' && d.weaponType !== undefined)
+        .map(d => d.weaponType as string),
+    )].sort();
+    if (weaponTypes.length > 0) {
+      prompts.push({
+        id: `ability-${player.seat}-agent-weapon-v${newVersion}`,
+        seat: player.seat,
+        text: 'Agent: choose a Weapon type. With a Knife and that type he deals +10 Damage.',
+        options: [...weaponTypes, 'Decline'],
+        payload: { kind: 'agentChooseWeaponType' },
+      });
+    }
+  }
 
   if (abilities.some(a => a.kind === 'gainKnifeAtTurnStart')) {
     const options: string[] = [];
@@ -526,7 +559,7 @@ function turnStartAbilityPrompts(
     });
   }
 
-  // B4MC-CH-009 Chris: at turn start, may get +1 Explore and +amount Damage
+  // B4M-CH-009 Chris: at turn start, may get +1 Explore and +amount Damage
   // this turn - and if he does, he must Explore at least twice this turn.
   const chris009 = abilities.find(a => a.kind === 'turnStartPlusExploreRequiresTwoExploresAndDamage');
   if (chris009 !== undefined && chris009.kind === 'turnStartPlusExploreRequiresTwoExploresAndDamage') {
@@ -542,7 +575,7 @@ function turnStartAbilityPrompts(
   return prompts;
 }
 
-export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }>, mansionCards?: ReadonlyArray<{ cardId: string; count: number }>, winInfectedCardId?: string): GameState {
+export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }>, mansionCards?: ReadonlyArray<{ cardId: string; count: number }>, winInfectedCardId?: string, b4m?: B4mScenarioDef): GameState {
   const defsById = new Map(cards.map(c => [c.id, c]));
   const cardDefs: Record<string, CardDef> = {};
   for (const c of cards) cardDefs[c.id] = c;
@@ -768,14 +801,14 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
 
     const inventory = rngShuffle(deckCards);
 
-    // B4MC-CH-005 L1: "At the start of the game, shuffle 1 'Stun Rod' into your
+    // B4M-CH-005 L1: "At the start of the game, shuffle 1 'Stun Rod' into your
     // Inventory." She only has to be IN the game — Main or Partner.
-    const wantsStunRod = characterCardId === 'b4mc-ch-005' || partnerCardId === 'b4mc-ch-005';
+    const wantsStunRod = characterCardId === 'b4m-ch-005' || partnerCardId === 'b4m-ch-005';
     let stunRodInstanceId: string | undefined;
     if (wantsStunRod && defsById.get('we-028') !== undefined) {
-      stunRodInstanceId = 'we-028#b4mc';
+      stunRodInstanceId = 'we-028#b4m';
       let suffix = 1;
-      while (instances[stunRodInstanceId] !== undefined) stunRodInstanceId = `we-028#b4mc${suffix++}`;
+      while (instances[stunRodInstanceId] !== undefined) stunRodInstanceId = `we-028#b4m${suffix++}`;
       register(stunRodInstanceId, 'we-028', 'inventory');
     }
     const inventoryWithStunRod = stunRodInstanceId === undefined
@@ -789,10 +822,14 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
       ...(p.botLevel !== undefined ? { botLevel: p.botLevel } : {}),
       characterInstanceId,
       ...(partnerInstanceId !== undefined ? { partnerInstanceId } : {}),
-      hp: maxHp,
-      maxHp,
+      // Back For More CS-008 Defense Lv.2: +20 Maximum Health (Requirement 0,
+      // so it is always active while owned). Bought between Chapters only.
+      hp: maxHp + (setup.campaignSkills?.[i]?.includes('b4m-cs-008') ? 20 : 0),
+      maxHp: maxHp + (setup.campaignSkills?.[i]?.includes('b4m-cs-008') ? 20 : 0),
       ...(partnerInstanceId !== undefined ? { partnerHp: (defsById.get(partnerInstanceId!.split('#')[0]!)?.maxHp ?? 100), partnerMaxHp: (defsById.get(partnerInstanceId!.split('#')[0]!)?.maxHp ?? 100) } : {}),
       decorations: 0,
+      // Back For More Campaign: Skills bought between Chapters persist here.
+      ...(setup.campaignSkills?.[i] !== undefined ? { campaignSkills: setup.campaignSkills[i] } : {}),
       // Chris (and any level1At: 0 character) starts with their L1 ability
       // active; everyone else starts at level 0 until their first decoration.
       level: levelForDecorations(def?.level1At, def?.level2At, 0),
@@ -838,14 +875,114 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     if (setup.ceMode === true && CE_CARD_IDS.includes(c.id)) return false;
     return c.set === 'custom' && (c.mansion === true || isMansionCard(c) || c.type === 'event');
   };
-  const customMansion = cards.filter(isCustomMansionCard);
+  // Back For More lists every Mansion card explicitly (split lists or the
+  // Classic Mansion list), so the generic "all custom Mansion cards" sweep must
+  // not run for B4M scenarios — it would add every B4M Infected a second time.
+  const customMansion = b4m === undefined ? cards.filter(isCustomMansionCard) : [];
+  let mansionDeck: readonly string[];
+  // Back For More state seeded by the split-Mansion branch below.
+  let b4mMansionState: import('../types').B4mMansionState | undefined;
+  let b4mActiveLocation: import('../types').B4mActiveLocationState | undefined;
+  let b4mRoundState: import('../types').B4mRoundState | undefined;
+  let b4mCivilians: readonly import('../types').B4mCivilianState[] | undefined;
+  let b4mGroups: readonly (readonly number[])[] | undefined;
+  let b4mMercenaryState: import('../types').B4mMercenaryState | undefined;
+  let b4mSupplyIds: readonly string[] = [];
+
+  if (b4m?.mansion !== undefined) {
+    const m = b4m.mansion;
+    const tagList = (list: ReadonlyArray<{ cardId: string; count: number }>, tag: string, zone: CardZone = 'mansionDeck'): string[] => {
+      const out: string[] = [];
+      for (const { cardId, count } of list) {
+        const def = defsById.get(cardId);
+        if (def === undefined) continue;
+        for (let j = 0; j < count; j++) {
+          const id = `${cardId}#${tag}${j + 1}`;
+          out.push(id);
+          register(id, cardId, zone);
+        }
+      }
+      return out;
+    };
+    // Basic Infected scale with Player count and join the Core before the split.
+    const coreIds = tagList(m.core, 'core');
+    if (m.basicInfected !== undefined && defsById.get(m.basicInfected) !== undefined) {
+      const n = b4mBasicInfectedCount(setup.players.length);
+      for (let j = 0; j < n; j++) {
+        const id = `${m.basicInfected}#basic${j + 1}`;
+        coreIds.push(id);
+        register(id, m.basicInfected, 'mansionDeck');
+      }
+    }
+    const shuffledCore = rngShuffle(coreIds);
+    const half = Math.ceil(shuffledCore.length / 2);
+    const stackA = rngShuffle([...tagList(m.partA, 'a'), ...shuffledCore.slice(0, half)]);
+    const stackB = rngShuffle([...tagList(m.partB, 'b'), ...shuffledCore.slice(half)]);
+    // Location B sits face down at the A/B boundary.
+    const locationBId = `${m.locationB}#locB1`;
+    register(locationBId, m.locationB, 'mansionDeck');
+    mansionDeck = [...stackA, locationBId, ...stackB];
+    // Location A starts face up next to the Mansion.
+    const locationAId = `${m.locationA}#locA1`;
+    register(locationAId, m.locationA, 'supply');
+    b4mActiveLocation = { instanceId: locationAId, cardId: m.locationA, counters: {} };
+    // LO-023 Aircraft Carrier: "At the start of the Game, Players divide
+    // themselves into 2 groups as evenly as possible." Seat order, first group
+    // gets the odd seat.
+    if (m.locationA === 'b4m-lo-023') {
+      const seats = setup.players.map((_, i) => i);
+      const half = Math.ceil(seats.length / 2);
+      b4mGroups = [seats.slice(0, half), seats.slice(half)];
+    }
+    // LO-009 Tower Blocks: "At the start of the Game, put 4 Civilian
+    // Characters from outside the Game next to this Location." They are
+    // virtual tokens (the physical CH-024/025 copies stay in the Side pile).
+    if (m.locationA === 'b4m-lo-009') {
+      const civHp = defsById.get('b4m-ch-024')?.maxHp ?? 50;
+      b4mCivilians = ['b4m-ch-024', 'b4m-ch-024', 'b4m-ch-025', 'b4m-ch-025'].map(sourceCardId => ({
+        locationInstanceId: locationAId,
+        hp: civHp,
+        rescued: false,
+        sourceCardId,
+      }));
+    }
+    // Side cards stay outside the Mansion until a card effect asks for them.
+    const sideIds = tagList(m.side ?? [], 'side', 'supply');
+    b4mSupplyIds = [locationAId, ...sideIds];
+    b4mMansionState = {
+      phase: 'partA',
+      locationA: locationAId,
+      locationB: locationBId,
+      side: sideIds,
+    };
+    // LO-019 Crypt: "At the start of the Game, put 1 \"Twisted Puzzles\" Event on
+    // the top of the Mansion."
+    if (m.locationA === 'b4m-lo-019') {
+      const twisted = sideIds.find(id => (defsById.get(instances[id]?.cardId ?? '')?.name ?? '') === 'Twisted Puzzles');
+      if (twisted !== undefined) {
+        register(twisted, instances[twisted]!.cardId, 'mansionDeck');
+        mansionDeck = [twisted, ...mansionDeck];
+        b4mSupplyIds = [locationAId, ...sideIds.filter(id => id !== twisted)];
+        b4mMansionState = { ...b4mMansionState, side: sideIds.filter(id => id !== twisted) };
+      }
+    }
+    const safeRounds = setup.safeRounds ?? (setup.easyMode === true ? 4 : b4m.safeRounds);
+    b4mRoundState = {
+      number: 1,
+      safeRounds,
+      mandatoryFrom: safeRounds + 1,
+      exploredThisTurn: [],
+      startTurnNumber: 1,
+    };
+  } else {
   const mansionIds: string[] = [];
   // Card ids already committed to the Mansion by either branch below. The
   // INFECTION game mode consults this so it never doubles the Outbreak
   // scenario's own copies.
   const mansionCardIds = new Set<string>();
-  if (mansionCards !== undefined) {
-    for (const mc of mansionCards) {
+  const flatMansion = mansionCards ?? b4m?.mansionList;
+  if (flatMansion !== undefined) {
+    for (const mc of flatMansion) {
       const c = defsById.get(mc.cardId);
       if (c === undefined) continue;
       mansionCardIds.add(c.id);
@@ -853,6 +990,27 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
         const id = `${c.id}#${j + 1}`;
         mansionIds.push(id);
         register(id, c.id, 'mansionDeck');
+      }
+    }
+    // Mutation Mayhem: draw the random JM/CM Mutation slots from the game RNG
+    // so the Mansion is same-seed deterministic. Only for the built-in list —
+    // an explicit `mansionCards` override (tests) supplies its own contents.
+    if (mansionCards === undefined && b4m?.randomMutations !== undefined) {
+      for (const slot of b4m.randomMutations) {
+        const picked = rngShuffle(b4mMutationPool(cards, slot.band)).slice(0, slot.count);
+        const perCard = new Map<string, number>();
+        for (const cardId of picked) perCard.set(cardId, (perCard.get(cardId) ?? 0) + 1);
+        for (const [cardId, count] of perCard) {
+          const c = defsById.get(cardId);
+          if (c === undefined) continue;
+          mansionCardIds.add(c.id);
+          for (let j = 0; j < count; j++) {
+            const id = `${c.id}#rand${j + 1}`;
+            if (instances[id] !== undefined) continue;
+            mansionIds.push(id);
+            register(id, c.id, 'mansionDeck');
+          }
+        }
       }
     }
   } else {
@@ -866,6 +1024,10 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
         register(id, c.id, 'mansionDeck');
       }
     }
+  }
+  // Mercenary Mode (B4M p.24-25): teams, Combo Piles and the shared turn pool.
+  if (b4m?.mode === 'mercenary') {
+    b4mMercenaryState = b4mMercenarySetup(setup.players.length);
   }
   // INFECTION game mode: the Outbreak mansion cards join ANY scenario's
   // Mansion deck. The '#inf' suffix keeps these instances distinct from
@@ -921,7 +1083,6 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     register(id, cardId, 'mansionDeck');
     return id;
   });
-  let mansionDeck: readonly string[];
   if (clockIds.length > 0 || ceIds.length > 0) {
     const all = [...mansionIds, ...clockIds, ...ceIds];
     const clockSet = new Set(clockIds);
@@ -957,9 +1118,22 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   } else {
     mansionDeck = rngShuffle(mansionIds);
   }
+  }
 
   // Market piles
   const marketPiles: Record<string, { pileId: string; cards: readonly string[] }> = {};
+  // LO-003 / LO-017 move Key Items from the Side pile (when a scenario lists
+  // them there) into the Weapon Resource Piles; fresh copies come from outside
+  // the game when the Side has none left (LO-017's scenario).
+  const shuffleKeyItemsIntoPiles = b4mActiveLocation?.cardId === 'b4m-lo-003' || b4mActiveLocation?.cardId === 'b4m-lo-017';
+  const takeSideKeyItem = (): string | undefined => {
+    const side = b4mMansionState?.side ?? [];
+    const id = side.find(sid => instances[sid]?.cardId === 'b4m-it-003');
+    if (id === undefined) return undefined;
+    b4mMansionState = { ...b4mMansionState!, side: side.filter(sid => sid !== id) };
+    b4mSupplyIds = b4mSupplyIds.filter(sid => sid !== id);
+    return id;
+  };
   for (const pileSpec of piles) {
     const ids: string[] = [];
     for (const cardId of pileSpec.cardIds) {
@@ -980,7 +1154,27 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
         register(id, cardId, 'marketPile', pileSpec.pileId);
       }
     }
-    const shuffled = rngShuffle(ids);
+    // Back For More LO-003 / LO-017: "At the start of the Game, shuffle 1
+    // \"Key Item\" card into each Weapon Resource Pile." Weapon piles are the
+    // ones holding Weapon cards.
+    if (shuffleKeyItemsIntoPiles
+      && defsById.get('b4m-it-003') !== undefined
+      && pileSpec.cardIds.some(cid => defsById.get(cid)?.type === 'weapon')) {
+      const keyItemId = takeSideKeyItem() ?? `b4m-it-003#key-${pileSpec.pileId}`;
+      ids.push(keyItemId);
+      register(keyItemId, 'b4m-it-003', 'marketPile', pileSpec.pileId);
+    }
+    // Back For More: "&" and "+" piles are shuffled together, then the FIRST
+    // listed Resource / Basic Resource is put back on top (rulebook p.21).
+    const shuffled = [...rngShuffle(ids)];
+    if (pileSpec.topFirst === true && shuffled.length > 1) {
+      const firstCardId = pileSpec.cardIds[0];
+      const topIndex = shuffled.findIndex(id => instances[id]?.cardId === firstCardId);
+      if (topIndex > 0) {
+        const [top] = shuffled.splice(topIndex, 1);
+        if (top !== undefined) shuffled.unshift(top);
+      }
+    }
     marketPiles[pileSpec.pileId] = { pileId: pileSpec.pileId, cards: shuffled };
   }
 
@@ -1020,6 +1214,9 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // Character dies ("return this card to the Resource Area").
   const counterDefs = cards.filter(c => c.type === 'counter');
   const supplyIds: string[] = [];
+  // Back For More: Location A and Side cards are already registered in the
+  // supply zone; list them there so zone bookkeeping sees them.
+  supplyIds.push(...b4mSupplyIds);
   for (const def of counterDefs) {
     for (let j = 0; j < def.copies; j++) {
       const id = `${def.id}#${j + 1}`;
@@ -1075,11 +1272,21 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     log: [],
     ...(infectionMode ? { infectionDeck } : {}),
     ...(outbreakMode ? { endInfectedCardId: 'ma-041' } : {}),
-    ...(winInfectedCardId !== undefined ? { endInfectedCardId: winInfectedCardId } : {}),
+    ...(b4m?.boss !== undefined ? { endInfectedCardId: b4m.boss } : {}),
+    ...(!outbreakMode && b4m?.boss === undefined && winInfectedCardId !== undefined ? { endInfectedCardId: winInfectedCardId } : {}),
     supply: supplyIds,
     mansionAttachments: [],
     mansionAttachmentMode: setup.mansionAttachmentMode ?? 1,
     attachmentTrashCounts: {},
+    ...(b4mRoundState !== undefined ? { b4mRound: b4mRoundState } : {}),
+    ...(b4mMansionState !== undefined ? { b4mMansion: b4mMansionState } : {}),
+    ...(b4mActiveLocation !== undefined ? { b4mActiveLocation } : {}),
+    ...(b4mCivilians !== undefined ? { b4mCivilians } : {}),
+    ...(b4mGroups !== undefined ? { b4mGroups } : {}),
+    ...(b4mMercenaryState !== undefined ? { b4mMercenary: b4mMercenaryState } : {}),
+    ...(b4mRoundState !== undefined ? { b4mCountdown: [] } : {}),
+    ...(b4mRoundState !== undefined ? { b4mEasyMode: setup.easyMode === true } : {}),
+    ...(b4mRoundState !== undefined && setup.campaignPoints !== undefined ? { b4mCampaignPoints: setup.campaignPoints } : {}),
   };
 
   // Usher mode deals Locations face-up at setup, so their Setup effects (XP
@@ -1144,7 +1351,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
  * list would deadlock the seat behind the prompt gate.
  */
 export function startTurn(state: GameState): GameState {
-  // B4MC-CH-004 L2: record the Characters healed by the turn-start recovery
+  // B4M-CH-004 L2: record the Characters healed by the turn-start recovery
   // (most heals land here), on top of whatever the actions tracked.
   return applyHealTracking(state, dropEmptyPrompts(startTurnInternal(state)));
 }
@@ -1154,8 +1361,11 @@ function startTurnInternal(state: GameState): GameState {
     return state;
   }
 
+  // CS-003 Blitz Play removes itself once the seat reaches 6 Decorations.
+  state = b4mCampaignSkillCleanup(state, state.activeSeat);
+
   // A round = one turn for every living player; it ends when the turn circles
-  // back to the first living seat (Manny's definition, 2026-11-15). The B4MC
+  // back to the first living seat (Manny's definition, 2026-11-15). The B4M
   // Chris cards gate some abilities on the round, so their once-per-round
   // flags are cleared here for EVERY seat.
   const aliveSeatsNow = state.seats.filter(isTurnEligible).map(s => s.seat);
@@ -1167,6 +1377,9 @@ function startTurnInternal(state: GameState): GameState {
       seats: state.seats.map(s => (s.roundUsedAbilities === undefined ? s : { ...s, roundUsedAbilities: undefined })),
     };
   }
+
+  // Back For More Co-Op: roll the Round over and tick the Countdown Area.
+  state = b4mTurnStart(state);
 
   // EV-002 Nemesis Pursuit's infected buff lasts "this turn" only — a new turn
   // clears it.
@@ -1189,7 +1402,7 @@ function startTurnInternal(state: GameState): GameState {
     state = { ...state, usedStartOfTurnAbilities: undefined };
   }
 
-  // B4MC-CH-004 L2: the "healed this turn" list is turn-scoped.
+  // B4M-CH-004 L2: the "healed this turn" list is turn-scoped.
   if (state.healedCharactersThisTurn !== undefined) {
     state = { ...state, healedCharactersThisTurn: undefined };
   }
@@ -1356,6 +1569,9 @@ function startTurnInternal(state: GameState): GameState {
   }
 
   if (player.downed) {
+    // b4m-ch-019 Ada L1: a Maximum-Health reduction of 20 becomes 10.
+    const downedDef = state.cardDefs[state.cards[player.characterInstanceId]?.cardId ?? ''];
+    const halveMax = halveMaxHpReduction(abilitiesForLevel(downedDef?.abilities, player.level));
     const ch = revive({
       hp: player.hp,
       maxHp: player.maxHp,
@@ -1366,7 +1582,7 @@ function startTurnInternal(state: GameState): GameState {
       hand: player.hand,
       discard: player.discard,
       inventory: player.inventory,
-    });
+    }, halveMax ? 10 : 20);
 
     // A downed character should hold no cards (flipDown merged hand + discard
     // into the inventory), but an effect may still have given them some. Fold
@@ -1541,7 +1757,7 @@ function startTurnInternal(state: GameState): GameState {
   // Mansion attachment turn-start bonuses (Save Room: heal 10, +10 ammo)
   const attBonuses = mansionAttachmentTurnStartBonuses(state);
 
-  // B4MC-CH-006 L1: heal at turn start, but if she is already at FULL Health
+  // B4M-CH-006 L1: heal at turn start, but if she is already at FULL Health
   // she gets +amount Damage this turn INSTEAD (no heal).
   const healOrElseAbility = mainAbils.find(a => a.kind === 'healAtTurnStartOrElseDamageThisTurn');
   const healOrElse: { heal: number; bonus: number } =
@@ -1594,7 +1810,10 @@ function startTurnInternal(state: GameState): GameState {
       : 0) +
       (seatAbils.some(a => a.kind === 'goldAtTurnStart')
         ? (seatAbils.find(a => a.kind === 'goldAtTurnStart') as { amount: number }).amount
-        : 0) + skillTurn.gold,
+        : 0) + skillTurn.gold +
+      // LO-009 Tower Blocks: +10 Gold per rescued Civilian on the turn after
+      // the next Location is Revealed (a skipped turn loses it, like Actions).
+      (player.skipNextTurn ? 0 : (player.bonusGoldAtTurnStart ?? 0)),
     healedFirstTimeThisTurn: herbHeal > 0 && seatAbils.some(a => a.kind === 'goldOnFirstHealThisTurn'),
     actionsLeft: (() => {
       const base = (player.skipNextTurn || player.noActionsNextTurn) ? 0 : 1 + (partnersAttachedAtTurnStart ? 1 : 0);
@@ -1610,7 +1829,7 @@ function startTurnInternal(state: GameState): GameState {
       // Final Action: cap actions at N (overrides other caps if lower).
       const faCap = finalActionBonus(state).actionsCap;
       if (faCap > 0) capped = Math.min(capped, faCap);
-      // b4mc-ch-023 Jake L1: banked Actions from another player are added at
+      // b4m-ch-002 Jake L1: banked Actions from another player are added at
       // the start of this seat's next turn (a skipped turn loses them).
       const delayedActionBonus = player.skipNextTurn ? 0 : (player.bonusActionsAtTurnStart ?? 0);
       return capped + adaBonus + turnStartActionBonus + delayedActionBonus;
@@ -1626,9 +1845,9 @@ function startTurnInternal(state: GameState): GameState {
     // Explore if able. Set the flag so validate blocks endTurn until explored.
     // Infected Horde: must explore or take damage.
     mustExplore: player.mustExplore === true || hasMansionAttachmentEffect(state, 'mustExploreIfAble') || infectedHordeBonus(state).damage > 0,
-    // B4MC-CH-008 Chris L1: +10 Damage this turn once an Infected has dealt
+    // B4M-CH-008 Chris L1: +10 Damage this turn once an Infected has dealt
     // Damage this round (+20 instead while a Character is face down).
-    // B4MC-CH-006 Sherry L1: +10 Damage this turn instead when she was already
+    // B4M-CH-006 Sherry L1: +10 Damage this turn instead when she was already
     // at full Health at the beginning of the turn.
     weaponDamageBonusThisTurn: skillTurn.damageThisTurn + krauserBonus + chrisL1TurnDamageBonus(state, player.seat) + healOrElse.bonus,
     damageMultiplierThisTurn: undefined,
@@ -1659,8 +1878,9 @@ function startTurnInternal(state: GameState): GameState {
     // +amount Ammo THIS turn (the "next turn" the ability named).
     ammoReqIncreaseThisTurn: player.ammoReqIncreaseNextTurn,
     ammoReqIncreaseNextTurn: undefined,
-    // b4mc-ch-023 Jake L1: the banked Action was just granted above.
+    // b4m-ch-002 Jake L1: the banked Action was just granted above.
     bonusActionsAtTurnStart: undefined,
+    bonusGoldAtTurnStart: undefined,
     actionsDiscardedThisTurn: 0,
     pendingKeepEndOfTurn: undefined,
     // Off-turn targeting notices live through the seat's own turn (they clear
@@ -1679,9 +1899,9 @@ function startTurnInternal(state: GameState): GameState {
     ashleyImmuneTo: undefined,
     trashAtEndOfTurn: undefined,
     usedWeaponEffectsThisTurn: undefined,
-    // B4MC-CH-005 L1: the Stun Rod charge lasts "this turn" only.
+    // B4M-CH-005 L1: the Stun Rod charge lasts "this turn" only.
     stunRodCharged: undefined,
-    // CH-017 L2 / b4mc-ch-021 L1: the reveal-time +10 lasts this turn only.
+    // CH-017 L2 / b4m-ch-011 L1: the reveal-time +10 lasts this turn only.
     helenaRevealBonus: undefined,
     // CAC-015 / CW-034 / CW-035: per-turn weapon effects.
     weaponsGainedGoToPlayArea: undefined,
@@ -1791,6 +2011,26 @@ function startTurnInternal(state: GameState): GameState {
     const d = drawWithReshuffle({ deck: turnPlayer.inventory, discard: turnPlayer.discard, count: excellaDraw, rngState: nextRng });
     turnPlayer = { ...turnPlayer, hand: [...turnPlayer.hand, ...d.hand], inventory: d.deck, discard: d.discard };
     nextRng = d.rngState;
+  }
+
+  // b4m-ch-020 Ada L2: at turn start, at 40 or less Health she draws +1 card
+  // and deals +10 Damage this turn.
+  for (const a of seatAbilities(state, turnPlayer.seat)) {
+    if (a.kind !== 'turnStartCardsAndDamageIfHpAtMost' || turnPlayer.hp > a.hpThreshold) continue;
+    if (a.cards > 0) {
+      const d = drawWithReshuffle({
+        deck: turnPlayer.inventory,
+        discard: turnPlayer.discard,
+        count: a.cards,
+        rngState: nextRng,
+      });
+      turnPlayer = { ...turnPlayer, hand: [...turnPlayer.hand, ...d.hand], inventory: d.deck, discard: d.discard };
+      nextRng = d.rngState;
+    }
+    turnPlayer = {
+      ...turnPlayer,
+      weaponDamageBonusThisTurn: turnPlayer.weaponDamageBonusThisTurn + a.amount,
+    };
   }
 
   // Mural Corridor (loc-028): +1 card per investment cube at turn start.
@@ -2061,7 +2301,7 @@ export function sherrySeat(state: GameState): number | undefined {
   return undefined;
 }
 
-export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' } {
+export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' } {
   const base = checkWinBase(state);
   if (!base.gameOver) return base;
   // Storeroom (loc-030): each living investor gets one final extra turn after
@@ -2076,7 +2316,50 @@ export function checkWin(state: GameState): { gameOver: boolean; winners: readon
   return base;
 }
 
-export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' } {
+export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' } {
+  // Back For More Mercenary Mode (B4M p.24-25): the game ends when the shared
+  // turn pool empties, the Mansion empties, or a Team is wiped out; the
+  // highest Combo total wins (tie: most Health). Defeating a BOSS never ends a
+  // solo Mercenary game, so `endInfectedCardId` is deliberately ignored.
+  if (state.b4mMercenary !== undefined) {
+    const merc = b4mMercenaryCheckWin(state);
+    if (merc.gameOver) {
+      return { gameOver: true, winners: merc.winners, endReason: 'mercenaryScore' };
+    }
+    return { gameOver: false, winners: [] };
+  }
+  // Back For More Co-Op (B4M p.26): the team shares one outcome. Defeating the
+  // BOSS wins for every surviving seat; ANY Character being Permanently
+  // Defeated loses the Chapter (unless an active Location says the remaining
+  // players continue, e.g. LO-012 Abyssal Lab).
+  if (state.b4mRound !== undefined) {
+    // LO-003/017/019: a Key Item threshold said "All Players lose the Game".
+    if (state.b4mForcedLoss === true) {
+      return { gameOver: true, winners: [], endReason: 'coopPermanentDefeat' };
+    }
+    if (state.endInfectedCardId !== undefined) {
+      const bossDefeated = state.seats.some(seat =>
+        seat.attached.some(instanceId => state.cards[instanceId]?.cardId === state.endInfectedCardId),
+      );
+      if (bossDefeated) {
+        const survivors = state.seats.filter(seat => !seat.dead).map(seat => seat.seat);
+        return { gameOver: true, winners: survivors, endReason: 'coopBossDefeated' };
+      }
+    }
+    const allDead = state.seats.every(seat => seat.dead);
+    // LO-009 Tower Blocks: "When all Civilian Characters are Defeated, all
+    // Players Lose the Game." Rescued Civilians are removed from the game
+    // (not Defeated), so they keep the team alive.
+    const civilians = state.b4mCivilians ?? [];
+    if (civilians.length > 0 && civilians.every(c => !c.rescued && c.hp <= 0)) {
+      return { gameOver: true, winners: [], endReason: 'coopPermanentDefeat' };
+    }
+    const continueAfterDefeat = state.b4mActiveLocation?.cardId === 'b4m-lo-012';
+    if (allDead || (state.seats.some(seat => seat.dead) && !continueAfterDefeat)) {
+      return { gameOver: true, winners: [], endReason: 'coopPermanentDefeat' };
+    }
+    return { gameOver: false, winners: [] };
+  }
   // Scenario trigger (Outbreak: Tyrant T-002) - ends the game as soon as that
   // Infected is Defeated and attached to a Character.
   if (state.endInfectedCardId !== undefined) {

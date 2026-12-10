@@ -9,6 +9,7 @@ import { ZonePile } from './ZonePile';
 import { CardFlightLayer } from './CardFlightLayer';
 import { defForInstance, costText } from './cards';
 import { LocationsRow } from './LocationsRow';
+import { B4mStatus } from './B4mStatus';
 
 /**
  * M4-T05: Board — the table. Market resource piles (click to buy), Mansion
@@ -34,7 +35,7 @@ export function Board({ state, mySeat, onAction, disabled = false, overlayOpen =
   // engine + validator already honour it; the button must too, or a player
   // who can afford the discounted price is locked out of buying.
   const buyDiscount = canBuy ? locationBuyCostReduction(state, mySeat) : 0;
-  // Character buy discounts (Mikhail/Billy weapons, b4mc-ch-020 Piers ammo).
+  // Character buy discounts (Mikhail/Billy weapons, b4m-ch-012 Piers ammo).
   // Priced through the same helper as validate/apply so the button is never
   // disabled at a price the engine would accept.
   const buyAbilities = canBuy ? characterAbilities(state, mySeat) : [];
@@ -62,7 +63,7 @@ export function Board({ state, mySeat, onAction, disabled = false, overlayOpen =
               );
             }
             const baseCost = def.cost ?? 0;
-            const effectiveCost = Math.max(0, buyCostAfterReduction(buyAbilities, def) - buyDiscount);
+            const effectiveCost = Math.max(0, buyCostAfterReduction(buyAbilities, def, state.seats[mySeat]?.agentCardType) - buyDiscount);
             const totalDiscount = baseCost - effectiveCost;
             const clickable = canBuy && !disabled && state.seats[mySeat] !== undefined && state.seats[mySeat]?.turnGold >= effectiveCost;
             return (
@@ -136,6 +137,8 @@ export function Board({ state, mySeat, onAction, disabled = false, overlayOpen =
           ))}
         </div>
       </div>
+
+      <B4mStatus state={state} mySeat={mySeat} onAction={onAction} disabled={disabled} />
 
       <LocationsRow state={state} mySeat={mySeat} onAction={onAction} disabled={disabled} />
 

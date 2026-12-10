@@ -9,16 +9,17 @@ import { CUSTOM_CARDS } from '../data/custom';
 import { PREMIER_CARDS, FIRST_TIMER_PILES, STANDARD_MANSION_DECK } from '../data/cards';
 
 /**
- * B4M-WE-002 Albert 01-R (fan print WE-009, JP 2025 "not for sale").
+ * B4M-WE-008P Albert 01-R (official promo print WE-008, JP 2025).
  *
  * "You can give this Weapon +20 Ammo for +10 Damage. Then When you Defeat an
  *  Infected with this Weapon, Get +1 Card at the end of your turn."
  *
- * The printed code WE-009 is the OFFICIAL Premier Handgun (`we-009`), so the
- * card continues the `b4m-we` fan family (b4m-we-001 is the Remote Bomb).
+ * The official promo shares printed code WE-008 with Back For More's Assault
+ * Rifle FST, so the promo print carries a `p` suffix in the `b4m-we` family
+ * (b4m-we-025 is the Remote Bomb).
  */
 
-const ID = 'b4m-we-002';
+const ID = 'b4m-we-008p';
 
 function def() {
   const d = CUSTOM_CARDS.find(c => c.id === ID);
@@ -79,7 +80,7 @@ function stocked(over: Partial<PlayerState> = {}): GameState {
   return s;
 }
 
-describe('B4M-WE-002 Albert 01-R — data', () => {
+describe('B4M-WE-008P Albert 01-R — data', () => {
   it('matches the printed card (cost 70, Ammo 40, 30 Damage, Pistol)', () => {
     expect(def()).toEqual(expect.objectContaining({
       id: ID,
@@ -114,7 +115,7 @@ describe('B4M-WE-002 Albert 01-R — data', () => {
   });
 });
 
-describe('B4M-WE-002 Albert 01-R — +20 Ammo for +10 Damage', () => {
+describe('B4M-WE-008P Albert 01-R — +20 Ammo for +10 Damage', () => {
   it('spends 20 Ammo and adds +10 Damage for the turn, once', () => {
     const withWeapon = place(game({ turnAmmo: 60 }), 0, ID);
     const weapon = withWeapon.id;
@@ -136,7 +137,7 @@ describe('B4M-WE-002 Albert 01-R — +20 Ammo for +10 Damage', () => {
   });
 });
 
-describe('B4M-WE-002 Albert 01-R — Defeat draws 1 extra card at end of turn', () => {
+describe('B4M-WE-008P Albert 01-R — Defeat draws 1 extra card at end of turn', () => {
   it('adds one end-of-turn draw after defeating an Infected with it', () => {
     const withWeapon = place(stocked(), 0, ID);
     const after = explore(setMansionTop(withWeapon.state, 'ma-005'), withWeapon.id); // 10 HP

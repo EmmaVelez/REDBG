@@ -186,7 +186,12 @@ test('setup with battleHardenedVeteran piles offers Deadly Aim, Merchant and maj
 });
 
 test('SCENARIOS registry includes all scenarios', () => {
-  expect(SCENARIOS.map(s => s.id)).toEqual(['firstTimer', 'classicHorror', 'spyGames', 'whaddyaBuyin', 'battleHardenedVeteran', 'alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare']);
+  expect(SCENARIOS.map(s => s.id)).toEqual([
+    'firstTimer', 'classicHorror', 'spyGames', 'whaddyaBuyin', 'battleHardenedVeteran', 'alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare',
+    'b4mJake1', 'b4mJake2', 'b4mJake3', 'b4mChris1', 'b4mChris2', 'b4mChris3', 'b4mLeon1', 'b4mLeon2', 'b4mLeon3', 'b4mAda1', 'b4mAda2', 'b4mAda3',
+    'b4mZombieApocalypse', 'b4mNeoUmbrella', 'b4mMutationMayhem',
+    'b4mZombieApocalypseMerc', 'b4mNeoUmbrellaMerc', 'b4mMutationMayhemMerc',
+  ]);
   for (const id of ['firstTimer', 'classicHorror', 'spyGames', 'whaddyaBuyin', 'battleHardenedVeteran'] as const) {
     expect(pilesForScenario(id)).toHaveLength(18);
   }

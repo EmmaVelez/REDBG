@@ -1,5 +1,5 @@
 import type { PlayerInfo, RoomPhase, RoomSnapshot } from './protocol';
-import { ALL_CARDS, CUSTOM_CARDS, canBePartner } from '@re/game-core';
+import { ALL_CARDS, CUSTOM_CARDS, canBePartner, BACK_FOR_MORE_CAMPAIGN_SKILLS, b4mCampaignOfScenario } from '@re/game-core';
 import type { ScenarioId } from '@re/game-core';
 
 /**
@@ -38,6 +38,14 @@ export interface Room {
   readonly infectionMode: boolean;
   /** Custom Starting Inventories: character-specific 10-card inventories from RESchar.pdf. */
   readonly customStartingInventories: boolean;
+  /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
+  readonly easyMode: boolean;
+  /** Last Back For More campaign this room played (used to reset on a switch). */
+  readonly campaign?: string;
+  /** B4M campaign: Skills bought per seat (CS-* ids). */
+  readonly campaignSkills?: Readonly<Record<number, readonly string[]>>;
+  /** B4M campaign: banked Skill Points per seat. */
+  readonly campaignPoints?: Readonly<Record<number, number>>;
 }
 
 export interface RoomStore {
@@ -77,6 +85,18 @@ export interface RoomStore {
   setInfectionMode(roomCode: string, hostClientId: string, infectionMode: boolean): Room;
   /** Host only, lobby only: enable/disable Custom Starting Inventories. */
   setCustomStartingInventories(roomCode: string, hostClientId: string, customStartingInventories: boolean): Room;
+  /** Host only, lobby only: Back For More Easy Mode (4 safe Rounds). */
+  setEasyMode(roomCode: string, hostClientId: string, easyMode: boolean): Room;
+  /** B4M campaign: a seated player buys a Campaign Skill with their points. */
+  buyCampaignSkill(roomCode: string, clientId: string, cardId: string): Room;
+  /** B4M campaign (host): overwrite every seat's banked Skill Points. */
+  setCampaignPoints(roomCode: string, hostClientId: string, points: Readonly<Record<number, number>>): Room;
+  /** B4M campaign (host): clear Skills + points for a new campaign. */
+  resetCampaign(roomCode: string, hostClientId: string): Room;
+  /** B4M campaign (host): end the Chapter and return the room to its lobby. */
+  returnToLobby(roomCode: string, hostClientId: string): Room;
+  /** B4M campaign (host): banked points already applied - open the next Chapter in the lobby. */
+  advanceChapter(roomCode: string, hostClientId: string, scenario: ScenarioId): Room;
   /** Host only, lobby only: set host character selection. */
   setCharacterSelection(roomCode: string, hostClientId: string, mainCharacterId?: string, partnerCharacterId?: string): Room;
   /** Host only, lobby only: flip phase to 'playing'. */
@@ -189,6 +209,10 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
         ceMode,
         infectionMode,
         customStartingInventories,
+        easyMode: false,
+        campaign: b4mCampaignOfScenario(scenario),
+        campaignSkills: {},
+        campaignPoints: {},
       };
       save(roomCode, room);
       hosts.set(roomCode, clientId);
@@ -237,7 +261,20 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
           hosts.set(roomCode, newHost.clientId);
         }
       }
-      return save(roomCode, { ...room, players });
+      return save(roomCode, {
+        ...room,
+        players,
+        ...(room.campaignSkills !== undefined || room.campaignPoints !== undefined
+          ? {
+              campaignSkills: Object.fromEntries(
+                Object.entries(room.campaignSkills ?? {}).filter(([seat]) => Number(seat) !== room.players.find(p => p.clientId === clientId)?.seat),
+              ),
+              campaignPoints: Object.fromEntries(
+                Object.entries(room.campaignPoints ?? {}).filter(([seat]) => Number(seat) !== room.players.find(p => p.clientId === clientId)?.seat),
+              ),
+            }
+          : {}),
+      });
     },
 
     selectSeat(roomCode: string, clientId: string, seat: number): Room {
@@ -318,7 +355,19 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
       const room = requireRoom(roomCode);
       requireLobby(room);
       requireHost(roomCode, hostClientId);
-      return save(roomCode, { ...room, scenario });
+      // Per-campaign reset: Skills and points belong to one story. Moving to a
+      // different Back For More campaign starts that campaign fresh, while
+      // hopping to a Classic scenario and back preserves the progress.
+      const nextCampaign = b4mCampaignOfScenario(scenario);
+      const campaignChanged = nextCampaign !== undefined
+        && room.campaign !== undefined
+        && room.campaign !== nextCampaign;
+      return save(roomCode, {
+        ...room,
+        scenario,
+        ...(nextCampaign !== undefined ? { campaign: nextCampaign } : {}),
+        ...(campaignChanged ? { campaignSkills: {}, campaignPoints: {} } : {}),
+      });
     },
 
     setPartnerMode(roomCode: string, hostClientId: string, partnerMode: boolean): Room {
@@ -391,6 +440,67 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
       return save(roomCode, { ...room, customStartingInventories });
     },
 
+    setEasyMode(roomCode: string, hostClientId: string, easyMode: boolean): Room {
+      const room = requireRoom(roomCode);
+      requireLobby(room);
+      requireHost(roomCode, hostClientId);
+      return save(roomCode, { ...room, easyMode });
+    },
+
+    buyCampaignSkill(roomCode: string, clientId: string, cardId: string): Room {
+      const room = requireRoom(roomCode);
+      requireLobby(room);
+      const player = findPlayer(room, clientId);
+      if (player === undefined) throw new Error('not in room');
+      if (player.seat < 0) throw new Error('not seated');
+      const def = BACK_FOR_MORE_CAMPAIGN_SKILLS.find(c => c.id === cardId);
+      if (def === undefined) throw new Error('unknown Campaign Skill');
+      const owned = room.campaignSkills?.[player.seat] ?? [];
+      if (owned.includes(cardId)) throw new Error('Campaign Skill already owned');
+      const points = room.campaignPoints?.[player.seat] ?? 0;
+      const cost = def.skillPointCost ?? 0;
+      if (points < cost) throw new Error('not enough Skill Points');
+      return save(roomCode, {
+        ...room,
+        campaignSkills: { ...(room.campaignSkills ?? {}), [player.seat]: [...owned, cardId] },
+        campaignPoints: { ...(room.campaignPoints ?? {}), [player.seat]: points - cost },
+      });
+    },
+
+    setCampaignPoints(roomCode: string, hostClientId: string, points: Readonly<Record<number, number>>): Room {
+      const room = requireRoom(roomCode);
+      requireLobby(room);
+      requireHost(roomCode, hostClientId);
+      return save(roomCode, { ...room, campaignPoints: points });
+    },
+
+    resetCampaign(roomCode: string, hostClientId: string): Room {
+      const room = requireRoom(roomCode);
+      requireLobby(room);
+      requireHost(roomCode, hostClientId);
+      return save(roomCode, { ...room, campaignSkills: {}, campaignPoints: {} });
+    },
+
+    returnToLobby(roomCode: string, hostClientId: string): Room {
+      const room = requireRoom(roomCode);
+      requireHost(roomCode, hostClientId);
+      if (room.phase !== 'playing') throw new Error('game not in progress');
+      return save(roomCode, { ...room, phase: 'lobby' });
+    },
+
+    advanceChapter(roomCode: string, hostClientId: string, scenario: ScenarioId): Room {
+      const room = requireRoom(roomCode);
+      requireHost(roomCode, hostClientId);
+      if (room.phase !== 'playing') throw new Error('game not in progress');
+      const nextCampaign = b4mCampaignOfScenario(scenario);
+      return save(roomCode, {
+        ...room,
+        phase: 'lobby',
+        scenario,
+        ...(nextCampaign !== undefined ? { campaign: nextCampaign } : {}),
+      });
+    },
+
     setCharacterSelection(roomCode: string, hostClientId: string, mainCharacterId?: string, partnerCharacterId?: string): Room {
       const room = requireRoom(roomCode);
       requireLobby(room);
@@ -445,6 +555,10 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
         ceMode: room.ceMode,
         infectionMode: room.infectionMode,
         customStartingInventories: room.customStartingInventories,
+        easyMode: room.easyMode,
+        ...(room.campaign !== undefined ? { campaign: room.campaign } : {}),
+        campaignSkills: room.campaignSkills ?? {},
+        campaignPoints: room.campaignPoints ?? {},
       };
     },
   };

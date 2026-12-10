@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { ServerMessage } from '@re/server';
 import { setup, startTurn, PREMIER_CARDS, FIRST_TIMER_PILES } from '@re/game-core';
-import type { PlayerView } from '@re/game-core';
+import type { PlayerView, GameState } from '@re/game-core';
 import { useGameStore } from './store';
 
 /**
@@ -41,6 +41,7 @@ const roomState = (): Extract<ServerMessage, { kind: 'roomState' }> => ({
     ceMode: false,
     infectionMode: false,
     customStartingInventories: false,
+    easyMode: false,
   },
 });
 
@@ -54,6 +55,7 @@ beforeEach(() => {
     lastError: null,
     gameOver: null,
     mySeat: -1,
+    campaign: { points: {}, skills: {} },
   });
 });
 
@@ -72,6 +74,15 @@ describe('store (M4-T02)', () => {
     expect(s.room?.roomCode).toBe('ABCDEF');
     expect(s.room?.players).toHaveLength(2);
     expect(s.lastError).toBeNull();
+  });
+
+  it('a lobby roomState drops a finished game back to the lobby', () => {
+    useGameStore.setState({ view: makeView(), mySeat: 1, gameOver: { winners: [1] } });
+    useGameStore.getState().handleServerMessage(roomState());
+    const s = useGameStore.getState();
+    expect(s.view).toBeNull();
+    expect(s.mySeat).toBe(-1);
+    expect(s.gameOver).toBeNull();
   });
 
   it('stateSync stores the view and my seat', () => {
@@ -173,8 +184,117 @@ describe('store dispatch/bind (M4-T02)', () => {
     expect(useGameStore.getState().lastError).toBe('send queue full');
   });
 
+  it('nextChapter sends the advance message and clears the game-over view', () => {
+    const sent: Array<{ kind: string }> = [];
+    useGameStore.getState().bindSocket({
+      connect: () => {},
+      send: (m: { kind: string }) => {
+        sent.push(m);
+        return true;
+      },
+    } as never);
+    useGameStore.setState({
+      room: roomState().room,
+      view: makeView(),
+      mySeat: 0,
+      gameOver: { winners: [0] },
+    });
+    useGameStore.getState().nextChapter();
+    expect(sent.map(m => m.kind)).toContain('nextChapter');
+    const s = useGameStore.getState();
+    expect(s.gameOver).toBeNull();
+    expect(s.view).toBeNull();
+    expect(s.mySeat).toBe(-1);
+  });
+
   it('setStatus updates the status', () => {
     useGameStore.getState().setStatus('connected');
     expect(useGameStore.getState().status).toBe('connected');
+  });
+});
+
+describe('campaign progress (M6)', () => {
+  it('buys a Campaign Skill with the banked points and records ownership', () => {
+    useGameStore.setState({ campaign: { points: { 0: 100 }, skills: {} } });
+    useGameStore.getState().buyCampaignSkill(0, 'b4m-cs-001');
+    const s = useGameStore.getState();
+    expect(s.campaign.points[0]).toBe(40);
+    expect(s.campaign.skills[0]).toEqual(['b4m-cs-001']);
+  });
+
+  it('refuses an unaffordable or duplicate purchase', () => {
+    useGameStore.setState({ campaign: { points: { 0: 10 }, skills: { 0: ['b4m-cs-001'] } } });
+    useGameStore.getState().buyCampaignSkill(0, 'b4m-cs-001');
+    expect(useGameStore.getState().campaign.points[0]).toBe(10);
+    useGameStore.getState().buyCampaignSkill(0, 'b4m-cs-008');
+    expect(useGameStore.getState().campaign.skills[0]).toEqual(['b4m-cs-001']);
+  });
+
+  it('passes the campaign into a Back For More pass-and-play Chapter', () => {
+    useGameStore.setState({ campaign: { points: { 0: 30 }, skills: { 1: ['b4m-cs-029'] } } });
+    useGameStore.getState().startHotseat(['A', 'B'], 5, 'b4mJake1');
+    const hs = useGameStore.getState().hotseat;
+    expect(hs).not.toBeNull();
+    expect(hs!.game.seats[0]?.campaignSkills).toBeUndefined();
+    expect(hs!.game.seats[1]?.campaignSkills).toEqual(['b4m-cs-029']);
+    expect(hs!.game.b4mCampaignPoints?.[0]).toBe(30);
+  });
+
+  it('remembers the pass-and-play launch for the next Chapter', () => {
+    useGameStore.getState().startHotseat(['A', 'B'], 5, 'b4mJake1', { easyMode: true, skillSystem: true });
+    const first = useGameStore.getState();
+    expect(first.lastHotseat?.names).toEqual(['A', 'B']);
+    expect(first.lastHotseat?.opts.easyMode).toBe(true);
+    useGameStore.setState({ gameOver: { winners: [0] } });
+    useGameStore.getState().advanceHotseatChapter();
+    const s = useGameStore.getState();
+    expect(s.campaign.nextScenario).toBe('b4mJake2');
+    expect(s.lastHotseat?.names).toEqual(['A', 'B']);
+    expect(s.lastHotseat?.opts.easyMode).toBe(true);
+  });
+
+  it('banks Decorations x players when a Chapter ends', () => {
+    const fakeGame = {
+      seats: [{ seat: 0, decorations: 3 }, { seat: 1, decorations: 1 }],
+    } as unknown as GameState;
+    useGameStore.setState({
+      campaign: { points: { 0: 10 }, skills: {} },
+      hotseat: { names: ['A', 'B'], seed: 1, scenario: 'b4mJake1', game: fakeGame, viewerSeat: 0, passPending: false, opts: {} },
+      gameOver: { winners: [0] },
+    });
+    useGameStore.getState().quitHotseat();
+    const s = useGameStore.getState();
+    expect(s.campaign.points[0]).toBe(16);
+    expect(s.campaign.points[1]).toBe(2);
+    expect(s.hotseat).toBeNull();
+  });
+
+  it('advanceHotseatChapter banks the Chapter and queues the next one', () => {
+    const fakeGame = {
+      seats: [{ seat: 0, decorations: 2 }, { seat: 1, decorations: 1 }],
+    } as unknown as GameState;
+    useGameStore.setState({
+      campaign: { points: { 0: 5 }, skills: { 0: ['b4m-cs-001'] }, campaign: 'jake' },
+      hotseat: { names: ['A', 'B'], seed: 1, scenario: 'b4mJake1', game: fakeGame, viewerSeat: 0, passPending: false, opts: {} },
+      gameOver: { winners: [0] },
+    });
+    useGameStore.getState().advanceHotseatChapter();
+    const s = useGameStore.getState();
+    // Decorations 2 x 2 players and 1 x 2 players banked into the next Chapter.
+    expect(s.campaign.points).toMatchObject({ 0: 9, 1: 2 });
+    // The bought Skill carries over and the lobby preselects Chapter 2.
+    expect(s.campaign.skills[0]).toEqual(['b4m-cs-001']);
+    expect(s.campaign.nextScenario).toBe('b4mJake2');
+    expect(s.hotseat).toBeNull();
+    expect(s.gameOver).toBeNull();
+  });
+
+  it('advanceHotseatChapter does nothing on the last Chapter', () => {
+    useGameStore.setState({
+      hotseat: { names: ['A', 'B'], seed: 1, scenario: 'b4mJake3', game: {} as GameState, viewerSeat: 0, passPending: false, opts: {} },
+      gameOver: { winners: [0] },
+    });
+    useGameStore.getState().advanceHotseatChapter();
+    expect(useGameStore.getState().hotseat?.scenario).toBe('b4mJake3');
   });
 });

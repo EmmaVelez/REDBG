@@ -73,6 +73,7 @@ export function playBotGame(config: SimConfig): SimResult {
       ?.mansionCards;
   const winInfectedCardId =
     (scenarioDef as { winInfectedCardId?: string } | undefined)?.winInfectedCardId;
+  const b4mDef = (scenarioDef as { b4m?: unknown } | undefined)?.b4m;
 
   // Build players array
   const players = config.difficulties.map((d, i) => ({
@@ -93,7 +94,7 @@ export function playBotGame(config: SimConfig): SimResult {
     infectionMode: config.infectionMode,
   };
 
-  const initialState = setup(setupConfig, cards, piles, mansionCards, winInfectedCardId);
+  const initialState = setup(setupConfig, cards, piles, mansionCards, winInfectedCardId, b4mDef as never);
   const rand = rngFromSeed(config.seed);
 
   return playBotGameFrom(initialState, config.difficulties, rand, config.maxActions, config.onAction);
@@ -132,6 +133,23 @@ export function playBotGameFrom(
     // Defensive lookup: fallback to 'easy' if seat index is out of bounds
         const difficultyRaw = seat < difficulties.length ? difficulties[seat] : undefined;
         const difficulty: BotDifficulty = difficultyRaw ?? 'easy';
+
+    // 2b-bis. Resolve any open prompt first. A prompt can belong to a seat that
+    // is not the active one (Back For More Assist: another Player reacts during
+    // the active seat's Explore), and the active seat cannot end its turn while
+    // that window is open.
+    const openPrompt = current.prompts[0];
+    if (openPrompt !== undefined) {
+      const promptSeat = openPrompt.seat;
+      const promptDifficulty = promptSeat < difficulties.length ? (difficulties[promptSeat] ?? 'easy') : 'easy';
+      const promptAction = chooseBotAction(current, promptSeat, promptDifficulty, rand);
+      if (onAction) {
+        onAction(promptAction, current);
+      }
+      current = applyAction(current, promptAction);
+      actions += 1;
+      continue;
+    }
 
     // 2c. Choose action
     const action = chooseBotAction(current, seat, difficulty, rand);

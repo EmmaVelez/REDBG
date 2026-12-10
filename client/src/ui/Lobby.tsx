@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useGameStore } from '../store';
 import type { RoomSnapshot, PlayerInfo } from '@re/server';
 import type { ScenarioId } from '@re/game-core';
-import { SCENARIOS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS } from '@re/game-core';
+import { SCENARIOS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS, BACK_FOR_MORE_CAMPAIGN_SKILLS, isBackForMoreScenario, b4mCampaignName, b4mCampaignOfScenario, b4mChapterOfScenario, b4mScenarioForChapter } from '@re/game-core';
 import type { CardDef } from '@re/game-core';
 
 /**
@@ -50,12 +50,130 @@ export interface LobbyProps {
   readonly onSetCeMode: (ceMode: boolean) => void;
   readonly onSetInfectionMode: (infectionMode: boolean) => void;
   readonly onSetCustomStartingInventories: (customStartingInventories: boolean) => void;
+  readonly onSetEasyMode: (easyMode: boolean) => void;
   readonly onSetCharacterSelection: (mainCharacterId?: string, partnerCharacterId?: string) => void;
+  readonly onBuyCampaignSkill: (cardId: string) => void;
+  readonly onSetCampaignPoints: (points: Readonly<Record<number, number>>) => void;
+  readonly onResetCampaign: () => void;
   readonly onStart: () => void;
-  readonly onStartHotseat: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
+  readonly onStartHotseat: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, easyMode: boolean) => void;
 }
 
 const DEFAULT_NAMES = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
+
+/**
+ * Back For More Campaign Skills shop (B4M p.31-32). Points are banked between
+ * Chapters (Decorations x players); each seat buys its own Skills. Online the
+ * host may also edit points and reset the campaign; pass-and-play keeps the
+ * same progress in the zustand store.
+ */
+function CampaignShop(props: {
+  readonly players: ReadonlyArray<{ readonly seat: number; readonly name: string }>;
+  readonly points: Readonly<Record<number, number>>;
+  readonly skills: Readonly<Record<number, readonly string[]>>;
+  readonly mySeat: number | undefined;
+  readonly canEditPoints: boolean;
+  readonly onBuy: (seat: number, cardId: string) => void;
+  readonly onSetPoints?: (points: Readonly<Record<number, number>>) => void;
+  readonly onReset?: () => void;
+}): JSX.Element {
+  const skills = BACK_FOR_MORE_CAMPAIGN_SKILLS;
+  return (
+    <details className="campaign-shop" data-testid="campaign-shop" open>
+      <summary className="lobby-section">Campaign Skills (Back For More)</summary>
+      <div className="campaign-shop-body">
+        <p className="lobby-hint">
+          Bought Skills stay with the seat across Chapters. A Skill only works while
+          the seat has at least its printed Decoration requirement.
+        </p>
+        {props.players.map(p => {
+          const pts = props.points[p.seat] ?? 0;
+          const owned = props.skills[p.seat] ?? [];
+          const isMine = props.mySeat === undefined || props.mySeat === p.seat;
+          return (
+            <div key={p.seat} className="campaign-seat" data-testid={`campaign-seat-${p.seat}`}>
+              <div className="campaign-seat-head">
+                <strong>{p.name}</strong>
+                {props.canEditPoints && props.onSetPoints !== undefined ? (
+                  <label style={{ marginLeft: '8px' }}>
+                    Points:{' '}
+                    <input
+                      type="number"
+                      min={0}
+                      value={pts}
+                      style={{ width: '5em' }}
+                      onChange={e => props.onSetPoints?.({
+                        ...props.points,
+                        [p.seat]: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                      })}
+                    />
+                  </label>
+                ) : (
+                  <span style={{ marginLeft: '8px' }}>{pts} Skill Points</span>
+                )}
+              </div>
+              {owned.length > 0 && (
+                <p className="campaign-owned">
+                  Owned: {owned.map(id => skills.find(s => s.id === id)?.name ?? id).join(', ')}
+                </p>
+              )}
+              {isMine && (
+                <ul className="campaign-buy">
+                  {skills.filter(s => !owned.includes(s.id)).map(s => {
+                    const cost = s.skillPointCost ?? 0;
+                    return (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          disabled={pts < cost}
+                          title={s.text}
+                          onClick={() => props.onBuy(p.seat, s.id)}
+                        >
+                          {s.printedCode} {s.name} — {cost} pts (Req {s.decorationRequirement ?? 0})
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+        {props.canEditPoints && props.onReset !== undefined && (
+          <button type="button" className="btn-secondary" onClick={props.onReset}>
+            Reset campaign (Skills + points)
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Campaign progress bar: which story/Chapter the selected scenario is, plus a
+ * one-click restart at Chapter 1. Restarting clears Skills and points, matching
+ * the per-campaign reset rule.
+ */
+function CampaignProgress(props: {
+  readonly scenario: ScenarioId;
+  readonly onRestart?: () => void;
+}): JSX.Element | null {
+  const campaign = b4mCampaignOfScenario(props.scenario);
+  const chapter = b4mChapterOfScenario(props.scenario);
+  if (campaign === undefined || chapter === undefined) return null;
+  return (
+    <div className="campaign-progress" data-testid="campaign-progress">
+      <span>
+        Campaign: <strong>{b4mCampaignName(campaign)}</strong> — Chapter {chapter} / 3
+      </span>
+      {props.onRestart !== undefined && (
+        <button type="button" className="btn-secondary" onClick={props.onRestart}>
+          Restart campaign (Chapter 1)
+        </button>
+      )}
+    </div>
+  );
+}
 
 function ScenarioDropdown(props: {
   readonly value: ScenarioId;
@@ -311,20 +429,41 @@ function CustomCardsPicker(props: {
 }
 
 function PassAndPlay(props: {
-  readonly onStart: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
+  readonly onStart: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, easyMode: boolean) => void;
 }): JSX.Element {
-  const [count, setCount] = useState(2);
-  const [names, setNames] = useState<readonly string[]>([...DEFAULT_NAMES]);
-  const [scenario, setScenario] = useState<ScenarioId>('firstTimer');
-  const [skillSystem, setSkillSystem] = useState(false);
-  const [customCards, setCustomCards] = useState<readonly string[]>([]);
-  const [mansionAttachmentMode, setMansionAttachmentMode] = useState<1 | 2>(1);
-  const [mercenariesBasicResources, setMercenariesBasicResources] = useState(false);
-  const [usherMode, setUsherMode] = useState(false);
-  const [clockMode, setClockMode] = useState(false);
-  const [ceMode, setCeMode] = useState(false);
-  const [infectionMode, setInfectionMode] = useState(false);
-  const [customStartingInventories, setCustomStartingInventories] = useState(false);
+  const campaign = useGameStore(s => s.campaign);
+  // Return to the lobby between Chapters with the same players and options.
+  const last = useGameStore(s => s.lastHotseat);
+  const [count, setCount] = useState(last?.names.length ?? 2);
+  const [names, setNames] = useState<readonly string[]>(() => {
+    const base = [...DEFAULT_NAMES];
+    last?.names.forEach((n, i) => {
+      if (i < base.length) base[i] = n;
+    });
+    return base;
+  });
+  // A won Chapter returns here with the next scenario queued up.
+  const [scenario, setScenario] = useState<ScenarioId>(() => (campaign.nextScenario as ScenarioId | undefined) ?? 'firstTimer');
+  const [skillSystem, setSkillSystem] = useState(last?.opts.skillSystem ?? false);
+  const [customCards, setCustomCards] = useState<readonly string[]>(last?.opts.customCards ?? []);
+  const [mansionAttachmentMode, setMansionAttachmentMode] = useState<1 | 2>(last?.opts.mansionAttachmentMode ?? 1);
+  const [mercenariesBasicResources, setMercenariesBasicResources] = useState(last?.opts.mercenariesBasicResources ?? false);
+  const [usherMode, setUsherMode] = useState(last?.opts.usherMode ?? false);
+  const [clockMode, setClockMode] = useState(last?.opts.clockMode ?? false);
+  const [ceMode, setCeMode] = useState(last?.opts.ceMode ?? false);
+  const [infectionMode, setInfectionMode] = useState(last?.opts.infectionMode ?? false);
+  const [customStartingInventories, setCustomStartingInventories] = useState(last?.opts.customStartingInventories ?? false);
+  const [easyMode, setEasyMode] = useState(last?.opts.easyMode ?? false);
+
+  const changeScenario = (next: ScenarioId): void => {
+    // Per-campaign reset: swapping to a different story clears the pass-and-play
+    // campaign progress so one campaign's Skills never leak into another.
+    const nextCampaign = b4mCampaignOfScenario(next);
+    if (nextCampaign !== undefined && campaign.campaign !== undefined && campaign.campaign !== nextCampaign) {
+      useGameStore.getState().resetCampaign();
+    }
+    setScenario(next);
+  };
 
   const setNameAt = (index: number, value: string): void => {
     setNames(prev => prev.map((n, i) => (i === index ? value : n)));
@@ -343,7 +482,29 @@ function PassAndPlay(props: {
       <summary className="lobby-section">Pass &amp; Play (this device)</summary>
       <div className="passandplay-body">
       <p className="lobby-hint">No room or server needed — everyone shares this screen.</p>
-      <ScenarioDropdown value={scenario} onChange={setScenario} />
+      <ScenarioDropdown value={scenario} onChange={changeScenario} />
+      <CampaignProgress
+        scenario={scenario}
+        onRestart={() => {
+          const campaignId = b4mCampaignOfScenario(scenario);
+          if (campaignId === undefined) return;
+          useGameStore.getState().resetCampaign();
+          const first = b4mScenarioForChapter(campaignId, 1);
+          if (first !== undefined) setScenario(first as ScenarioId);
+        }}
+      />
+      {isBackForMoreScenario(scenario) && (
+        <CampaignShop
+          players={Array.from({ length: count }, (_, seat) => ({ seat, name: names[seat]?.trim() || DEFAULT_NAMES[seat] || `Player ${seat + 1}` }))}
+          points={campaign.points}
+          skills={campaign.skills}
+          mySeat={undefined}
+          canEditPoints
+          onBuy={(...args) => useGameStore.getState().buyCampaignSkill(...args)}
+          onSetPoints={points => useGameStore.getState().setCampaignPoints(points)}
+          onReset={() => useGameStore.getState().resetCampaign()}
+        />
+      )}
       <details className="optional-modes">
         <summary>Optional modes</summary>
         <label style={{ display: 'flex', alignItems: 'center', marginTop: '8px' }}>
@@ -416,6 +577,18 @@ function PassAndPlay(props: {
         />
         <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Custom Starting Inventories</span>
       </label>
+      {isBackForMoreScenario(scenario) && (
+        <label style={{ display: 'flex', alignItems: 'center', marginTop: '8px' }}>
+          <input
+            type="checkbox"
+            checked={easyMode}
+            onChange={e => setEasyMode(e.target.checked)}
+            data-testid="hotseat-easy-mode-toggle"
+            title="Back For More Easy Mode: Chapter 1-2 start with 4 safe Rounds instead of 2, so Explore stays optional longer."
+          />
+          <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Easy Mode (4 safe Rounds)</span>
+        </label>
+      )}
       </details>
       <CustomCardsPicker selected={customCards} onChange={setCustomCards} />
       {(hasAttachmentCards || ceMode) && (
@@ -461,7 +634,7 @@ function PassAndPlay(props: {
         type="button"
         className="btn-primary"
         disabled={!ready}
-        onClick={() => props.onStart(effective, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories)}
+        onClick={() => props.onStart(effective, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode)}
       >
         Start pass &amp; play
       </button>
@@ -498,7 +671,11 @@ export function Lobby({
   onSetCeMode,
   onSetInfectionMode,
   onSetCustomStartingInventories,
+  onSetEasyMode,
   onSetCharacterSelection,
+  onBuyCampaignSkill,
+  onSetCampaignPoints,
+  onResetCampaign,
   onStart,
   onStartHotseat,
 }: LobbyProps): JSX.Element {
@@ -525,14 +702,54 @@ export function Lobby({
           <p className="lobby-phase">
             Phase: {room.phase} · Scenario: <strong>{scenarioName}</strong>
           </p>
+          {isBackForMoreScenario(room.scenario) && (
+            <CampaignProgress
+              scenario={room.scenario}
+              onRestart={isHost && room.phase === 'lobby'
+                ? () => {
+                    const campaign = b4mCampaignOfScenario(room.scenario);
+                    if (campaign === undefined) return;
+                    onResetCampaign();
+                    const first = b4mScenarioForChapter(campaign, 1);
+                    if (first !== undefined) onSetScenario(first as ScenarioId);
+                  }
+                : undefined}
+            />
+          )}
 
           {isHost && room.phase === 'lobby' && (
             <>
               <div className="lobby-scenario-edit">
                 <ScenarioDropdown value={room.scenario} onChange={onSetScenario} />
               </div>
+              {isBackForMoreScenario(room.scenario) && (
+                <CampaignShop
+                  players={room.players.filter(p => p.seat >= 0).map(p => ({ seat: p.seat, name: p.name }))}
+                  points={room.campaignPoints ?? {}}
+                  skills={room.campaignSkills ?? {}}
+                  mySeat={me?.seat}
+                  canEditPoints={isHost}
+                  onBuy={(_seat, cardId) => onBuyCampaignSkill(cardId)}
+                  onSetPoints={onSetCampaignPoints}
+                  onReset={onResetCampaign}
+                />
+              )}
               <details className="optional-modes">
                 <summary>Optional modes</summary>
+                {isBackForMoreScenario(room.scenario) && (
+                  <div className="lobby-partner-toggle">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={room.easyMode}
+                        onChange={e => onSetEasyMode(e.target.checked)}
+                        data-testid="easy-mode-toggle"
+                        title="Back For More Easy Mode: this Chapter starts with 4 safe Rounds instead of 2, so Explore stays optional longer."
+                      />
+                      {' '}Easy Mode (4 safe Rounds)
+                    </label>
+                  </div>
+                )}
                 <div className="lobby-partner-toggle">
                   <label>
                     <input

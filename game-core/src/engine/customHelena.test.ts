@@ -40,7 +40,7 @@ function withCharacter(state: GameState, charId: string): GameState {
 }
 
 /** Seat 0's main-phase turn with the given hand. */
-function turn(hand: string[], opts: Partial<Seat> = {}, charId = 'b4mc-ch-016'): GameState {
+function turn(hand: string[], opts: Partial<Seat> = {}, charId = 'b4m-ch-016'): GameState {
   const s0 = withCharacter(base(), charId);
   const ids = hand.map(c => `${c}#h${counter}`);
   const extra: Record<string, CardInstance> = {};
@@ -155,7 +155,7 @@ describe('fan characters: Helena Harper x3', () => {
     });
 
     it('L2: the reveal prompt offers the hand; discarding grants +10, declining does not', () => {
-      let s = turn(['ac-001'], {}, 'b4mc-ch-017');
+      let s = turn(['ac-001'], {}, 'b4m-ch-017');
       s = withTop(s, 'ma-010');
       const offered = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
       expect(kinds(offered)).toContain('helenaRevealChoice');
@@ -171,7 +171,7 @@ describe('fan characters: Helena Harper x3', () => {
     });
 
     it('L2: the offer appears only once per round', () => {
-      let s = turn(['ac-001'], {}, 'b4mc-ch-017');
+      let s = turn(['ac-001'], {}, 'b4m-ch-017');
       s = withTop(s, 'ma-010');
       const offered = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
       const paid = answer(offered, 'helenaRevealChoice', s.seats[0]!.hand[0]!);
@@ -182,7 +182,7 @@ describe('fan characters: Helena Harper x3', () => {
 
   describe('CH-018', () => {
     it('offers +1 card once per turn when Health is at most 40', () => {
-      const s = turn([], { hp: 40 }, 'b4mc-ch-018');
+      const s = turn([], { hp: 40 }, 'b4m-ch-018');
       expect(kinds(s)).toContain('helenaLowHpDrawChoice');
       const before = s.seats[0]!.hand.length;
       const after = answer(s, 'helenaLowHpDrawChoice', 0);
@@ -190,17 +190,17 @@ describe('fan characters: Helena Harper x3', () => {
     });
 
     it('does not offer above 40 Health, nor twice in one turn', () => {
-      const high = turn([], { hp: 41 }, 'b4mc-ch-018');
+      const high = turn([], { hp: 41 }, 'b4m-ch-018');
       expect(kinds(high)).not.toContain('helenaLowHpDrawChoice');
 
-      const low = turn([], { hp: 40 }, 'b4mc-ch-018');
+      const low = turn([], { hp: 40 }, 'b4m-ch-018');
       const after = answer(low, 'helenaLowHpDrawChoice', 0);
       expect(kinds(after)).not.toContain('helenaLowHpDrawChoice');
     });
   });
 
   it('all three Helena cards are in the card set exactly once', () => {
-    for (const id of ['b4mc-ch-016', 'b4mc-ch-017', 'b4mc-ch-018']) {
+    for (const id of ['b4m-ch-016', 'b4m-ch-017', 'b4m-ch-018']) {
       const matches = CUSTOM_CARDS.filter(c => c.id === id);
       expect(matches).toHaveLength(1);
       expect(matches[0]!.name).toBe('Helena Harper');

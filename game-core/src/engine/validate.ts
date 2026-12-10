@@ -3,6 +3,8 @@ import { seatAbilities, weaponCostCap, partnerAttachCap, leaderAbilities, charac
 import { requiredAmmoForExplore, xAmmoAllocationError } from './ammo';
 import { canReuseWeapon, isPartnerWeapon, remainingWeaponUses, canUseWeaponTimes, canPlayFromDiscard, weaponSourceAllowed } from './weaponReuse';
 import { nextCubeCost, locationBuyCostReduction, pileHasXpToken, readingRoomInvested, statueCorridorInvested, storeroomRearrangeInvested, exhibitionInPlay, elevatorInvested } from './locations';
+import { b4mBuyCostSurcharge } from './backForMore';
+import { b4mCampaignSkillActive } from './campaignSkills';
 import { isSkillActive } from './skill';
 import { deckCount } from './mansion';
 import { grantedExploresFor } from './explore';
@@ -55,7 +57,7 @@ function cardDef(state: GameState, instanceId: string): CardDef | undefined {
 }
 
 /**
- * B4M-WE-001 Remote Bomb: play-area weapons put down unused on an EARLIER turn.
+ * B4M-WE-025 Remote Bomb: play-area weapons put down unused on an EARLIER turn.
  * They must be used during this turn, so Explore requires them and endTurn is
  * blocked until one is spent (or can no longer be used at all).
  */
@@ -143,7 +145,7 @@ function validateExploreStyleWeaponSet(
     }
   }
   for (const weaponId of selection.weapons) {
-    // B4M-WE-001 Remote Bomb held into the Play Area THIS turn was explicitly
+    // B4M-WE-025 Remote Bomb held into the Play Area THIS turn was explicitly
     // not used this turn, so it cannot be fired either.
     const heldTurn = player.heldWeaponTurns?.[weaponId];
     if (heldTurn !== undefined && heldTurn >= state.turnNumber) {
@@ -232,6 +234,17 @@ export function validateAction(state: GameState, action: Action): ValidationResu
     if (open && !borrowing) {
       return { ok: false, reason: `${action.type}: resolve pending prompt first` };
     }
+    // Back For More Assist: the window belongs to another seat, so the
+    // active seat's own-prompt gate above does not cover it. Nothing may
+    // happen until the parked Explore is resolved.
+    if (state.b4mAssistAsk !== undefined) {
+      return { ok: false, reason: `${action.type}: resolve the Assist window first` };
+    }
+    // Back For More Co-Op allocation: the prompt belongs to the exploring
+    // seat, so nothing may happen until the parked Explore is resolved.
+    if (state.b4mAllocationAsk !== undefined) {
+      return { ok: false, reason: `${action.type}: resolve the allocation prompt first` };
+    }
   }
   // Outbreak: "A face down Character is considered to be out of the game."
   // A downed Character cannot start actions; its turn is consumed by the
@@ -276,6 +289,10 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       // (loc-029) likewise frees gold-icon action cards from the Action cost.
       const playDef = state.cardDefs[state.cards[action.instanceId]?.cardId ?? ''];
       const freeGoldAction = statueCorridorInvested(state, action.seat) && playDef?.type === 'action' && (playDef?.bonuses?.gold ?? 0) > 0;
+      // B4M-AC-012 Pursue And Evade: only one may be played per turn.
+      if (playDef?.id === 'b4m-ac-012' && player.b4mPursueUsedTurn === state.turnNumber) {
+        return { ok: false, reason: 'playActionCard: already played Pursue And Evade this turn' };
+      }
       // Taxidermy Room (loc-039): the revealer may not play actions this turn.
       if (player.blockedActionPlaysThisTurn === true && action.isFreePlay !== true) {
         return { ok: false, reason: 'playActionCard: Taxidermy Room blocks action plays this turn' };
@@ -404,7 +421,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (weaponCardDef.type !== 'weapon') {
         return { ok: false, reason: `playWeapon: not a weapon card: ${action.instanceId}` };
       }
-      // B4M-WE-001 Remote Bomb is the ONLY card played this way: putting it into
+      // B4M-WE-025 Remote Bomb is the ONLY card played this way: putting it into
       // the Play Area unused is its printed hold effect. Every other weapon is
       // played as part of an Explore.
       if (!(weaponCardDef.weaponEffects ?? []).some(e => e.kind === 'holdInsteadOfUseThisTurn')) {
@@ -476,7 +493,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (action.weapons.length > 1 && leaderAbils.some(a => a.kind === 'singleWeaponLimiter')) {
         return { ok: false, reason: 'explore: single weapon limiter' };
       }
-      // B4M-WE-001 Remote Bomb held on an earlier turn: the card says it MUST be
+      // B4M-WE-025 Remote Bomb held on an earlier turn: the card says it MUST be
       // used, so every Explore this turn has to include it. (Holding it again
       // or exploring around it would break the printed obligation.)
       const heldDue = usableDueHeldWeaponIds(state, action.seat);
@@ -715,8 +732,8 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       // Discounts (Mikhail L1, Billy Coen L1 melee) apply to the
       // affordability check too, or the buy is rejected unless the player
       // holds the RAW cost even though applyAction would charge less.
-      if (player.turnGold < Math.max(0, buyCostAfterReduction(seatAbilities(state, action.seat), topCardDef)
-        - locationBuyCostReduction(state, action.seat))) {
+      if (player.turnGold < Math.max(0, buyCostAfterReduction(seatAbilities(state, action.seat), topCardDef, player.agentCardType)
+        - locationBuyCostReduction(state, action.seat) + b4mBuyCostSurcharge(state, topCardDef))) {
         return { ok: false, reason: 'buy: insufficient gold' };
       }
       return { ok: true };
@@ -791,12 +808,12 @@ export function validateAction(state: GameState, action: Action): ValidationResu
           return { ok: false, reason: 'useCharacterAbility: Maximum Health is above the threshold' };
         }
       }
-      // b4mc-ch-021 Piers L2: "when you have 7 or more cards in your Inventory".
+      // b4m-ch-011 Piers L2: "when you have 7 or more cards in your Inventory".
       if (ability.kind === 'drawOncePerTurnIfInventoryAtLeast'
           && player.inventory.length < ability.count) {
         return { ok: false, reason: 'useCharacterAbility: too few cards in Inventory' };
       }
-      // b4mc-ch-023 Jake L1: costs 1 Action and needs another Player to hand
+      // b4m-ch-002 Jake L1: costs 1 Action and needs another Player to hand
       // the delayed Action to.
       if (ability.kind === 'spendActionDrawOneAndGrantActionNextTurn') {
         if (player.actionsLeft < 1) {
@@ -807,7 +824,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
           return { ok: false, reason: 'useCharacterAbility: no other players' };
         }
       }
-      // b4mc-ch-023 Jake L2: needs a "Melee" Weapon in the Discard Pile.
+      // b4m-ch-002 Jake L2: needs a "Melee" Weapon in the Discard Pile.
       if (ability.kind === 'meleeWeaponFromDiscardToHand') {
         const hasMelee = player.discard.some(id => {
           const d = cardDef(state, id);
@@ -859,7 +876,11 @@ export function validateAction(state: GameState, action: Action): ValidationResu
         case 'revealWeaponTagFromHandForCards':
         case 'moveMansionBottomToTop':
         case 'gainMarketWeaponWithTagDuringTurn':
-        case 'peekHandDiscardChosenCard': {
+        case 'peekHandDiscardChosenCard':
+        case 'jakeGoldDiscardForDamage':
+        case 'fullHpBowBuffAndMansionPeek':
+        case 'peekAnyInventoryTopDiscard':
+        case 'nameTypeRevealInventoryTopBuy': {
           // Manual triggers are once per turn. Barry's bonus stacks (unlimited
           // would break the game); Sheva's exchange could ping-pong the same
           // two cards and Ada's peek is repeatable-identical — both would
@@ -902,7 +923,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
             // ability button the server then rejects.
           }
           if (ability.kind === 'stunRodCharge') {
-            // B4MC-CH-005 L1: costs 1 Action, so it needs one to spend.
+            // B4M-CH-005 L1: costs 1 Action, so it needs one to spend.
             if (player.actionsLeft < 1) {
               return { ok: false, reason: 'useCharacterAbility: no Action to spend' };
             }
@@ -1032,6 +1053,26 @@ export function validateAction(state: GameState, action: Action): ValidationResu
             if (targets.length === 0) {
               return { ok: false, reason: 'useCharacterAbility: no other player with cards in hand' };
             }
+          }
+          if (ability.kind === 'jakeGoldDiscardForDamage') {
+            // b4m-ch-001 Jake L1: another living Player must hold a Gold-icon card.
+            const targets = state.seats.filter(s => s.seat !== action.seat && !s.dead && !s.downed
+              && s.hand.some(id => (state.cardDefs[state.cards[id]?.cardId ?? '']?.bonuses?.gold ?? 0) > 0));
+            if (targets.length === 0) {
+              return { ok: false, reason: 'useCharacterAbility: no other player with a Gold-icon card' };
+            }
+          }
+          if (ability.kind === 'fullHpBowBuffAndMansionPeek' && player.hp < player.maxHp) {
+            return { ok: false, reason: 'useCharacterAbility: not at full Health' };
+          }
+          if (ability.kind === 'peekAnyInventoryTopDiscard') {
+            const targets = state.seats.filter(s => !s.dead && !s.downed && s.inventory.length > 0);
+            if (targets.length === 0) {
+              return { ok: false, reason: 'useCharacterAbility: no Inventory to peek' };
+            }
+          }
+          if (ability.kind === 'nameTypeRevealInventoryTopBuy' && player.inventory.length === 0) {
+            return { ok: false, reason: 'useCharacterAbility: Inventory is empty' };
           }
           if (ability.kind === 'choosePlayerIncreaseAmmoReqNextTurn') {
             const others = state.seats.filter(s => s.seat !== action.seat && !s.dead && !s.downed);
@@ -1236,6 +1277,47 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (player.dead || player.downed) return { ok: false, reason: 'forfeitBuy: player is downed' };
       if (action.seat !== state.activeSeat) return { ok: false, reason: 'forfeitBuy: not your turn' };
       if (player.buysLeft < 1) return { ok: false, reason: 'forfeitBuy: no buys left' };
+      return { ok: true };
+    }
+    case 'b4mShufflePile': {
+      // LO-002 / LO-017: free action, once per Round, only while the active
+      // Location allows a pile shuffle.
+      if (state.phase !== 'main') return { ok: false, reason: 'b4mShufflePile: not in main phase' };
+      if (player === undefined) return { ok: false, reason: `b4mShufflePile: unknown seat: ${action.seat}` };
+      if (player.dead || player.downed) return { ok: false, reason: 'b4mShufflePile: player is downed' };
+      if (action.seat !== state.activeSeat) return { ok: false, reason: 'b4mShufflePile: not your turn' };
+      const loc = state.b4mActiveLocation?.cardId;
+      if (loc !== 'b4m-lo-002') {
+        return { ok: false, reason: 'b4mShufflePile: the active Location does not allow it' };
+      }
+      const round = state.b4mRound?.number;
+      if (round !== undefined && state.b4mPileShuffledRound === round) {
+        return { ok: false, reason: 'b4mShufflePile: already used this Round' };
+      }
+      const pile = state.marketPiles[action.pileId];
+      if (pile === undefined || pile.cards.length < 2) {
+        return { ok: false, reason: 'b4mShufflePile: not a shuffleable pile' };
+      }
+      return { ok: true };
+    }
+    case 'b4mQuickReload': {
+      // CS-022 Quick Reload: free action on your own turn; discard any hand card
+      // to take an Ammunition card from your Discard Pile.
+      if (state.phase !== 'main') return { ok: false, reason: 'b4mQuickReload: not in main phase' };
+      if (player === undefined) return { ok: false, reason: `b4mQuickReload: unknown seat: ${action.seat}` };
+      if (player.dead || player.downed) return { ok: false, reason: 'b4mQuickReload: player is downed' };
+      if (action.seat !== state.activeSeat) return { ok: false, reason: 'b4mQuickReload: not your turn' };
+      if (!b4mCampaignSkillActive(state, action.seat, 'b4m-cs-022')) {
+        return { ok: false, reason: 'b4mQuickReload: Quick Reload is not active' };
+      }
+      if (!player.hand.includes(action.instanceId)) {
+        return { ok: false, reason: 'b4mQuickReload: that card is not in your Hand' };
+      }
+      const hasAmmoInDiscard = player.discard.some(id =>
+        state.cardDefs[state.cards[id]?.cardId ?? '']?.type === 'ammunition');
+      if (!hasAmmoInDiscard) {
+        return { ok: false, reason: 'b4mQuickReload: no Ammunition card in your Discard Pile' };
+      }
       return { ok: true };
     }
     case 'storeroomRearrangeStart': {
@@ -1527,7 +1609,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'endTurn: not your turn' };
       }
-      // B4M-WE-001 Remote Bomb held last turn must be used this turn. Only block
+      // B4M-WE-025 Remote Bomb held last turn must be used this turn. Only block
       // while an Explore can actually happen: a Bedroom lock, no Explores left
       // or an unusable leader lets the turn end (the Bomb is discarded then).
       if (usableDueHeldWeaponIds(state, action.seat).length > 0
@@ -1542,7 +1624,9 @@ export function validateAction(state: GameState, action: Action): ValidationResu
           ok: false,
           reason: player.mustExplore === true && debt === 0
             ? 'endTurn: must Explore first (Wesker ability)'
-            : `endTurn: must Explore ${owed} more time(s) first`,
+            : debt === 0
+              ? 'endTurn: must Explore first (Co-Op rule)'
+              : `endTurn: must Explore ${owed} more time(s) first`,
         };
       }
       return { ok: true };

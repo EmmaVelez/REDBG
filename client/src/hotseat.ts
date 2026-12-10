@@ -57,6 +57,12 @@ export interface HotseatOptions {
   readonly infectionMode?: boolean;
   /** Custom Starting Inventories: character-specific 10-card inventories from RESchar.pdf. */
   readonly customStartingInventories?: boolean;
+  /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
+  readonly easyMode?: boolean;
+  /** B4M campaign: Skills already bought, keyed by seat. */
+  readonly campaignSkills?: Readonly<Record<number, readonly string[]>>;
+  /** B4M campaign: banked Skill Points, keyed by seat. */
+  readonly campaignPoints?: Readonly<Record<number, number>>;
 }
 
 export function createHotseatGame(names: readonly string[], seed: number, scenario: ScenarioId = 'firstTimer', opts: HotseatOptions = {}): GameState {
@@ -69,7 +75,7 @@ export function createHotseatGame(names: readonly string[], seed: number, scenar
     characterCardId: undefined,
   }));
   const scenarioDef = SCENARIOS.find((s: any) => s.id === scenario);
-  return setup({ seed: seed, players, outbreakMode: scenario === 'outbreak', skillSystem: opts.skillSystem, mansionAttachmentMode: opts.mansionAttachmentMode, mercenariesBasicResources: opts.mercenariesBasicResources, locationsMode: opts.locationsMode, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode, customStartingInventories: opts.customStartingInventories }, cardsForScenario(scenario, { skillSystem: opts.skillSystem, customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode }), pilesForScenario(scenario, { customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, infectionMode: opts.infectionMode }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId);
+  return setup({ seed: seed, players, outbreakMode: scenario === 'outbreak', easyMode: opts.easyMode, skillSystem: opts.skillSystem, mansionAttachmentMode: opts.mansionAttachmentMode, mercenariesBasicResources: opts.mercenariesBasicResources, locationsMode: opts.locationsMode, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode, customStartingInventories: opts.customStartingInventories, ...(opts.campaignSkills !== undefined ? { campaignSkills: opts.campaignSkills } : {}), ...(opts.campaignPoints !== undefined ? { campaignPoints: opts.campaignPoints } : {}) }, cardsForScenario(scenario, { skillSystem: opts.skillSystem, customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode }), pilesForScenario(scenario, { customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, infectionMode: opts.infectionMode }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId, (scenarioDef as any)?.b4m);
 }
 
 /** The view the device holder is entitled to: their seats cards, everyone elses hidden. */

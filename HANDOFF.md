@@ -1,4 +1,327 @@
 # HANDOFF — resume here
+## BACK FOR MORE — shared foundation: scenarios, split Mansion, Co-Op round (2026-12-10)
+
+M1-M3 of `docs/rules/BACK-FOR-MORE-ENGINE-SPEC.md`. B4M is playable as a
+setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
+Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
+summons; the remaining per-card and per-Location abilities land next.
+
+### Latest pass (2026-12-10, campaign progression + Easy Mode)
+
+- **Campaign metadata/helpers** in `data/backForMoreScenarios.ts`:
+  `B4M_CAMPAIGNS` (Jake / Chris / Leon / Ada × 3 Chapters),
+  `B4M_CAMPAIGN_IDS/NAMES`, `B4M_CHAPTERS`, `b4mCampaignOfScenario`,
+  `b4mChapterOfScenario`, `b4mScenarioForChapter`, `b4mNextChapterScenario`,
+  `b4mCampaignName` (exported from `@re/game-core`, 5 tests).
+- **Server:** `Room`/`RoomSnapshot` gained `easyMode` and `campaign`;
+  `setEasyMode` (host) and `nextChapter` (host) added to the wire protocol.
+  `advanceChapter` banks the Chapter's points and reopens the lobby on the next
+  scenario; `setScenario` resets Skills/points when switching to a different B4M
+  campaign but preserves them through Classic scenarios. (12 tests.)
+- **Client:** lobby `CampaignProgress` bar + Chapter 1 restart, B4M Easy Mode
+  checkbox (host lobby and pass-and-play), game-over **Next Chapter** button
+  (host / shared device) that returns to the lobby with the next Chapter
+  preselected, and pass-and-play keeps the last names/options between Chapters
+  (`store.lastHotseat`). Client **348 tests**, build OK.
+- Documented approximation: campaign points can be double-banked by retrying
+  `returnToLobby` / replaying a Chapter.
+
+### Earlier pass (2026-12-10, M4 characters)
+
+- **All 10 new B4M Character cards now carry `abilities`:**
+  CH-001 Jake (`jakeGoldDiscardForDamage`, `exploreBonusIfZeroAmmoWeapon`),
+  CH-013 Leon (`trashCardFromDiscardOnInfectedDefeat`,
+  `pistolsExploreAmmoDiscountAndDamage`), CH-014 Leon
+  (`gainItemOrAmmoToOtherInventoryOnGain`,
+  `infectedDamageReductionOncePerRoundSelfDamage`), CH-019 Ada
+  (`halveMaxHpReduction`, `fullHpBowBuffAndMansionPeek`), CH-020 Ada
+  (`peekAnyInventoryTopDiscard`, `turnStartCardsAndDamageIfHpAtMost`), CH-021
+  Ada (`nameTypeRevealInventoryTopBuy`), CH-022 Agent
+  (`chosenCardTypeBuyDiscount`, `knifeAndChosenWeaponTypeBonus`) and CH-023
+  Carla (`removeDefeatedInfectedFromGameForDamage`). CH-024/025 have none.
+- **Engine hooks:** `revive()` takes an optional Max-HP loss (Ada L1 passes
+  10); Leon L2 holds the Infected hit and settles `max(loss-20,0)+10`;
+  `buyCostAfterReduction()` takes the Agent's chosen type; `passiveDamageBonus`
+  takes the Agent's chosen Weapon type; turn-start Agent choices and Ada
+  (CH-020) low-Health draw live in `startTurn`; Jake/Ada(Carla)/Leon prompts
+  are handled in the `chooseOption` chain.
+- **Data wiring:** neutralised the reuse of the "Mysterious Mask" prompt copy
+  (now "Trash a card from your Discard Pile.") for CH-013 L1.
+- **Tests:** new `engine/b4mCharacters.test.ts` (15) covers each ability.
+  game-core **1962 passing** (133 files), client **326**, server **118**; all
+  three workspaces typecheck clean.
+- Documented approximations are in spec A8a (manual pre-Explore Jake L1,
+  immediate Ada Bow peek, Agent choices at first turn start, Carla's on-defeat
+  prompts resolving before removal).
+
+### Previous pass (2026-12-10, after the foundation entry below)
+
+- **LO-019 Tall Oaks – Crypt:** the Explore now parks for a pre-reveal
+  Decoration guess (`b4mGuessAsk` / `PlayerState.b4mPendingGuess`); the
+  post-action `b4mApplyGuessResult` compares the guess with the revealed
+  cards and, on an Event reveal with every guess since the last Event correct,
+  Grants a Key Item from outside the game (`b4mGainKeyItemFromOutside`). The
+  5+ "Secret Room" clause (`b4mSecretRoom` prompt, then the existing
+  `trashUpToTwoFromDiscard` chain) is live.
+- **Pile shuffles:** new free action `b4mShufflePile` (once per Round while
+  LO-002 is active), validated in `validate.ts`. LO-017 automatically shuffles
+  the largest Resource pile when a Rasklapanje is Defeated.
+- **CS-029 Team Up:** the Assist user draws 1 card the first time they Assist
+  in a Round (`PlayerState.b4mAssistDrawRound`).
+- **Per-card wiring (data):** B4M Items IT-001/002, ten Actions (AC-001/004/
+  005/008/009/010/013/014/015/016) and fourteen Weapons (WE-001–005, 007, 012,
+  014, 016–020, 022–026) now carry the same engine effect kinds as their
+  JP-2025 counterparts.
+- **Remaining Actions/Weapons:** AC-002 (`trashHandThenOptionalShufflePile`,
+  pile-shuffle prompt), AC-006 (`hunnigansResearch` three-way prompt), AC-007
+  (`trashHandGainActionIfCostAboveZero`), AC-011
+  (`gainActionAndExploreMustUseAll`) and AC-012
+  (`moveOtherPlayerDiscardToInventoryTop`, once per turn, validated) are live.
+  Weapons WE-006 (`plusDamageIfMultiplePistols`), WE-008
+  (`onDefeatGainGoldThisTurn`), WE-009/010 (`buffOtherWeaponsByTagThisTurn`),
+  WE-011/013 (Explore + low-HP suppression) and WE-015 (bottom reveal) are
+  wired. Documented approximations: WE-009/010 same-batch only; WE-011/013
+  suppress all low-HP Infected; WE-015 always bottom; WE-021's optional
+  bottoming is still pending. See spec §8a.
+- **Tests:** `b4mKeyItems.test.ts` is now 22 (LO-019 guess + Secret Room +
+  LO-002 shuffle); new `b4mCardEffects.test.ts` (13) covers AC-002/006/007/
+  011/012 and WE-006/008/009/010/011/013; `data/backForMore.test.ts` asserts
+  the wired effect lists.
+
+- **Data:** `game-core/src/data/backForMoreScenarios.ts` holds all 15 scenario
+  definitions (`B4M_SCENARIOS`, `B4M_SCENARIO_IDS`, `b4mScenario`,
+  `isB4mScenario`), the two Resource setups (J'avo Hunter / Zombie Hunter;
+  Ada's Chapters use Zombie Hunter — the rulebook has no third setup),
+  `b4mResourcePiles`, and `b4mBasicInfectedCount` (2/4/6/6).
+  Resource piles: Basic Resources + 7 Action piles + five combined "&" Weapon
+  piles; `+` weapons sit under the Standard Knife/Sidearm; Green Herb is on
+  top of the First Aid Spray; Leon 3 adds the Rocket Launcher to Explosives.
+  Side lists that the rulebook leaves dynamic are encoded concretely: "all
+  spare Complete Mutation Infected" = the 3-copy CM set minus that Chapter's
+  own CM uses (Chris 1-3, Ada 3). Mutation Mayhem deals its randomised
+  Decoration slots (6 x 2-Dec, 6 x 3-Dec, 4 x 4-5-Dec) from the box's JM/CM
+  pool in `setup` with the game RNG, so the draw is deterministic per seed.
+- **Scenario registry:** `ScenarioId` gains the 15 ids; `SCENARIOS` registers
+  each with a `b4m` block; `cardsForScenario` returns `BACK_FOR_MORE_CARDS`
+  for them; `pilesForScenario` returns the generated Resource Area. New
+  `topFirst` pile flag = shuffle the pile, then put the first-listed card back
+  on top (do NOT treat the list as an unshuffled stack).
+- **Setup (`setup()` gets an optional 6th `b4m` parameter, wired through
+  `client/src/hotseat.ts` + `server/src/host.ts`):**
+  - Split Mansion = shuffled Part A + half the Core, then Location B face
+    down, then shuffled Part B + the other half of the Core. Basic Infected
+    scale into the Core first (2 x min(players, 3)).
+  - Location A starts face up (`b4mActiveLocation`, instance in `supply`);
+    Side cards stay in `supply` (`b4mMansion.side`) and never enter the deck.
+  - `b4mRound` seeds Round 1 with `safeRounds` 2 (Easy Mode 4) and
+    `mandatoryFrom = safeRounds + 1`; `endInfectedCardId` = the scenario's
+    BOSS. Classic B4M lists are flat and get no `b4mRound`.
+  - Generic custom-Mansion sweep is skipped for B4M (the lists are explicit),
+    otherwise every B4M Infected would be added twice.
+- **Engine (`engine/backForMore.ts`):** `b4mTurnStart` advances the Round when
+  the turn wraps to the first living seat and removes 1 Time Counter from each
+  Countdown card (skipped when that seat is face down); `recordB4mExplore`
+  marks a seat as Explored; `b4mMustExplore` feeds `mustExploreNow`, so from
+  the first non-safe Round `endTurn` is blocked until the seat Explores.
+  `revealB4mLocation` activates Location B when it reaches the top of the
+  Mansion (the Explore that turned it up still resolves the next card), moves
+  the Mansion to Part B and, in Easy Mode, heals every living Character to
+  full. `drawMansion` routes `b4mLocation` cards through it, and Easy Mode is
+  recorded as `b4mEasyMode` at setup.
+  `b4mCountdownRevealable` / `b4mClearCountdown` / `b4mApplyCountdownExcess`
+  implement the Countdown battle: zero-counter cards join the next Explore,
+  leave the Countdown Area whether defeated (attached) or not (Mansion bottom),
+  and a fully successful Explore spills its excess Damage onto Infected still
+  waiting in Countdown. `resolveMultiExplore` gained `coopAllocation` (greedy
+  cheapest-first for bots, or the player's chosen Defeat set) and
+  `excessDamage`. `checkWinBase` now returns `coopBossDefeated` (all surviving
+  seats win) or `coopPermanentDefeat` (any Character permanently defeated,
+  unless LO-012 is active).
+- **Tests:** `engine/backForMoreSetup.test.ts` (17: 12 Chapters + A/B + BOSS,
+  registry, 2/4/6/6 scaling, Mansion order, Side out of deck, Location A,
+  combined/top-first piles, Ada setup, Leon 3 Rocket Launcher, Easy Mode,
+  flat Classic, playable 1-4 player hands, Mutation Mayhem random slots +
+  determinism) and `engine/backForMore.test.ts` (24: round wrap, Countdown
+  tick/skip/persistence, mandatory-Explore gate, Location B activation/Part B/
+  Easy-Mode heal/skip-on-explore, Countdown excess/clear/battle join, Co-Op
+  damage allocation, BOSS/team win-lose + LO-012 override). Soak stays on the
+  ten established scenarios; B4M pool/ids are still checked there.
+- **Deferred (next slices):** Location counter effects beyond LO-024,
+  per-Skill effect hooks, and the individual card abilities. (Q5 multi-Infected
+  allocation prompt is done — see the allocation bullet below.)
+- **Chapter 3 Location BOSSes (`b4mLocationDefeatEffects` + `b4mResolveCountdownLeavers`):**
+  the active Location now summons its Final Battle BOSS into the Countdown
+  Area: LO-006 after 3 Ustanaks fall (4 Counters, Mansion removed), LO-012
+  when Haos is Defeated (4 Counters + 3 Haos Heart + Enhanced C-Virus shuffled
+  in), LO-018 after 3 Simmons fall (4 Counters + Lightning Rod), LO-024 at a
+  90+ Health Carla Spore or an empty Mansion (4 Counters). A not-Defeated
+  Final Battle BOSS returns to the Countdown Area instead of the Mansion
+  (LO-006 loses one Counter each time); LO-024 also tracks Corrupted Counters
+  and gives Carla Spore +10 Health each. Tests:
+  `engine/backForMore.test.ts` (33).
+- **B4M bot soak (`ai/b4mSoak.test.ts`):** `sim.ts` now forwards the scenario's
+  `b4m` definition to `setup()`, so `playBotGame` can run Co-Op Chapters. The
+  suite plays all 15 B4M Mansions once (seed 7, 2 hard bots, 1200-action cap),
+  checks instance conservation, non-negative pools, HP and activeSeat, then
+  pins a fixed-seed deterministic replay for Leon 3. 2 tests, ~25 s.
+- **Data checks:** `data/backForMore.test.ts` (19) now also asserts every
+  Campaign Skill has a point cost + Decoration requirement (CS-008 is the only
+  zero-requirement one), the four Chapter 3 Locations name their Final Battle
+  BOSS, and every Location has rules text.
+- **Verification:** typecheck clean x3; game-core full suite **1947 passed**
+  (132 files); client **326**, server **118** passed.
+- **Assist window (`engine/backForMore.ts` + `engine/assist.test.ts`, 13):**
+  an Explore is now parked before it spends anything when the first Infected is
+  Revealed and another living seat holds an `infectedRevealed` Assist card.
+  `GameState.b4mAssistAsk` queues the other seats in order; each pays
+  `trashSelf` (removed) or `discardSelf` (discard). AC-003 bottoms a tougher
+  Infected, AC-017 leaves it on top (BOSS included), WE-016/019 add +10 Damage
+  (stacking); the parked Explore is then re-dispatched with
+  `PlayerState.b4mAssistBonusDamage`. CS-017 (with Decorations) and an odd
+  LO-016 Flood Counter disable the window; LO-023's groups are enforced by
+  `b4mSameGroup`. CS-029 Team Up draws 1 card the first time the user Assists
+  in a Round (`PlayerState.b4mAssistDrawRound`). The parked log entry strips
+  its weapons so the re-dispatch is not rejected as "weapon already used".
+  `ai/sim.ts` now resolves any open prompt (including another seat's) before
+  the active seat acts, so bot games do not stall on off-turn windows.
+- **Campaign Skills framework (`engine/campaignSkills.ts`):** `GameSetup` now
+  accepts `campaignSkills` (bought CS ids by seat) and `campaignPoints`;
+  `b4mOwnedCampaignSkills` / `b4mCampaignSkillActive` /
+  `b4mActiveCampaignSkills` gate bought Skills on the printed
+  `decorationRequirement`, `b4mCampaignPointsEarned = Decorations x players`,
+  and `b4mBuyCampaignSkill` spends points with no Lv.1 prerequisite. The 30 CS
+  cards' individual effects are still pending. Tests:
+  `engine/campaignSkills.test.ts` (5).
+- **Co-Op multiple-Infected allocation prompt (spec Q5, `engine/allocation.test.ts`, 10):**
+  when >1 Infected is revealed and the pooled Damage is short, a human
+  exploring seat gets a `b4mAllocation` prompt listing every feasible Defeat
+  set (most incoming Damage blocked first) plus "Defeat none". The Explore is
+  parked in `GameState.b4mAllocationAsk` and re-dispatched with
+  `PlayerState.b4mAllocationChoice`, so the battle resolves exactly the
+  player's choice; `b4mAllocationPending` stops the prompt/Assist window
+  reopening. Bots never prompt and keep the deterministic greedy allocation.
+  The choice list comes from a throwaway **preview run** of the same Explore
+  (`b4mAllocationPreviewMode`) that stops right after the Reveal effects, so
+  the printed HP/Attack match the real battle without splitting the 3,500-line
+  Explore resolver. `coopAllocationChoices` + `resolveMultiExplore` share
+  `computeMultiExploreTotals`. `validate.ts` gates all other actions while the
+  prompt is open; `applyWeaponTypeTracking` skips the parked attempt.
+- **Location battle triggers (`engine/b4mLocationTriggers.test.ts`, 18):**
+  `b4mLocationBattleEffects` now runs after every action (replacing the direct
+  `b4mLocationDefeatEffects` call) and gets the Explore's `revealedInstanceIds`
+  from its own log entry, so the parked allocation/Assist attempts cannot fire
+  twice. Live: LO-001 Ogroman diversion (inside the explore case, before damage),
+  LO-005 Rasklapanje → Countdown 4/3, LO-007 J'avo Mutation +5 Health per J'avo
+  Militia attached to the explorer (both the single- and multi-explore target
+  builders), LO-008/010/011/023 Defeated-J'avo d6 → random Complete Mutation
+  from the Side pile, LO-013/015 Zombie → Countdown Decorations+1 and Shrieker
+  (clear Countdown / next-turn +10 Zombie Damage), LO-016 Flood Counters on
+  reveal + every round, LO-020 Napad (CM) → Countdown 4, LO-021 Ammo x10 gain
+  + the optional discard-trash prompt, LO-022 first Ubistvo → Run! Countdown 8,
+  and LO-023's setup 2-group split (`b4mGroups`) with `b4mSameGroup` gating
+  Assist eligibility.
+  `MultiExploreTarget` carries `instanceId` for these triggers. Countdown
+  cards that leave the area (Defeated / removed / sent to the Mansion) are now
+  also stripped from the shared `supply` list; the soak caught them sitting in
+  two zones. Still pending: LO-004's Explosive reaction and the optional pile
+  shuffles.
+- **Civilian Locations (`engine/b4mCivilians.test.ts`, 7):** `GameState`
+  gained optional `b4mCivilians` tokens (4x CH-024/025, 50 HP, lazily seeded —
+  LO-009 at setup, LO-014 on reveal). A surviving Infected deals 10 to the
+  lowest-Health token (the Civilian card's own targeting rule); all LO-009
+  tokens Defeated returns `coopPermanentDefeat` from `checkWinBase`; a Defeated
+  Noga-Trchanje marks one rescued; replacing LO-009 pays every seat
+  `bonusGoldAtTurnStart = 10 x rescued` (consumed by `startTurn`) and clears
+  the tokens. LO-014 bottoms one attached Infected per Player whenever a
+  token dies, and a surviving Lepotica shuttles the Viral Gas Cloud Side card
+  into the Mansion once (it leaves the Side pile, so it cannot repeat).
+- **Key Item Locations (`engine/b4mKeyItems.test.ts`, 22):** LO-002 charges
+  Weapons/Items +10 Gold (`b4mBuyCostSurcharge`, wired into the buy path,
+  `validateAction` and the bot evaluator) until an "Ustanak" trophy is attached.
+  LO-003/017 move 1 Key Item from the Side into each Weapon Resource pile at
+  setup (fresh copies for LO-017's scenario); a bought Key Item attaches and
+  adds its Decoration (`b4mAttachKeyItem`), and any Key Item left in a pile is
+  removed from the game once the Location's text no longer says "Key Item".
+  Replacing LO-003/017/019 applies its thresholds: `b4mForcedLoss` (checked
+  first in `checkWinBase`), 30/100 Damage to every Character via
+  `dealDamageToCharacter`, or the "Break out!" Resource-gain prompt
+  (`b4mResourceGain`, one per living seat). LO-017 also sends a not-Defeated
+  Rasklapanje to the Countdown Area with its Decorations as Time Counters, and
+  LO-019 starts Twisted Puzzles on top of the Mansion.
+  LO-019 also parks the Explore for a pre-reveal Decoration guess (`b4mGuess`):
+  `b4mApplyGuessResult` compares the guess with the revealed cards, and an
+  Event reveal with every guess since the last Event correct Gains a Key Item
+  from outside the game (`b4mGainKeyItemFromOutside`). At 5+ Key Items the
+  replacement offers "Secret Room" per seat (`b4mSecretRoom`): discard the
+  whole Inventory, then the existing `trashUpToTwoFromDiscard` chain. LO-002
+  additionally accepts the free `b4mShufflePile` action once per Round.
+- **LO-004 Crash Site (`engine/b4mCrashSite.test.ts`, 6):** another Player may
+  discard a hand card and remove an Explosive from the Resource Area to make
+  the exploring Character take 10 Damage and gain +10 Damage for the turn.
+  It parks the Explore like the Assist window (`b4mExplosiveAsk`), is offered
+  once per turn, and only when the active Location is LO-004.
+
+## BACK FOR MORE (RE6 fan expansion) — ID normalization + full card data (2026-12-09)
+
+Data/ID pass for the 229-card "Back For More" expansion in
+`C:\Users\Manny\dev\back 4 more`. Mechanics and the 12 campaign scenarios are
+NOT started; this pass makes the inventory authoritative and collision-free.
+
+- **ID family:** every expansion card is now `b4m-<type>-<printed num>`
+  (`b4m-ch-001`, `b4m-we-025`, `b4m-ma-023jm`, `b4m-lo-001`, ...). The `jm`
+  / `cm` suffix is kept for the J'avo and Complete Mutation prints. No
+  `b4mc-*` ids remain anywhere in `game-core/src`, `client/src`, `server/src`.
+- **Renamed legacy customs (engine effects untouched):**
+  `b4mc-ch-019→b4m-ch-003` (Jake), `020→012` (Piers), `021→011` (Piers),
+  `022→010` (Piers), `023→002` (Jake), and the remaining `b4mc-ch-0XX` to the
+  matching `b4m-ch-0XX`. Remote Bomb was actually stacked card WE-025 →
+  `b4m-we-025` / `B4M-WE-025.png`. Albert 01-R is an official WE-008 promo,
+  not an expansion card → `b4m-we-008p` / `B4M-WE-008P.png` (Back For More
+  also prints WE-008 Assault Rifle FST as `b4m-we-008`). All engine refs,
+  tests, client refs and art filenames were updated.
+- **Data module:** `game-core/src/data/backForMore.ts` exports
+  `BACK_FOR_MORE_NEW_CARDS` (213 data-only defs), `BACK_FOR_MORE_CARDS`
+  (213 + the 17 existing `b4m-*` customs, incl. the promo = 230),
+  `BACK_FOR_MORE_IDS`, `BACK_FOR_MORE_CAMPAIGN_SKILLS` (30) and
+  `BACK_FOR_MORE_LOCATIONS` (24). `BackForMoreCardDef` adds `printedCode`,
+  `skillPointCost` and `decorationRequirement` on top of `CardDef`; campaign
+  skills use `type: 'campaignSkill'` and campaign Locations use
+  `type: 'b4mLocation'`.
+- **Data source:** every card face was OCR'd (local Ollama `qwen3.5:9b`) and
+  then hand-audited against the card images. Cost/stats/tags/copy counts use
+  `Card Lists FINAL/Card list 1–4.png` as the authority (CH-024 and CH-025
+  are the only 2-copy characters; WE-001 ×10; MA-001 ×6; MA-081 ×8; ...).
+  Action bonus icons were transcribed by hand because the vision model
+  confuses the Action/Buy/Ammo glyphs. `Defense Lv.2` (CS-008) uniquely has
+  the printed Decoration Requirement badge `0`; CS-019/024/028 requirements
+  are 6 (OCR read 2).
+- **Art:** all 229 expansion faces + the Albert promo are in
+  `game-core/src/data/CARD-ART/B4M-*.png` (230 files). Locations are rotated
+  upright, everything resized to 320px wide and paletted like the other
+  customs. `client/src/ui/cardArt.ts` already globs the directory, so no
+  manifest change was needed.
+- **Deliberately not wired yet:** the 213 new defs are exported but NOT added
+  to `CUSTOM_CARDS` / `cardsForScenario`, so the existing lobby, seed/pool and
+  usher/clock behavior are unchanged. Follow-up must add the engine concepts:
+  Assist, Locations A/B + Countdown Area, Campaign Skills, Basic Infected
+  scaling, Co-Op/Mercenaries rules, Final Battle, and the 12 campaign
+  scenarios (plus update the scenario-union assertions in `ai/soak.test.ts`
+  and `engine/game.test.ts`).
+- **Rules/spec:** `docs/rules/back-for-more_rulebook.txt` (transcribed rulebook,
+  all 12 chapters + 3 Classic setups) and
+  `docs/rules/BACK-FOR-MORE-ENGINE-SPEC.md` (state model, location-effect
+  catalogue, 12-scenario table, milestones M1–M7). Nothing engine-side started.
+- **Copy-count corrections found while transcribing the card lists:**
+  Standard Sidearm 909 is ×6 (not ×1), Crossbow ×4 (not ×1), First Aid Spray
+  ×1 (not ×2). `skillLevel` was renamed `decorationRequirement` because the
+  shield badge is the Decoration Requirement, not a level (CS-008 is 0;
+  CS-001 is 60 Skill Points / requirement 5).
+- **Tests:** `data/backForMore.test.ts` (15: 229-card inventory, unique
+  `b4m` ids, no official-id collision, per-type counts, copy counts, printed
+  codes, art existence, Infected/weapon/skill/Location shape, canonical
+  stats, legacy remaps). Full game-core suite 1795 passed (121 files), all
+  workspaces typecheck clean.
+
 ## CU-006 ASHLEY GRAHAM (WIP alternative print) (2026-12-08)
 
 Fan CHARACTER from the supplied `ashley wip.png`; art
@@ -6735,3 +7058,10 @@ engine are unused union members in `types.ts`
 **CU-004 ASHLEY GRAHAM (2026-12-07):** fan CHARACTER, print CU-001 (Ricardo Irving owns `cu-001`, so `cu-004`; art CU-004.png 320x449). 60 Health, gates 0/6 (shield emblems, Manny-confirmed; gate 0 = starts at L1). L1 `ashleyBottomInfectedOnExplore`: pre-reveal park (`ashleyAsk` + `ashleyExploreChoice` prompt) in the explore case — peek first real Mansion card (skip Clock LOCs), if Infected offer "receive 10 damage, bottom it, reveal next card"; accept bottoms + pays 10 via settleHeldDamageLoss (lethal = downed, no re-dispatch) and re-dispatches the same explore; leader-gated so a leading Partner Ashley works; offers every explore, multi-explore first card only, ally forced-explore not parked. L2 `ashleyImmuneToBottomedInfectedThisTurn`: Manny ruled immunity lasts only until end of this turn — stamp `ashleyImmuneTo[cardId]=turnNumber`, predicate compares the stamp (expiry built in); wired as Toughness negation (single `infectedEffectNegated`, multi `negatedIds`) + MA-037 blocks skip immune seats; attack damage not negated. Tests customAshley (9). Gates: engine 1642, ai ex-soak 94, client 326, server 118, typecheck x3, build OK; bot probe 6/6 gameOver, Ashley dealt 2x, prompt answered 18x, 0 dupes (probe deleted); full soak not re-run (custom-only card). Spec SPEC_ASHLEY.md.
 
 **CU-004 ASHLEY REVEAL-FIRST FLOW (2026-12-07, Manny):** L1 prompt no longer fires on Explore click — the park records the peeked Infected via `recordExploreReveals` + spreads `nextBase` (Helena/David parks omit it, so theirs log nothing) so the reveal screen shows the card, then `ashleyExploreChoice` prompts. On-reveal abilities trigger until L2 unlocked: L1-only accept fires the bottomed card's reveal effects once in the handler (MA-037/031 + Toughness + merc/nightmare/outbreak fx + James/Saddler/TUA mirrored from single path); L2 accept skips them (immune). Accept bottoms the initial card, next card revealed by re-dispatch. Pitfalls: (1) logging the park explore made `weaponUsesThisTurn` count it and reject the re-dispatch ("weapon already used") — strip weapons on the park log entry; (2) fx prompts for Ashley's seat would prompt-gate the re-dispatch — park an `ashleyResumeExplore` Continue prompt behind them (out-of-order answers re-offer it). Tests customAshley 10. Gates: engine 1643, client 326, server 118, typecheck x3, build OK; bot probe unchanged (18 prompts, 0 resumes, 0 dupes). Manny follow-up: weapons count as used only after the fight that actually happens — the wrapper hooks keyed on the explore action (`applyWeaponTypeTracking`, `applyOutbreakHooks`) now skip a dispatch that ended with `ashleyAsk` set, so at the prompt there is no recorded weapon tag, explored flag, debt payment or exploreReveal line; tests assert 0 counted uses + unspent Ammo at the park and exactly 1 use after decline/accept resolution.
+
+
+**BACK FOR MORE M6 DONE + CAMPAIGN SKILL HOOKS (2026-12-10):** Campaign persistence and the skill shop are wired end to end. Server: `Room`/`RoomSnapshot` carry `campaignSkills` + `campaignPoints`; `buyCampaignSkill` is any-seated-player, `setCampaignPoints`/`resetCampaign`/`returnToLobby` are host-only; `returnToLobby` banks `b4mCampaignPointsEarned(decorations, occupiedSeats)` and returns the room to `lobby`. Client: zustand `campaign` slice + `CampaignShop` (B4M room lobby and Pass & Play), `startHotseat`/`quitHotseat` carry and bank points, host's game-over Continue calls `returnToLobby`. Tests `server/src/b4mCampaign.test.ts` (7), client store prompt-label tests; fixed `rooms.test.ts` snapshot shape for the two new optional fields. Campaign Skills: 21 of 30 effects now live in `engine/campaignSkills.ts` (six Mastery pairs, Grenade Power Up, Rock Steady, Shooting Wild, Blitz Play + self-removal, Limit Breaker, Go For Broke, Defense Lv.2, Lone Wolf both directions, Team Up), threaded into the reducer AND `exploreDamage` preview via `b4mCampaignExploreDamage` so picker totals match; `b4mCampaignEndOfTurnDraws` in endTurn and `b4mCampaignDefeatGold` in the defeat hook. New `engine/campaignSkillEffects.test.ts` (13). Still unwired: CS-004, 007, 009, 010, 015, 020, 021, 022, 030 (M7). Client polish: `optionLabel` now capitalises card-type prompts (Ada / Alyssa) and the campaign shop got responsive styles for mobile. Gates: typecheck x3 clean; game-core full suite (soak included), client 335, server 125 all green; doc section 2.3 / 8a/M4/M6 updated.
+
+**BACK FOR MORE M7 (MERCENARY) + FINAL 5 SKILLS DONE (2026-12-10):** Mercenary Mode is implemented as three derived scenarios (`b4mZombieApocalypseMerc`, `b4mNeoUmbrellaMerc`, `b4mMutationMayhemMerc`) built from the Classic Mansion lists + 2× MA-098 Combo Bonus + one each MA-099/100/101 Time Bonus. `engine/b4mMercenary.ts` owns the fixed teams (2v2 at four players, else one seat per team), the shared `7 × players` turn pool (solo 15), the per-Team Combo Pile, round-end scoring (Σ printed Decorations × count, only when the Team killed that Round; otherwise the Combo breaks and the pile attaches without scoring), Combo Bonus removal, Time Bonus turn grants (CS-030 adds +1), and the win check (`endReason: 'mercenaryScore'`; highest score, tie on total Team Health, Mansion empty, turns depleted, one Team left). Defeated Infected go to the Combo Pile instead of `attached`; the trophy row/Decorations are reversed at scoring; BOSS defeat never ends a solo game. `actions.ts` wires the collect/after-turn hooks, single- and multi-Explore bonus events, the `b4mTimeBonus` prompt, and still spends a Mercenary turn on the downed-skip path. Tests: `engine/b4mMercenary.test.ts` (15) + `ai/b4mMercenarySoak.test.ts` (3); the M5 soak zone check now counts `comboPile`. The last 5 Campaign Skills are live: CS-004 Breakout (reusable `reactiveTrashWindow` kind `b4mBreakout`, once per game, offered pre-combat), CS-009 Eagle Eye (end-of-turn Mansion peek, +1 card on an existing peek; `endOfTurnMansionPeek` exported for tests), CS-010 Field Medic (`b4mFieldMedicHeal` after Item heals in the immediate path, Green Herb, and First Aid Spray), CS-015 Item Drop Increase (post-Defeat `b4mShuffleChoose` offering Resource piles plus "Shuffle Discard into Inventory"), CS-022 Quick Reload (free `b4mQuickReload` Action + `b4mQuickReloadPick` prompt, human-only enumeration). `validate.ts` adds Quick Reload legality, `ActionBar`/`turnHistory` label it. All 30 Skills now have effect hooks; `campaignSkillEffects.test.ts` is 22 tests; spec §2.3/§4.9/§8a/M4/M7 + Q2 + scope updated. Gates: game-core 2002/2002 (136 files, soak included), client 335/335, server 125/125, tsc clean in all three workspaces.
+
+**BACK FOR MORE BOARD UI (2026-12-10):** The client now renders the public B4M table state the prompts could not convey. New `client/src/ui/B4mStatus.tsx`, wired into `Board` below the Mansion row: Co-Op Round number + safe-Round/"Explore required" chip + which seats have Explored, Mansion phase (Part A / Location B ahead / Part B / Final Battle) and Side count; the Countdown Area as card tiles with Time Counter badges, marked damage and a "fighting" badge; the active Location with named counters plus a face-down Location B tile; Civilian tokens with HP/rescued styling; and the LO-002 free once-per-Round Resource Pile shuffle (engine action `b4mShufflePile` finally has a UI entry point). Mercenary Mode gets its own strip: shared turn pool (`turnsRemaining / initialTurns`), Time Bonus turns, and one panel per Team with seat names, score, Combo Pile thumbnails and kill-this-Round state. Everything shown is public; face-down cards render count-only. `b4mShufflePileIds` is exported pure so legality is testable without a DOM. Tests `ui/B4mStatus.test.tsx` (6: no-render for non-B4M, round/phase/side, countdown+location counters, civilians, mercenary panels, shuffle legality). Spec §7.6 rewritten with done/open client work and a new M8 milestone row. Gates: client 341/341, tsc clean; game-core/server untouched.

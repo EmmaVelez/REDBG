@@ -1,6 +1,7 @@
 import type { GameState, PlayerState, CardDef, CharacterAbility } from '../types';
 import { abilitiesForLevel } from '../engine/characters';
 import { buyCostAfterReduction } from '../engine/abilities';
+import { b4mBuyCostSurcharge } from '../engine/backForMore';
 
 /**
  * Per-point value of the economy resources an action card grants, matching the
@@ -268,7 +269,7 @@ export function evaluateState(state: GameState, seat: number, options?: Evaluate
     if (topCardDef === undefined || topCardDef.cost === undefined) continue;
     // Buy-cost discounts (Mikhail L1, Billy melee L1) make the card
     // affordable at a lower gold total — price it the same way validate does.
-    if (buyCostAfterReduction(abilities, topCardDef) > player.turnGold) continue;
+    if (buyCostAfterReduction(abilities, topCardDef, player.agentCardType) + b4mBuyCostSurcharge(state, topCardDef) > player.turnGold) continue;
     const ownedVal = cardOwnedValue(topCardDef, abilities, state, bloat, infectionLevel);
     affordablePiles += 8 + Math.floor(ownedVal * 0.6) + marketPull(topCardDef, abilities, bloat);
   }

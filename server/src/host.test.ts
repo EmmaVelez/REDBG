@@ -74,6 +74,7 @@ describe('createHost', () => {
       ceMode: false,
     infectionMode: false,
     customStartingInventories: false,
+    easyMode: false,
     };
     const host = createHost(lonely);
     expect(() => host.start(1)).toThrow('no seated players');

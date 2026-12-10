@@ -9,7 +9,7 @@ import { ALLIANCE_CARDS } from '../data/alliance';
 import { FIRST_TIMER_PILES, PREMIER_CARDS, STANDARD_MANSION_DECK } from '../data/cards';
 
 /**
- * b4mc-ch-020 Piers Nivans (fan print CH-012, JP 2025 "not for sale").
+ * b4m-ch-012 Piers Nivans (fan print CH-012, JP 2025 "not for sale").
  *
  * L1 (3 Decorations — the card prints only one level):
  *   "Ammunition cards cost you 10 less to Buy. During your turn, when you Buy
@@ -19,7 +19,7 @@ import { FIRST_TIMER_PILES, PREMIER_CARDS, STANDARD_MANSION_DECK } from '../data
  * the card starts the `b4m-ch` fan family.
  */
 
-const ID = 'b4mc-ch-020';
+const ID = 'b4m-ch-012';
 
 function def(): CardDef {
   const d = CUSTOM_CARDS.find(c => c.id === ID);
@@ -103,7 +103,7 @@ function withTwoCardAmmoPile(s: GameState): { state: GameState; ids: readonly st
   };
 }
 
-describe('b4mc-ch-020 Piers Nivans — data', () => {
+describe('b4m-ch-012 Piers Nivans — data', () => {
   it('matches the printed character card', () => {
     expect(def()).toEqual(expect.objectContaining({
       id: ID,
@@ -129,7 +129,7 @@ describe('b4mc-ch-020 Piers Nivans — data', () => {
   });
 });
 
-describe('b4mc-ch-020 Piers Nivans — ammunition discount', () => {
+describe('b4m-ch-012 Piers Nivans — ammunition discount', () => {
   it('is locked below Level 1 (3 Decorations)', () => {
     const s = piers(0);
     const ammo30 = allDefs().find(c => c.id === 'am-002');

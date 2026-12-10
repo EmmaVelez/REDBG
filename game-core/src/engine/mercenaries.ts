@@ -685,6 +685,18 @@ export function applyMercenariesOnDefeatAbilities(state: GameState, ctx: Mercena
             : x)),
         };
       }
+      if (e.kind === 'onDefeatGainGoldThisTurn') {
+        // B4M-WE-008 Assault Rifle FST: once per turn.
+        const p = s.seats[ctx.seat];
+        if (p !== undefined && p.b4mOnDefeatGoldTurn !== s.turnNumber) {
+          s = {
+            ...s,
+            seats: s.seats.map(x => (x.seat === ctx.seat
+              ? { ...x, turnGold: x.turnGold + e.amount, b4mOnDefeatGoldTurn: s.turnNumber }
+              : x)),
+          };
+        }
+      }
     }
   }
 

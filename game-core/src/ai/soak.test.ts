@@ -3,6 +3,7 @@ import { playBotGame } from './sim';
 import type { SimResult } from './sim';
 import { SCENARIOS, cardsForScenario, pilesForScenario } from '../data/cards';
 import type { ScenarioId } from '../data/cards';
+import { B4M_SCENARIO_IDS, b4mScenario } from '../data/backForMoreScenarios';
 import { checkWin } from '../engine/game';
 import { MAX_INFECTION_LEVEL } from '../engine/actions';
 import type { GameState } from '../types';
@@ -114,7 +115,12 @@ function assertSane(state: GameState, scenario: ScenarioId): void {
 
 describe('M5-T04 full-game bot soak', () => {
   test('every scenario plays a full game with conserved, sane, terminating state', () => {
-    const scenarioIds = SCENARIOS.map(s => s.id as ScenarioId);
+    // Back For More Co-Op Chapters are not bot-ready until M5 (their card
+    // abilities/round rules land later), so the full-game soak stays on the
+    // ten established scenarios. Their setup is covered by the B4M setup test.
+    const scenarioIds = SCENARIOS
+      .map(s => s.id as ScenarioId)
+      .filter(id => !B4M_SCENARIO_IDS.includes(id));
     expect(scenarioIds).toHaveLength(10);
 
     let natural = 0;
@@ -190,6 +196,24 @@ describe('M5-T04 full-game bot soak', () => {
       for (const mc of (scenario as { mansionCards?: ReadonlyArray<{ cardId: string; count: number }> }).mansionCards ?? []) {
         if (!pool.has(mc.cardId)) unresolved.push(`${scenario.id} mansion: ${mc.cardId}`);
       }
+      // Back For More split Mansions + Side + Locations.
+      const b4m = b4mScenario(scenario.id as string);
+      if (b4m?.mansion !== undefined) {
+        const lists = [b4m.mansion.core, b4m.mansion.partA, b4m.mansion.partB, b4m.mansion.side ?? []];
+        for (const list of lists) {
+          for (const mc of list) if (!pool.has(mc.cardId)) unresolved.push(`${scenario.id} b4m mansion: ${mc.cardId}`);
+        }
+        for (const loc of [b4m.mansion.locationA, b4m.mansion.locationB]) {
+          if (!pool.has(loc)) unresolved.push(`${scenario.id} b4m location: ${loc}`);
+        }
+        if (b4m.mansion.basicInfected !== undefined && !pool.has(b4m.mansion.basicInfected)) {
+          unresolved.push(`${scenario.id} b4m basic infected: ${b4m.mansion.basicInfected}`);
+        }
+      }
+      for (const mc of b4m?.mansionList ?? []) {
+        if (!pool.has(mc.cardId)) unresolved.push(`${scenario.id} b4m mansion list: ${mc.cardId}`);
+      }
+      if (b4m?.boss !== undefined && !pool.has(b4m.boss)) unresolved.push(`${scenario.id} b4m boss: ${b4m.boss}`);
     }
     expect(unresolved).toEqual([]);
   });

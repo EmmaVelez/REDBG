@@ -44,6 +44,8 @@ const VERBS: Record<Action['type'], string> = {
   readingRoomPeek: 'peeked at the Mansion (Reading Room)',
   storeroomRearrangeStart: 'rearranged a weapon pile (Storeroom)',
   forfeitBuy: 'forfeited a Buy',
+  b4mShufflePile: 'shuffled a Resource pile',
+  b4mQuickReload: 'used Quick Reload',
   elevatorDiscardStart: 'used the Elevator Room',
   courtyardStart: 'used the Courtyard',
   useLocation: 'used a location',

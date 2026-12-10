@@ -26,7 +26,7 @@ import { exploreDamage } from './explore';
  * flipDown when the hit was lethal. Wired for single- and multi-explore
  * Main-leading damage only — partner-led explores, poison at turn start,
  * trap/barrel damage, off-turn AoE and the Sherry ally-explore / AC-042
- * deferred paths are NOT covered (the same documented gaps as the other B4MC
+ * deferred paths are NOT covered (the same documented gaps as the other B4M
  * prints; CH-008 L1 lists identical omissions).
  */
 
@@ -87,7 +87,7 @@ function findPrompt(s: GameState, kind: string) {
 // Data
 // ---------------------------------------------------------------------------
 
-describe('B4MC Jill Valentine data', () => {
+describe('B4M Jill Valentine data', () => {
   it('matches the printed card (70 Health, gates 4 / 7)', () => {
     expect(def(CH005)).toEqual(expect.objectContaining({
       id: CH005, name: 'Jill Valentine', type: 'character', set: 'custom', copies: 1,

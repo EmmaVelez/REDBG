@@ -121,7 +121,7 @@ export function resolveAllyExplore(
     weaponEffects: weaponDefs[i]?.weaponEffects,
     tags: weaponDefs[i]?.weaponTags,
   }));
-  const abilityDamage = passiveDamageBonus(targetAbilities, weaponDefs, 1, target.hand.length) +
+  const abilityDamage = passiveDamageBonus(targetAbilities, weaponDefs, 1, target.hand.length, target.agentWeaponType) +
     plusTagDamageIfAmmoAbove(targetAbilities, weaponDefs, target.turnAmmo) +
     exploreBonusIfFullHp(targetAbilities, target.hp, target.maxHp) +
     exploreDamagePerHealedCharacter(targetAbilities, (state.healedCharactersThisTurn ?? []).length) +

@@ -28,6 +28,8 @@ export type CardType =
   | "event"     // Mansion-only events
   | "skill"     // Mercenaries Skill System (SK-001..SK-030)
   | "location"  // Fan "Locations" line: GLOBAL / 1X / investment room cards
+  | "campaignSkill" // Back For More: Campaign Skill Cards (CS-001..CS-030)
+  | "b4mLocation"   // Back For More: chapter Location cards (LO-001..LO-024)
   | "counter";  // Unofficial Expansion: shared-supply counters (Poison)
 
 /** Zones a card instance can live in. */
@@ -64,6 +66,26 @@ export interface CardBonuses {
   readonly explores?: number;  // +X Explore
 }
 
+/** Back For More Assist (p.27): a card's alternate effect, usable only on
+ *  ANOTHER Player's turn to help the exploring Character. */
+export interface AssistEffect {
+  /** The only printed timing in the expansion is "when an Infected is
+   *  Revealed"; kept explicit so later printings can add windows. */
+  readonly when: 'infectedRevealed';
+  /** Cost paid from the user's Hand. */
+  readonly cost: 'trashSelf' | 'discardSelf';
+  readonly effect: AssistOutcome;
+}
+
+export type AssistOutcome =
+  /** AC-003 Assault or Assist: bottom the Infected if it is tougher than the
+   *  exploring Character. */
+  | { readonly kind: 'bottomRevealedIfTougher' }
+  /** AC-017 Last Stand: put the revealed Infected on top of the Mansion. */
+  | { readonly kind: 'topRevealedNoDamage' }
+  /** WE-016 Combat Gloves / WE-019 Crossbow: +Damage this explore. */
+  | { readonly kind: 'explorePlusDamage'; readonly amount: number };
+
 /** Static card definition (the card database entry). */
 export interface CardDef {
   /** Stable unique id matching the printed card number, e.g. "we-009". */
@@ -97,7 +119,7 @@ export interface CardDef {
   readonly ammoEffects?: readonly AmmoEffect[];
   /** Other cards this one needs in the def pool to function. `cardsForScenario`
    *  pulls these in even when the room only ticked this card. A fan card may
-   *  name an OFFICIAL card here (B4MC-CH-005 -> we-028 Stun Rod). */
+   *  name an OFFICIAL card here (B4M-CH-005 -> we-028 Stun Rod). */
   readonly dependencies?: readonly string[];
   /** Subset of `dependencies` that is needed ONLY as a definition. The card is
    *  pulled into the def pool but setup must not deal it as an ordinary card —
@@ -195,6 +217,15 @@ export interface CardDef {
   /** Machine-readable effect keys (see SkillEffect). */
   readonly skillEffects?: readonly SkillEffect[];
 
+  // -- Back For More: Campaign Skills + Assist --
+  /** Campaign Skill: printed Skill Point Cost. */
+  readonly skillPointCost?: number;
+  /** Campaign Skill: the shield badge a Character must reach before the
+   *  effect is active (checked against total attached Decorations). */
+  readonly decorationRequirement?: number;
+  /** Assist: an effect usable only on another Player's turn (B4M p.27). */
+  readonly assist?: AssistEffect;
+
   // -- counter (Unofficial Expansion) --
   /** Machine-readable effect keys (see CounterEffect). */
   readonly counterEffects?: readonly CounterEffect[];
@@ -277,8 +308,12 @@ export type WeaponEffect =
   // --- Fan "JP 2025" weapon set (CW-034..) ---
   | { readonly kind: "armedCoinFlipDefeatNextInfected" } // CW-034 Crossbow: the next Infected Revealed this turn is coin-flipped; heads = defeated + 1 Explore
   | { readonly kind: "payXpForFirstRevealedBuff" } // CW-035 Scoped Colt Anaconda: pay XP before Exploring; the first Infected Revealed gets +1 Decoration, +5 Health, +5 Damage per XP
-  | { readonly kind: "holdInsteadOfUseThisTurn" } // B4M-WE-001 Remote Bomb: put it into the Play Area unused; it survives the end of the turn and must be used next turn
-  | { readonly kind: "onDefeatDrawCardAtEndOfTurn"; readonly count: number } // B4M-WE-002 Albert 01-R: Defeat an Infected with it -> draw N extra cards at end of turn
+  | { readonly kind: "holdInsteadOfUseThisTurn" } // B4M-WE-025 Remote Bomb: put it into the Play Area unused; it survives the end of the turn and must be used next turn
+  | { readonly kind: "onDefeatDrawCardAtEndOfTurn"; readonly count: number } // B4M-WE-008P Albert 01-R: Defeat an Infected with it -> draw N extra cards at end of turn
+  // --- B4M weapons still needing bespoke handling ---
+  | { readonly kind: "plusDamageIfMultiplePistols"; readonly amount: number } // B4M-WE-006 Wing Shooter: +N while using more than one Pistol
+  | { readonly kind: "buffOtherWeaponsByTagThisTurn"; readonly tag: WeaponTag; readonly amount: number } // B4M-WE-009/010: other "Knife"/"Explosive" Weapons get +N this turn
+  | { readonly kind: "onDefeatGainGoldThisTurn"; readonly amount: number } // B4M-WE-008 Assault Rifle FST: Defeat 1+ Infected -> +N Gold this turn
 export type InfectedEffect =
   | { readonly kind: "shuffleBackIfNotDefeated" }                            // Uroboros Aheri
   | { readonly kind: "skipNextTurnOfAPlayerOnDefeat" }                       // Executioner: on defeat, attacker chooses a player (Prompt) who skips their next turn
@@ -466,6 +501,12 @@ export type ActionEffect =
   | { readonly kind: "discardSelfFromPlayForWeaponFromDiscard" } // CAC-016 Take Them Down!: discard this Action from the Play Area -> move 1 Weapon from Discard to Hand
   | { readonly kind: "endOfTurnPeekAndGiveHand" } // CAC-013 From Bad to Worse: at end of turn, look at another Player's Hand, they Discard 1, this card goes into their Hand
   | { readonly kind: "trashHandAndDiscardForMarketCard" } // CAC-003 Change of Outfit: trash 1 from hand + 1 from discard, gain a Resource Area card up to the combined cost
+  // --- B4M actions still needing bespoke handling ---
+  | { readonly kind: "trashHandThenOptionalShufflePile" } // AC-002 Fateful Encounter: trash 1 from hand, then may shuffle a Resource Pile
+  | { readonly kind: "trashHandGainActionIfCostAboveZero" } // AC-007 Destroy The Evidence: trash 1 from hand; +1 Action if it cost more than 0
+  | { readonly kind: "gainActionAndExploreMustUseAll" } // AC-011 High-Speed Chase: +1 Action and +1 Explore, then must use all Explores
+  | { readonly kind: "moveOtherPlayerDiscardToInventoryTop" } // AC-012 Pursue And Evade: move 1 card from another Player's discard to the top of their Inventory (once per turn)
+  | { readonly kind: "hunnigansResearch" } // AC-006 Hunnigan's Research: 3-way choice (peek Inventory / end-of-turn Mansion peek / shuffle a pile)
 
 /**
  * Fan "Locations" line effects.
@@ -843,7 +884,7 @@ export type CharacterAbility =
   | { readonly kind: "revealInventoryTopForAction"; readonly level: 1 | 2 } // CU-001 Ricardo Irving L1: reveal the top of your Inventory; an Action there moves to your hand
   | { readonly kind: "damageReductionAndGiveDamage"; readonly threshold: number; readonly reduction: number; readonly give: number; readonly level: 1 | 2 } // CU-001 Ricardo Irving L2
   | { readonly kind: "weaponTagPlusDamagePerInfectedBattled"; readonly tag: WeaponTag; readonly amount: number; readonly level: 1 | 2 } // CU-002 Parker Luciani L2: each Shotgun +amount per Infected battled
-  | { readonly kind: "gainMarketWeaponWithTagDuringTurn"; readonly tag: WeaponTag; readonly damageBonus?: number; readonly level: 1 | 2 } // CU-003 Quint Cetcham L1 / B4MC-CH-019 Jake Muller L1: during your turn, may gain 1 weapon with that tag from a market pile top; `damageBonus` (Jake) also gives your Weapons +N Damage this turn
+  | { readonly kind: "gainMarketWeaponWithTagDuringTurn"; readonly tag: WeaponTag; readonly damageBonus?: number; readonly level: 1 | 2 } // CU-003 Quint Cetcham L1 / B4M-CH-003 Jake Muller L1: during your turn, may gain 1 weapon with that tag from a market pile top; `damageBonus` (Jake) also gives your Weapons +N Damage this turn
   | { readonly kind: "peekHandDiscardChosenCard"; readonly level: 1 | 2 } // CU-003 Quint Cetcham L2: during your turn, look at another Player's Hand and Discard a card you choose
   // --- Fan characters (LK-001..) ---
   | { readonly kind: "plusDamagePerPistolUsed"; readonly amount: number; readonly threshold: number; readonly level: 1 | 2 } // LK-001 Leon L1: +amount per pistol when using threshold+ pistols
@@ -881,17 +922,17 @@ export type CharacterAbility =
   // --- Fan characters (CH-000..) ---
   | { readonly kind: "turnStartPlusExploreRequiresTwoExplores"; readonly level: 1 | 2 } // CH-000 Rachael Foley L1: turn-start choice of +1 Explore, owing 2 Explores this turn
   | { readonly kind: "exploreDamageIfNoPartnerLowHp"; readonly amount: number; readonly hpThreshold: number; readonly level: 1 | 2 } // CH-000 Rachael Foley L2: on Explore, +amount damage this turn when she has no Partner and Health <= hpThreshold
-  // --- Fan characters (B4MC-CH-007..009: Chris Redfield prints) ---
-  | { readonly kind: "infectedDamageReductionOncePerRoundGainAmmo"; readonly amount: number; readonly level: 1 | 2 } // B4MC-CH-007 Chris L1: once per round, the first Infected Damage he takes on his turn is lowered by amount; he gains one "Ammo x10"
-  | { readonly kind: "drawCardOnTrashOncePerTurn"; readonly level: 1 | 2 } // B4MC-CH-007 Chris L2: once during your turn, when you Trash a card, get +1 card
-  | { readonly kind: "turnDamageIfInfectedDealtDamageThisRound"; readonly amount: number; readonly downedAmount: number; readonly level: 1 | 2 } // B4MC-CH-008 Chris L1: +amount Damage this turn once an Infected has dealt Damage this round; +downedAmount instead while a Character is face down
-  | { readonly kind: "notDefeatedInfectedToMansionTopOncePerRound"; readonly level: 1 | 2 } // B4MC-CH-008 Chris L2: once per round, an Infected that is not Defeated on his turn goes on top of the Mansion
-  | { readonly kind: "turnStartPlusExploreRequiresTwoExploresAndDamage"; readonly amount: number; readonly level: 1 | 2 } // B4MC-CH-009 Chris: turn-start choice of +1 Explore and +amount Damage, owing 2 Explores this turn
-  // --- Fan characters (B4MC-CH-004..006, Sherry Birkin) ---
-  | { readonly kind: "damagePerCharacterHealedThisTurn"; readonly amount: number; readonly level: 1 | 2 } // B4MC-CH-004 L2: +amount Damage per Character healed this turn
-  | { readonly kind: "stunRodCharge"; readonly amount: number; readonly level: 1 | 2 } // B4MC-CH-005 L1: pay 1 Action; this turn her Stun Rod explores get +amount Damage
-  | { readonly kind: "exploreBonusIfFullHp"; readonly amount: number; readonly level: 1 | 2 } // B4MC-CH-005 L2: on Explore, +amount Damage this turn while she is at full Health
-  | { readonly kind: "healAtTurnStartOrElseDamageThisTurn"; readonly heal: number; readonly amount: number; readonly level: 1 | 2 } // B4MC-CH-006 L1: heal at turn start, or +amount Damage if already full
+  // --- Fan characters (B4M-CH-007..009: Chris Redfield prints) ---
+  | { readonly kind: "infectedDamageReductionOncePerRoundGainAmmo"; readonly amount: number; readonly level: 1 | 2 } // B4M-CH-007 Chris L1: once per round, the first Infected Damage he takes on his turn is lowered by amount; he gains one "Ammo x10"
+  | { readonly kind: "drawCardOnTrashOncePerTurn"; readonly level: 1 | 2 } // B4M-CH-007 Chris L2: once during your turn, when you Trash a card, get +1 card
+  | { readonly kind: "turnDamageIfInfectedDealtDamageThisRound"; readonly amount: number; readonly downedAmount: number; readonly level: 1 | 2 } // B4M-CH-008 Chris L1: +amount Damage this turn once an Infected has dealt Damage this round; +downedAmount instead while a Character is face down
+  | { readonly kind: "notDefeatedInfectedToMansionTopOncePerRound"; readonly level: 1 | 2 } // B4M-CH-008 Chris L2: once per round, an Infected that is not Defeated on his turn goes on top of the Mansion
+  | { readonly kind: "turnStartPlusExploreRequiresTwoExploresAndDamage"; readonly amount: number; readonly level: 1 | 2 } // B4M-CH-009 Chris: turn-start choice of +1 Explore and +amount Damage, owing 2 Explores this turn
+  // --- Fan characters (B4M-CH-004..006, Sherry Birkin) ---
+  | { readonly kind: "damagePerCharacterHealedThisTurn"; readonly amount: number; readonly level: 1 | 2 } // B4M-CH-004 L2: +amount Damage per Character healed this turn
+  | { readonly kind: "stunRodCharge"; readonly amount: number; readonly level: 1 | 2 } // B4M-CH-005 L1: pay 1 Action; this turn her Stun Rod explores get +amount Damage
+  | { readonly kind: "exploreBonusIfFullHp"; readonly amount: number; readonly level: 1 | 2 } // B4M-CH-005 L2: on Explore, +amount Damage this turn while she is at full Health
+  | { readonly kind: "healAtTurnStartOrElseDamageThisTurn"; readonly heal: number; readonly amount: number; readonly level: 1 | 2 } // B4M-CH-006 L1: heal at turn start, or +amount Damage if already full
   // --- Official custom print ch-005q (Jill Valentine, tactical costume) ---
   | { readonly kind: "plusDamagePerActionDiscardedThisTurn"; readonly amount: number; readonly level: 1 | 2 } // ch-005q L1: +amount Damage per Action card SHE discards this turn (played ones don't count)
   | { readonly kind: "endOfTurnKeepUpToAndDrawTo"; readonly keep: number; readonly handSize: number; readonly level: 1 | 2 } // ch-005q L2: end of turn keep up to N hand cards, draw back to hand size
@@ -905,23 +946,23 @@ export type CharacterAbility =
   /** CH-017 L2: once per round, when an Infected with 50+ Health is
    *  revealed, may discard a card for +amount Damage this turn. */
   | { readonly kind: "revealHighHpDiscardForDamage"; readonly amount: number; readonly threshold: number; readonly level: 1 | 2 }
-  /** b4mc-ch-021 Piers Nivans L1: once per round, when an Infected is
+  /** b4m-ch-011 Piers Nivans L1: once per round, when an Infected is
    *  revealed, may discard a Weapon from hand for +amount Damage this turn. */
   | { readonly kind: "revealDiscardWeaponForDamage"; readonly amount: number; readonly level: 1 | 2 }
   /** CH-018: during your turn, if her Health is at most `hpThreshold`,
    *  you may get +1 card (once per turn). */
   | { readonly kind: "drawOncePerTurnIfHpAtMost"; readonly hpThreshold: number; readonly level: 1 | 2 }
-  /** b4mc-ch-021 Piers Nivans L2: during your turn, while your Inventory has
+  /** b4m-ch-011 Piers Nivans L2: during your turn, while your Inventory has
    *  at least `count` cards, you may get +1 card (once per turn). */
   | { readonly kind: "drawOncePerTurnIfInventoryAtLeast"; readonly count: number; readonly level: 1 | 2 }
-  /** b4mc-ch-022 Piers Nivans L1: at the end of your turn, look at the top
+  /** b4m-ch-010 Piers Nivans L1: at the end of your turn, look at the top
    *  `count` cards of the Mansion (only the top card when there are at most
    *  `smallPlayerCount` Players). */
   | { readonly kind: "endOfTurnLookAtMansionTop"; readonly count: number; readonly smallPlayerCount: number; readonly level: 1 | 2 }
-  /** b4mc-ch-023 Jake Muller L1: during your turn, spend 1 Action to get
+  /** b4m-ch-002 Jake Muller L1: during your turn, spend 1 Action to get
    *  +1 card and give another Player +1 Action at the start of their next turn. */
   | { readonly kind: "spendActionDrawOneAndGrantActionNextTurn"; readonly level: 1 | 2 }
-  /** b4mc-ch-023 Jake Muller L2: during your turn, move 1 "Melee" Weapon from
+  /** b4m-ch-002 Jake Muller L2: during your turn, move 1 "Melee" Weapon from
    *  your Discard Pile to your Hand (once per turn). */
   | { readonly kind: "meleeWeaponFromDiscardToHand"; readonly level: 1 | 2 }
   /** CH-016 L2: when you Defeat an Infected, choose a Player; they get +1 card. */
@@ -978,9 +1019,9 @@ export type CharacterAbility =
   | { readonly kind: "buyOnHerbGain"; readonly level: 1 | 2 }
   /** PR-008 L2: at turn start, if at full Health, +`amount` Damage this turn. */
   | { readonly kind: "fullHpDamageBonusAtTurnStart"; readonly amount: number; readonly level: 1 | 2 }
-  /** b4mc-ch-020 Piers Nivans L1: Ammunition cards cost `amount` less to Buy. */
+  /** b4m-ch-012 Piers Nivans L1: Ammunition cards cost `amount` less to Buy. */
   | { readonly kind: "ammoBuyCostReduction"; readonly amount: number; readonly level: 1 | 2 }
-  /** b4mc-ch-020 Piers Nivans L1: during your turn, when you Buy Ammunition,
+  /** b4m-ch-012 Piers Nivans L1: during your turn, when you Buy Ammunition,
    *  get +1 Buy this turn (the printed "can" is always taken — there is no
    *  downside). Applies to every purchase path, including the Bar's XP buy. */
   | { readonly kind: "buyOnAmmoBuy"; readonly level: 1 | 2 }
@@ -1003,6 +1044,46 @@ export type CharacterAbility =
   /** ch-006a / ch-006b Aya Brea L2: once per turn, on your turn, use ONE legal
    *  manual ability belonging to ANOTHER character on the table. */
   | { readonly kind: "useAnotherCharactersAbility"; readonly level: 1 | 2 }
+  // --- Back For More character prints (CH-001/013/014/019..023) ---
+  /** b4m-ch-001 Jake L2: while exploring with a Weapon whose printed Ammo
+   *  Requirement is 0, Jake deals +`amount` Damage this turn. */
+  | { readonly kind: "exploreBonusIfZeroAmmoWeapon"; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-001 Jake L1: once per turn before exploring, another Player may
+   *  discard a card with a Gold Bonus icon; if they do, Jake deals +`amount`
+   *  Damage this turn. */
+  | { readonly kind: "jakeGoldDiscardForDamage"; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-013 Leon L2: exploring with `threshold`+ "Pistol" Weapons lowers
+   *  the total Ammo Requirement by `ammoDiscount` and deals +`amount` Damage. */
+  | { readonly kind: "pistolsExploreAmmoDiscountAndDamage"; readonly threshold: number; readonly ammoDiscount: number; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-014 Leon L1: when you gain an Item or Ammunition, you may put it on
+   *  top of another Player's Inventory instead of into your Discard Pile. */
+  | { readonly kind: "gainItemOrAmmoToOtherInventoryOnGain"; readonly level: 1 | 2 }
+  /** b4m-ch-014 Leon L2: once per round, an Infected Damage he takes is lowered
+   *  by `amount`; in that case Leon takes `selfDamage` Damage. */
+  | { readonly kind: "infectedDamageReductionOncePerRoundSelfDamage"; readonly amount: number; readonly selfDamage: number; readonly level: 1 | 2 }
+  /** b4m-ch-019 Ada L1: when Ada's Maximum Health would be reduced by 20,
+   *  reduce it by 10 instead (the downed/recovery path). */
+  | { readonly kind: "halveMaxHpReduction"; readonly level: 1 | 2 }
+  /** b4m-ch-019 Ada L2: once per turn while at full Health, give "Bow" Weapons
+   *  +`amount` Damage this turn and peek the top of the Mansion. */
+  | { readonly kind: "fullHpBowBuffAndMansionPeek"; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-020 Ada L1: once per turn, look at the top card of any Player's
+   *  Inventory and discard it. */
+  | { readonly kind: "peekAnyInventoryTopDiscard"; readonly level: 1 | 2 }
+  /** b4m-ch-020 Ada L2: at turn start, if Health is at most `hpThreshold`,
+   *  draw `cards` and deal +`amount` Damage this turn. */
+  | { readonly kind: "turnStartCardsAndDamageIfHpAtMost"; readonly hpThreshold: number; readonly cards: number; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-021 Ada: name a card type and reveal the top of the Inventory;
+   *  at L2 a match is drawn and grants +1 Buy this turn. */
+  | { readonly kind: "nameTypeRevealInventoryTopBuy"; readonly level: 1 | 2 }
+  /** b4m-ch-022 Agent L1: cards of the chosen type cost `amount` less to buy. */
+  | { readonly kind: "chosenCardTypeBuyDiscount"; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-022 Agent L2: exploring with a "Knife" and the chosen Weapon type
+   *  deals +`amount` Damage this turn. */
+  | { readonly kind: "knifeAndChosenWeaponTypeBonus"; readonly amount: number; readonly level: 1 | 2 }
+  /** b4m-ch-023 Carla L1: when she would Defeat an Infected, she may remove it
+   *  from the game instead and deal `amount` Damage to any Character. */
+  | { readonly kind: "removeDefeatedInfectedFromGameForDamage"; readonly amount: number; readonly level: 1 | 2 }
 
 
 // ---------------------------------------------------------------------------
@@ -1068,6 +1149,10 @@ export interface PlayerState {
     /** Highest tier unlocked: 0 = below L1 gate, 1 = L1, 2 = L2 (per-card gates). */
     readonly level: 0 | 1 | 2;
 
+  /** Back For More Campaign Skills purchased for this seat (CS-* card ids).
+   *  They stay attached across the campaign's Chapters. */
+  readonly campaignSkills?: readonly string[];
+
   /** Per-turn resource pools (reset at turn start; granted by played cards). */
   readonly turnAmmo: number;
   readonly turnGold: number;
@@ -1076,8 +1161,24 @@ export interface PlayerState {
   readonly exploresLeft: number;
   /** Temporary per-turn combat bonus (Deadly Aim etc.). */
   readonly weaponDamageBonusThisTurn: number;
+  /** B4M-AC-012: turn number on which this Player played "Pursue And Evade". */
+  readonly b4mPursueUsedTurn?: number;
+  /** B4M-AC-006: this Player chose the end-of-turn Mansion peek on `turnNumber`. */
+  readonly b4mEndOfTurnMansionPeekTurn?: number;
+  /** B4M-WE-008: turn number on which this Player already took the on-Defeat Gold. */
+  readonly b4mOnDefeatGoldTurn?: number;
+  /** B4M CS-007 Defense Lv.1: turn number in which the first-damage -10 was used. */
+  readonly b4mDefenseUsedTurn?: number;
+  /** B4M CS-020 Pharmacist: turn number in which an Item healed this Character. */
+  readonly b4mItemHealedTurn?: number;
+  /** B4M CS-004 Breakout: the once-per-game "flip face down" has been used. */
+  readonly b4mBreakoutUsed?: boolean;
   /** AC-000 Martial Arts: +10 damage to Knife/Melee weapons this turn (option 1). */
   readonly knifeMeleeDamageBonusThisTurn?: number;
+  /** b4m-ch-022 Agent L1: card type chosen when he became Level 1. */
+  readonly agentCardType?: string;
+  /** b4m-ch-022 Agent L2: Weapon type chosen when he became Level 2. */
+  readonly agentWeaponType?: string;
   /** AC-003 Tactical Advance: chosen weapon type for bonus damage this turn. */
   readonly tacticalAdvanceType?: string;
   /** AC-003 Tactical Advance: bonus damage amount for chosen type. */
@@ -1106,7 +1207,7 @@ export interface PlayerState {
    *  their WHOLE Explore pool on their next turn. Consumed at that turn's
    *  start, where it becomes `exploresRequiredThisTurn = exploresLeft`. */
   readonly mustUseAllExploresNextTurn?: boolean;
-  /** B4MC Chris cards: once-per-round ability keys already used this
+  /** B4M Chris cards: once-per-round ability keys already used this
    *  round. Cleared for every seat when the turn circles back to the
    *  first living player (a new round). */
   /** Once-per-round / once-per-turn latches. A number value means
@@ -1125,9 +1226,13 @@ export interface PlayerState {
   /** PR-002 Jill: set when she skips a turn; her NEXT turn start grants the
    *  super-turn bonuses (+5 cards, +1 Buy/Action/Explore) and clears it. */
   readonly skipRewardPending?: boolean;
-  /** b4mc-ch-023 Jake L1: +N Actions granted by another player at the start
+  /** b4m-ch-002 Jake L1: +N Actions granted by another player at the start
    *  of this seat's next turn. Consumed by startTurn. */
   readonly bonusActionsAtTurnStart?: number;
+  /** LO-009 Tower Blocks: +N Gold granted at the start of this seat's next
+   *  turn (10 per Civilian rescued when the Location was replaced). Consumed
+   *  by startTurn. */
+  readonly bonusGoldAtTurnStart?: number;
 
   /** Instance ids of defeated Infected attached under the Character (trophies). */
   readonly attached: readonly string[];
@@ -1224,7 +1329,7 @@ export interface PlayerState {
   /** Weapons that will be Trashed at the end of this turn (Custom Standard
    *  Sidearm, Reliable Blade). */
   readonly trashAtEndOfTurn?: readonly string[];
-  /** B4M-WE-001 Remote Bomb: instance ids put into the Play Area unused, mapped
+  /** B4M-WE-025 Remote Bomb: instance ids put into the Play Area unused, mapped
    *  to the turn number they were held on. They are NOT discarded at the end
    *  of that turn and must be used in an Explore on the following turn. */
   readonly heldWeaponTurns?: Readonly<Record<string, number>>;
@@ -1241,7 +1346,7 @@ export interface PlayerState {
   /** CAC-004 Resupply: the next Item gain routes to Hand this turn. */
   readonly nextItemToHand?: boolean;
   /** Reveal-time damage bonus armed for this explore (CH-017 L2 Helena and
-   *  b4mc-ch-021 Piers: discard at reveal for +10). -1 means "offered,
+   *  b4m-ch-011 Piers: discard at reveal for +10). -1 means "offered,
    *  awaiting an answer"; reset at turn start. */
   readonly helenaRevealBonus?: number;
   /** CH-023 David King L2: true while his Discard-Pile Knife window is open or
@@ -1271,7 +1376,7 @@ export interface PlayerState {
    *  copies this seat DECLINED to recycle at the end of this turn. Without it
    *  the end-of-turn prompt re-offers the same card forever. */
   readonly recallDeclined?: readonly string[];
-  /** B4MC-CH-005 L1: the "pay 1 Action to charge" Stun Rod effect is active for
+  /** B4M-CH-005 L1: the "pay 1 Action to charge" Stun Rod effect is active for
    *  the rest of this turn (her Stun Rod explores get +10 Damage). */
   readonly stunRodCharged?: boolean;
   /** CAC-015 This Shit Ends Now!: while set, Weapons GAINED this turn go into
@@ -1294,6 +1399,34 @@ export interface PlayerState {
    *  Resource Area gain. `handId` comes from the hand, `discardId` from the
    *  Discard Pile. */
   readonly pendingChangeOfOutfit?: { readonly handId: string; readonly discardId: string };
+  /** Back For More Assist (WE-016 Combat Gloves / WE-019 Crossbow): extra
+   *  Damage granted to THIS Explore by another Player's Assist. Consumed and
+   *  cleared when the parked Explore completes. */
+  readonly b4mAssistBonusDamage?: number;
+  /** Back For More Assist: true while the Assist window is open (or its
+   *  answer is re-dispatching the parked Explore), so the window cannot open
+   *  again for the same Explore. */
+  readonly b4mAssistPending?: boolean;
+  /** CS-029 Team Up: the Round number in which the seat already drew its free
+   *  card for using an Assist (undefined = not yet this game). */
+  readonly b4mAssistDrawRound?: number;
+  /** LO-004 Crash Site: true while the Explosive reaction window is open (or
+   *  its answer is re-dispatching the parked Explore). */
+  readonly b4mExplosivePending?: boolean;
+  /** LO-019 Tall Oaks - Crypt: true while the pre-reveal guess window is open
+   *  (or its answer is re-dispatching the parked Explore). */
+  readonly b4mGuessPending?: boolean;
+  /** LO-019: the number the Player guessed for the Explore currently being
+   *  resolved (consumed by the post-action guess check). */
+  readonly b4mPendingGuess?: number;
+  /** Back For More Co-Op allocation: the revealed indices the exploring
+   *  Player chose to Defeat with the pooled Damage. Set by the prompt answer
+   *  and consumed by the re-dispatched Explore. */
+  readonly b4mAllocationChoice?: readonly number[];
+  /** Back For More Co-Op allocation: true while the prompt answer is
+   *  re-dispatching the parked Explore, so neither the allocation prompt nor
+   *  the Assist window opens again for the same Explore. */
+  readonly b4mAllocationPending?: boolean;
   /** LOC-002 Arklay Laboratory: its "+10 damage per card gained this turn on
    *  the first explore" is armed once the ammo is actually gained. Cleared at
    *  turn start and after the explore that consumes it. */
@@ -1394,6 +1527,172 @@ export interface SkillDraftState {
   readonly keepTarget: number;
 }
 
+// ---------------------------------------------------------------------------
+// Back For More: Co-Op Campaign state
+// ---------------------------------------------------------------------------
+
+/** Co-Op Story Mode round tracker (B4M p.26). */
+export interface B4mRoundState {
+  /** 1-based Round number. */
+  readonly number: number;
+  /** First N Rounds allow skipping Explore (2; 4 in Easy Mode). */
+  readonly safeRounds: number;
+  /** Round from which every Player must Explore at least once (safeRounds + 1). */
+  readonly mandatoryFrom: number;
+  /** Seats that have Explored this Round. */
+  readonly exploredThisTurn: readonly number[];
+  /** turnNumber that started this Round (used to detect the wrap-around). */
+  readonly startTurnNumber: number;
+}
+
+/** The split Mansion structure from B4M p.28. `mansionDeck` stays the flat,
+ *  authoritative top-to-bottom list; this records the chapter structure and
+ *  the side/removed cards around it. */
+export interface B4mMansionState {
+  readonly phase: 'partA' | 'locationB' | 'partB' | 'finalBattle';
+  /** Instance id of the face-up Location A (registered in `cards`). */
+  readonly locationA?: string;
+  /** Instance id of the still face-down Location B (until it is revealed). */
+  readonly locationB?: string;
+  /** Side cards live outside the Mansion until an effect asks for them. */
+  readonly side: readonly string[];
+  /** LO-006 "remove the Mansion from the game". */
+  readonly removedMansion?: boolean;
+}
+
+/** The Location card currently face up next to the Mansion. */
+export interface B4mActiveLocationState {
+  readonly instanceId: string;
+  readonly cardId: string;
+  /** Location counters (Flood / Corrupted / …) keyed by counter name. */
+  readonly counters: Readonly<Record<string, number>>;
+}
+
+/** One card in the Countdown Area (B4M p.29). */
+export interface B4mCountdownEntry {
+  readonly instanceId: string;
+  readonly cardId: string;
+  readonly timeCounters: number;
+  /** Damage already marked on the card; persists between turns. */
+  readonly damage: number;
+  /** True once its Time Counters hit 0 and it joined a battle. */
+  readonly revealed: boolean;
+  /** Final Battle BOSSes return to the Countdown Area when not Defeated;
+   *  this remembers how many Time Counters the previous return used (LO-006
+   *  puts Ustanak back with one fewer each time). */
+  readonly returnCounters?: number;
+}
+
+/** One Mercenary Mode team (B4M p.24-25). */
+export interface B4mMercenaryTeam {
+  /** Seats on this team, in seat order. */
+  readonly seats: readonly number[];
+  /** Instance ids of the cards sitting in this Team's Combo Pile. */
+  readonly comboPile: readonly string[];
+  /** Accumulated Combo score (Σ printed Decorations × card count per Round). */
+  readonly score: number;
+  /** Did this Team Defeat at least one Infected during the current Round? */
+  readonly defeatedThisRound: boolean;
+}
+
+/** Mercenary Mode tracker: teams, Combo Piles and the shared turn pool. */
+export interface B4mMercenaryState {
+  readonly teams: readonly B4mMercenaryTeam[];
+  /** Turns left in the shared pool (7 × Players, or 15 solo). */
+  readonly turnsRemaining: number;
+  /** Turns the table started with (before Time Bonus cards). */
+  readonly initialTurns: number;
+  /** Extra turns granted by Time Bonus cards (informational). */
+  readonly bonusTurns: number;
+}
+
+/** Civilian tokens created by LO-009 / LO-014. */
+export interface B4mCivilianState {
+  readonly locationInstanceId: string;
+  readonly hp: number;
+  readonly rescued: boolean;
+  readonly sourceCardId: string;
+}
+
+/**
+ * Back For More ASSIST window (B4M p.27). An Explore is parked before it
+ * spends anything, because another Player may use an ASSIST card when the
+ * first Infected is Revealed. `queue` holds the other seats still to be
+ * offered, in seat order; eligible cards are the front seat's Assist cards.
+ */
+/** LO-004 Crash Site: when a Character Explores, one other Player may discard
+ *  a hand card and remove an Explosive in the Resource Area from the game to
+ *  make the explorer take 10 Damage and deal +10 Damage this turn. */
+export interface B4mExplosiveAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+  /** Other seats still to be offered, in seat order. */
+  readonly queue: readonly number[];
+}
+
+/** LO-019 Tall Oaks - Crypt: the Explore is parked while the exploring Player
+ *  guesses the total Decorations of the card(s) about to be Revealed. */
+export interface B4mGuessAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+}
+
+export interface B4mAssistAsk {
+  /** The seat whose turn / Explore this is (the Assist user must be another). */
+  readonly exploreSeat: number;
+  /** The parked Explore action, re-dispatched once every seat has answered. */
+  readonly action: Extract<Action, { type: 'explore' }>;
+  /** The Mansion Infected that triggered the window (still on top / undrawn). */
+  readonly infectedInstanceId: string;
+  /** Other seats still to be offered, in seat order. */
+  readonly queue: readonly number[];
+  /** Accumulated +Damage from accepted WE-016 / WE-019 Assists. */
+  readonly bonusDamage: number;
+}
+
+/** One revealed Infected in the Back For More Co-Op allocation prompt. */
+export interface B4mAllocationChoiceTarget {
+  readonly index: number;
+  readonly cardId: string;
+  readonly hp: number;
+  readonly attack: number;
+  readonly cannotDefeat: boolean;
+  readonly splashDefeated: boolean;
+}
+
+/**
+ * Transient result of the throwaway "preview" Explore that computes the
+ * allocation choices before the real Explore runs. Never persisted: the
+ * engine strips it from the state it returns.
+ */
+export interface B4mAllocationPreview {
+  readonly needed: boolean;
+  readonly damage: number;
+  readonly targets: readonly B4mAllocationChoiceTarget[];
+  /** Feasible Defeat sets (revealed indices), best first; `[]` = Defeat none. */
+  readonly options: readonly (readonly number[])[];
+}
+
+/** One selectable allocation in the Co-Op multiple-Infected prompt. */
+export interface B4mAllocationChoice {
+  readonly label: string;
+  readonly indices: readonly number[];
+}
+
+/**
+ * Back For More Co-Op multiple-Infected allocation (B4M p.26). The pooled
+ * Damage can Defeat only some of the revealed Infected, so the exploring
+ * Player chooses which ones; the parked Explore is then re-dispatched with
+ * `PlayerState.b4mAllocationChoice` set.
+ */
+export interface B4mAllocationAsk {
+  /** The seat whose Explore is parked (it answers the prompt). */
+  readonly exploreSeat: number;
+  /** The parked Explore action, re-dispatched once the choice is made. */
+  readonly action: Extract<Action, { type: 'explore' }>;
+  readonly choices: readonly B4mAllocationChoice[];
+}
+
 export interface GameState {
   /** Bumped on every applied action; used for sync/optimistic UI. */
   readonly version: number;
@@ -1489,12 +1788,12 @@ export interface GameState {
    *  Cleared at turn start. */
   readonly usedStartOfTurnAbilities?: Readonly<Record<string, boolean>>;
 
-  /** B4MC CH-008 Chris L1: an Infected has dealt Damage since the round
+  /** B4M CH-008 Chris L1: an Infected has dealt Damage since the round
    *  began (the turn circled back to the first living player). Cleared at
    *  each new round. */
   readonly infectedDamageThisRound?: boolean;
 
-  /** B4MC-CH-004 L2: the Characters healed so far THIS turn, keyed
+  /** B4M-CH-004 L2: the Characters healed so far THIS turn, keyed
    *  `<seat>:<main|partner>` so a Character healed twice still counts once.
    *  Tracked by diffing Health before/after an action and at turn start.
    *  Cleared at turn start. */
@@ -1534,11 +1833,11 @@ export interface GameState {
 
   /** Winner seat(s) once phase === "gameOver". */
   readonly winners: readonly number[];
-  readonly endReason?: "uroborosDefeated" | "allPlayersDead" | "allInfected" | "sherryLastAlive";
+  readonly endReason?: "uroborosDefeated" | "allPlayersDead" | "allInfected" | "sherryLastAlive" | "scenarioInfectedDefeated" | "coopBossDefeated" | "coopPermanentDefeat" | "mercenaryScore";
 
   /** Reactive trash window (AC-018, Jill L2, AC-042): pending off-turn reaction. */
   readonly reactiveTrashWindow?: {
-    readonly kind: 'uroborosInjection' | 'jillFlashGrenade' | 'fightOrFlight' | 'cw013SelfDamage';
+    readonly kind: 'uroborosInjection' | 'jillFlashGrenade' | 'fightOrFlight' | 'cw013SelfDamage' | 'b4mBreakout';
     readonly triggeringSeat: number;
     readonly revealedInstanceId: string;
   };
@@ -1618,6 +1917,65 @@ export interface GameState {
   readonly skillDeck?: readonly string[];
   /** Mercenaries: the opening draft in progress (phase === "skillDraft"). */
   readonly skillDraft?: SkillDraftState;
+
+  // -- Back For More: Co-Op campaign --------------------------------------
+  /** Present only for Back For More scenarios. Round/safe-round tracking. */
+  readonly b4mRound?: B4mRoundState;
+  /** The split Mansion structure + Side pile. */
+  readonly b4mMansion?: B4mMansionState;
+  /** The Location card currently face up next to the Mansion. */
+  readonly b4mActiveLocation?: B4mActiveLocationState;
+  /** Countdown Area cards, top = index 0. */
+  readonly b4mCountdown?: readonly B4mCountdownEntry[];
+  /** Civilian tokens created by Location cards. */
+  readonly b4mCivilians?: readonly B4mCivilianState[];
+  /** Mercenary Mode teams / Combo Piles / turn pool. */
+  readonly b4mMercenary?: B4mMercenaryState;
+  /** A Location's "all Players lose the Game" clause fired (LO-003/017/019
+   *  Key Item thresholds). Checked by `checkWinBase`. */
+  readonly b4mForcedLoss?: boolean;
+  /** LO-023 Aircraft Carrier: the two groups fixed at setup. Assist effects
+   *  cannot cross group boundaries. */
+  readonly b4mGroups?: readonly (readonly number[])[];
+  /** Campaign points banked by each seat (Skills bought between Chapters). */
+  readonly b4mCampaignPoints?: Readonly<Record<number, number>>;
+  /** True while the current chapter is in Easy Mode (4 safe Rounds). */
+  readonly b4mEasyMode?: boolean;
+  /** Cards removed by Location / Side effects for the rest of the chapter. */
+  readonly b4mRemoved?: readonly string[];
+  /** Set once a Chapter 3 Location has summoned its Final Battle BOSS, so the
+   *  trigger cannot fire twice. */
+  readonly b4mLocationBossSpawned?: string;
+  /** LO-015 Family Catacombs: Zombies get +10 Damage until this turn number
+   *  (exclusive). Set by a not-Defeated Shrieker. */
+  readonly b4mZombieAttackBonusUntilTurn?: number;
+  /** Back For More ASSIST window: an Explore parked awaiting another
+   *  Player's `when: 'infectedRevealed'` Assist (B4M p.27). */
+  readonly b4mAssistAsk?: B4mAssistAsk;
+  /** LO-004 Crash Site: the Explore parked awaiting another Player's optional
+   *  Explosive reaction. */
+  readonly b4mExplosiveAsk?: B4mExplosiveAsk;
+  /** LO-004 Crash Site: the turn number that already used the once-per-turn
+   *  reaction. */
+  readonly b4mExplosiveUsedTurn?: number;
+  /** LO-019 Tall Oaks - Crypt: the Explore parked while the exploring Player
+   *  guesses the Decorations of the reveal. */
+  readonly b4mGuessAsk?: B4mGuessAsk;
+  /** LO-019: every guess since the previously Revealed Event was correct. */
+  readonly b4mGuessAllCorrect?: boolean;
+  /** LO-002 / LO-017: the Round number in which a Player last shuffled a
+   *  Resource Pile (once per Round). */
+  readonly b4mPileShuffledRound?: number;
+  /** Back For More Co-Op allocation prompt: the Explore is parked until the
+   *  exploring Player chooses which revealed Infected the pooled Damage
+   *  Defeats (B4M p.26). */
+  readonly b4mAllocationAsk?: B4mAllocationAsk;
+  /** Transient: set only on the throwaway state passed to the preview run of
+   *  an Explore, so it stops at the allocation point instead of resolving. */
+  readonly b4mAllocationPreviewMode?: boolean;
+  /** Transient: the preview run's allocation data, read and discarded by the
+   *  caller. Never persisted. */
+  readonly b4mAllocationPreview?: B4mAllocationPreview;
 }
 
 /** Where an ability/effect revealed a card from, for the client's reveal overlay. */
@@ -1724,6 +2082,12 @@ export type Action =
   | { readonly type: "readingRoomPeek"; readonly seat: number }
   | { readonly type: "storeroomRearrangeStart"; readonly seat: number }
   | { readonly type: "forfeitBuy"; readonly seat: number }
+  /** Back For More LO-002 / LO-017: shuffle 1 Resource Area pile (free action,
+   *  once per Round while the Location allows it). */
+  | { readonly type: "b4mShufflePile"; readonly seat: number; readonly pileId: string }
+  /** B4M CS-022 Quick Reload: discard a hand card, then take an Ammunition card
+   *  from the Discard Pile. Free action during the seat's own turn. */
+  | { readonly type: "b4mQuickReload"; readonly seat: number; readonly instanceId: string }
   | { readonly type: "elevatorDiscardStart"; readonly seat: number }
   | { readonly type: "courtyardStart"; readonly seat: number }
   /** Fan Locations: pay a 1X location's cost for a one-shot effect. */
@@ -1812,6 +2176,19 @@ export interface GameSetup {
    *  Mercenaries ammo cards are used. Characters without a custom entry
    *  fall back to the default inventory. */
   readonly customStartingInventories?: boolean;
+  /** Back For More: the campaign chapter scenario id ('b4m-jake-1', …).
+   *  Enables the Co-Op campaign rules (split Mansion, Countdown, Locations,
+   *  mandatory Explore, shared defeat/win). */
+  readonly campaign?: string;
+  /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
+  readonly easyMode?: boolean;
+  /** Override the safe-Round count (defaults to 2, or 4 in Easy Mode). */
+  readonly safeRounds?: number;
+  /** Back For More Campaign: Skills already bought, keyed by seat. They stay
+   *  attached across Chapters; effects gate on `decorationRequirement`. */
+  readonly campaignSkills?: Readonly<Record<number, readonly string[]>>;
+  /** Back For More Campaign: banked Skill points carried into this Chapter. */
+  readonly campaignPoints?: Readonly<Record<number, number>>;
 }
 
 /**

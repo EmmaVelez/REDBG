@@ -31,7 +31,7 @@ export function flipDown(state: CharacterState, rngShuffle: (items: readonly str
   };
 }
 
-export function revive(state: CharacterState): CharacterState {
+export function revive(state: CharacterState, maxHpLoss: number = 20): CharacterState {
   if (state.dead || !state.downed) {
     return {
       ...state,
@@ -41,7 +41,7 @@ export function revive(state: CharacterState): CharacterState {
     };
   }
 
-  const newMaxHp = state.maxHp - 20;
+  const newMaxHp = state.maxHp - maxHpLoss;
 
   if (newMaxHp <= 0) {
     return {

@@ -8,7 +8,7 @@ import { CUSTOM_CARDS } from '../data/custom';
 import { FIRST_TIMER_PILES, PREMIER_CARDS, STANDARD_MANSION_DECK } from '../data/cards';
 
 /**
- * b4mc-ch-023 Jake Muller (fan print CH-002, JP 2025 "not for sale").
+ * b4m-ch-002 Jake Muller (fan print CH-002, JP 2025 "not for sale").
  *
  * 80 Health, gates 2 / 6:
  *   L1: during your turn, you can get -1 Action. In that case, get +1 card
@@ -17,10 +17,10 @@ import { FIRST_TIMER_PILES, PREMIER_CARDS, STANDARD_MANSION_DECK } from '../data
  *       Pile to your Hand.
  *
  * The printed code collides with official ch-002 (Leon S. Kennedy), hence the
- * B4MC fan prefix.
+ * B4M fan prefix.
  */
 
-const ID = 'b4mc-ch-023';
+const ID = 'b4m-ch-002';
 
 function allDefs(): readonly CardDef[] {
   return [...PREMIER_CARDS, ...CUSTOM_CARDS];
@@ -119,7 +119,7 @@ function answer(s: GameState, kind: string, option: number | string): GameState 
 const L1 = { type: 'useCharacterAbility' as const, seat: 0, abilityIndex: 0 };
 const L2 = { type: 'useCharacterAbility' as const, seat: 0, abilityIndex: 1 };
 
-describe('b4mc-ch-023 Jake Muller (CH-002) — data', () => {
+describe('b4m-ch-002 Jake Muller (CH-002) — data', () => {
   it('matches the printed character card', () => {
     expect(def(ID)).toEqual(expect.objectContaining({
       id: ID,
@@ -148,7 +148,7 @@ describe('b4mc-ch-023 Jake Muller (CH-002) — data', () => {
   });
 });
 
-describe('b4mc-ch-023 Jake Muller — L1 Action for a card and a delayed Action', () => {
+describe('b4m-ch-002 Jake Muller — L1 Action for a card and a delayed Action', () => {
   it('spends 1 Action, draws 1 card, and gives the only opponent +1 Action', () => {
     const s = make(2, { inventory: ['ac-001', 'ac-001', 'ac-001'] });
     expect(validateAction(s, L1)).toEqual({ ok: true });
@@ -215,7 +215,7 @@ describe('b4mc-ch-023 Jake Muller — L1 Action for a card and a delayed Action'
   });
 });
 
-describe('b4mc-ch-023 Jake Muller — L2 Melee Weapon from the Discard Pile', () => {
+describe('b4m-ch-002 Jake Muller — L2 Melee Weapon from the Discard Pile', () => {
   it('offers only Melee Weapons and moves the chosen one to hand', () => {
     const s = make(2, { discard: ['we-003', 'we-015', 'we-004', 'ac-001'] });
     const melee = s.seats[0]!.discard.filter(id => {

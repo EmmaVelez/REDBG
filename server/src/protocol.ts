@@ -1,4 +1,17 @@
 import type { Action, PlayerView, ScenarioId } from '@re/game-core';
+import { isBackForMoreScenario } from '@re/game-core';
+
+/**
+ * The scenario ids the lobby may create. The ten established scenarios plus
+ * every Back For More Chapter / Classic Mansion (registered in `SCENARIOS`).
+ */
+function isKnownScenarioId(value: unknown): value is ScenarioId {
+  return value === 'firstTimer' || value === 'classicHorror' || value === 'spyGames'
+    || value === 'whaddyaBuyin' || value === 'battleHardenedVeteran' || value === 'alliance'
+    || value === 'partnersInEscape' || value === 'outbreak' || value === 'mercenaries'
+    || value === 'nightmare'
+    || (typeof value === 'string' && isBackForMoreScenario(value as ScenarioId));
+}
 
 /**
  * WebSocket wire protocol — the contract shared between the server and the
@@ -59,6 +72,14 @@ export interface RoomSnapshot {
   readonly infectionMode: boolean;
   /** Custom Starting Inventories: character-specific 10-card inventories from RESchar.pdf. */
   readonly customStartingInventories: boolean;
+  /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
+  readonly easyMode: boolean;
+  /** Last Back For More campaign played (undefined for non-campaign scenarios). */
+  readonly campaign?: string;
+  /** B4M campaign: Skills bought per seat (CS-* ids). */
+  readonly campaignSkills?: Readonly<Record<number, readonly string[]>>;
+  /** B4M campaign: banked Skill Points per seat. */
+  readonly campaignPoints?: Readonly<Record<number, number>>;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,6 +117,18 @@ export type ClientMessage =
   | { readonly kind: 'setCeMode'; readonly ceMode: boolean }
   | { readonly kind: 'setInfectionMode'; readonly infectionMode: boolean }
   | { readonly kind: 'setCustomStartingInventories'; readonly customStartingInventories: boolean }
+  /** Host control: Back For More Easy Mode (4 safe Rounds instead of 2). */
+  | { readonly kind: 'setEasyMode'; readonly easyMode: boolean }
+  /** B4M campaign: buy a Campaign Skill with this seat's banked points. */
+  | { readonly kind: 'buyCampaignSkill'; readonly cardId: string }
+  /** B4M campaign (host): overwrite every seat's banked Skill Points. */
+  | { readonly kind: 'setCampaignPoints'; readonly points: Readonly<Record<number, number>> }
+  /** B4M campaign (host): reset the campaign's Skills + points. */
+  | { readonly kind: 'resetCampaign' }
+  /** B4M campaign (host): bank the Chapter's points and return to the lobby. */
+  | { readonly kind: 'returnToLobby' }
+  /** B4M campaign (host): bank the Chapter's points and open the next Chapter. */
+  | { readonly kind: 'nextChapter' }
   | { readonly kind: 'setCharacterSelection'; readonly mainCharacterId?: string; readonly partnerCharacterId?: string }
   /** Host control: start the game from the lobby. */
   | { readonly kind: 'startGame' }
@@ -183,7 +216,7 @@ export function validateMessage(value: unknown): DecodeResult {
     if (typeof m.playerName !== 'string') {
       return { ok: false, error: 'createRoom requires a playerName string' };
     }
-    if (m.scenario !== 'firstTimer' && m.scenario !== 'classicHorror' && m.scenario !== 'spyGames' && m.scenario !== 'whaddyaBuyin' && m.scenario !== 'battleHardenedVeteran' && m.scenario !== 'alliance' && m.scenario !== 'partnersInEscape' && m.scenario !== 'outbreak' && m.scenario !== 'mercenaries' && m.scenario !== 'nightmare') {
+    if (!isKnownScenarioId(m.scenario)) {
       return { ok: false, error: 'createRoom requires a valid scenario' };
     }
     if (typeof m.partnerMode !== 'boolean') {
@@ -220,7 +253,7 @@ export function validateMessage(value: unknown): DecodeResult {
   }
   if (k === 'setScenario') {
     const m = value as { kind: string; scenario?: unknown };
-    if (m.scenario !== 'firstTimer' && m.scenario !== 'classicHorror' && m.scenario !== 'spyGames' && m.scenario !== 'whaddyaBuyin' && m.scenario !== 'battleHardenedVeteran' && m.scenario !== 'alliance' && m.scenario !== 'partnersInEscape' && m.scenario !== 'outbreak' && m.scenario !== 'mercenaries' && m.scenario !== 'nightmare') {
+    if (!isKnownScenarioId(m.scenario)) {
       return { ok: false, error: 'setScenario requires a valid scenario' };
     }
     return { ok: true, msg: value as WireMessage };
@@ -293,6 +326,41 @@ export function validateMessage(value: unknown): DecodeResult {
     if (typeof m.customStartingInventories !== 'boolean') {
       return { ok: false, error: 'setCustomStartingInventories requires a customStartingInventories boolean' };
     }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setEasyMode') {
+    const m = value as { kind: string; easyMode?: unknown };
+    if (typeof m.easyMode !== 'boolean') {
+      return { ok: false, error: 'setEasyMode requires an easyMode boolean' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'buyCampaignSkill') {
+    const m = value as { kind: string; cardId?: unknown };
+    if (typeof m.cardId !== 'string') {
+      return { ok: false, error: 'buyCampaignSkill requires a cardId string' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setCampaignPoints') {
+    const m = value as { kind: string; points?: unknown };
+    if (typeof m.points !== 'object' || m.points === null || Array.isArray(m.points)) {
+      return { ok: false, error: 'setCampaignPoints requires a points object' };
+    }
+    for (const [seat, points] of Object.entries(m.points as Record<string, unknown>)) {
+      if (!/^\d+$/.test(seat) || typeof points !== 'number' || !Number.isFinite(points)) {
+        return { ok: false, error: 'setCampaignPoints requires numeric points keyed by seat' };
+      }
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'resetCampaign') {
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'returnToLobby') {
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'nextChapter') {
     return { ok: true, msg: value as WireMessage };
   }
   if (k === 'setCharacterSelection') {

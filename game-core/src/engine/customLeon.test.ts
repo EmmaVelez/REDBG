@@ -6,7 +6,7 @@ import { applyAction } from './actions';
 import { CUSTOM_CARDS } from '../data/custom';
 import { PREMIER_CARDS, FIRST_TIMER_PILES, STANDARD_MANSION_DECK } from '../data/cards';
 
-/** Fan character b4mc-ch-015 Leon Kennedy (JP print). */
+/** Fan character b4m-ch-015 Leon Kennedy (JP print). */
 
 let counter = 0;
 
@@ -14,7 +14,7 @@ function game(leonSeat = 1): GameState {
   const s = setup(
     { seed: 11, locationsMode: true, players: [
       { name: 'P0', controller: 'human', characterCardId: 'ch-002' },
-      { name: 'Leon', controller: 'human', characterCardId: 'b4mc-ch-015' },
+      { name: 'Leon', controller: 'human', characterCardId: 'b4m-ch-015' },
     ] },
     [...PREMIER_CARDS, ...CUSTOM_CARDS],
     FIRST_TIMER_PILES,
@@ -58,14 +58,14 @@ function leon(state: GameState, seat = 1): PlayerState {
   return p;
 }
 
-describe('b4mc-ch-015 Leon Kennedy — data', () => {
+describe('b4m-ch-015 Leon Kennedy — data', () => {
   it('is defined with the printed stats and resolves its art', () => {
-    const def = CUSTOM_CARDS.find(c => c.id === 'b4mc-ch-015');
+    const def = CUSTOM_CARDS.find(c => c.id === 'b4m-ch-015');
     expect(def).toEqual(expect.objectContaining({
-      id: 'b4mc-ch-015', name: 'Leon Kennedy', type: 'character', maxHp: 90,
+      id: 'b4m-ch-015', name: 'Leon Kennedy', type: 'character', maxHp: 90,
       level1At: 1, level2At: 5,
     }));
-    expect(existsSync('src/data/CARD-ART/B4MC-CH-015.png')).toBe(true);
+    expect(existsSync('src/data/CARD-ART/B4M-CH-015.png')).toBe(true);
   });
 });
 
