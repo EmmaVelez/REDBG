@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { storageDrawAction, storageMoveAction } from './storagePolicy';
+import { cardValueForAi } from './evaluate';
 import type { Action, CardDef, GameState, PlayerState, Prompt } from '../types';
 
 function def(id: string, over: Partial<CardDef> = {}): CardDef {
@@ -180,19 +181,41 @@ describe('storage move policy', () => {
     expect(chosenOption(storageMoveAction(state, 0, prompt), prompt)).toBe(ids.hand[0]);
   });
 
-  test('keeps one card in hand and stashes nothing when the hand is a single card', () => {
+  test('stashes the last trimmable card even from a one-card hand (filling toward 15)', () => {
     const { state, ids } = fixture({
       inventory: ['ac-1', 'we-1', 'ac-1', 'we-1'],
       hand: ['tk-1'],
     });
     const prompt = movePrompt(ids.hand);
+    expect(chosenOption(storageMoveAction(state, 0, prompt), prompt)).toBe(ids.hand[0]);
+  });
+
+  test('stops stashing once storage is at the 15-card trigger', () => {
+    const { state, ids } = fixture({
+      inventory: ['ac-1', 'we-1'],
+      storage: Array.from({ length: 15 }, () => 'tk-1'),
+      hand: ['tk-1', 'am-10'],
+    });
+    const prompt = movePrompt(ids.hand);
     expect(chosenOption(storageMoveAction(state, 0, prompt), prompt)).toBe('Done');
   });
 
-  test('stashes nothing when the hand has no trimmable cards', () => {
+  test('stashes the lowest-value card as filler when storage is below the trigger', () => {
     const { state, ids } = fixture({
       inventory: ['ac-1', 'we-1', 'ac-1', 'we-1', 'ac-1', 'we-1'],
       hand: ['ac-1', 'we-1', 'heal', 'ac-1', 'we-1', 'heal'],
+    });
+    const prompt = movePrompt(ids.hand);
+    const values = ids.hand.map(id => ({ id, owned: cardValueForAi(state, 0, id) }));
+    const lowest = values.sort((a, b) => a.owned - b.owned)[0]!;
+    expect(chosenOption(storageMoveAction(state, 0, prompt), prompt)).toBe(lowest.id);
+  });
+
+  test('stops at the 15-card trigger even when the hand has good cards', () => {
+    const { state, ids } = fixture({
+      inventory: ['ac-1', 'we-1'],
+      storage: Array.from({ length: 15 }, () => 'tk-1'),
+      hand: ['ac-1', 'we-1', 'heal'],
     });
     const prompt = movePrompt(ids.hand);
     expect(chosenOption(storageMoveAction(state, 0, prompt), prompt)).toBe('Done');

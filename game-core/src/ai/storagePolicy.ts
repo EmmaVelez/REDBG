@@ -11,17 +11,19 @@ import { cardValueForAi } from './evaluate';
  * When the rule passes it takes as many as it can (min(N, storage.length)).
  *
  * MOVE (storageBoxMoveCards): the bot stashes what it would otherwise trash —
- * Ammo x10 (valued as trashed, per ruling) and anything below the junk floor
- * — keeping MIN_HAND_KEPT cards in hand so it never empties itself. A stored
- * card counts as trashed in the eval, so stashing is the only thing that
- * fills storage, and the draw policy is the only thing that refills hand.
+ * Ammo x10 (valued as trashed, per ruling) and anything below the junk floor,
+ * and keeps stashing until the shared deck hits the 15-card Rocket Launcher
+ * threshold. If a hand has no trimmable cards it stashes the lowest-value card
+ * as filler so the box can still fill toward the trigger; once storage is at
+ * 15+ it stops, so completing the box spawns the launcher, which the 5% draw
+ * rule can then pull. No filler once the trigger is reached.
  */
 
 const ROCKET_LAUNCHER = 'we-008';
 const ROCKET_LAUNCHER_CHANCE = 0.05;
 const JUNK_FLOOR = 8;
-/** Never empty the hand: at least one card stays in hand while stashing. */
-const MIN_HAND_KEPT = 1;
+/** Storage size that makes the next box completion spawn a Rocket Launcher. */
+const STORAGE_TRIGGER = 15;
 
 export function storageDrawAction(state: GameState, seat: number, prompt: Prompt): Action {
   const drawCount = Number(prompt.payload?.drawCount ?? 0);
@@ -41,16 +43,22 @@ export function storageDrawAction(state: GameState, seat: number, prompt: Prompt
 export function storageMoveAction(state: GameState, seat: number, prompt: Prompt): Action {
   const player = state.seats[seat];
   if (player === undefined) return done(prompt);
-  // Never stash the last cards: keep a working hand.
-  if (player.hand.length <= MIN_HAND_KEPT) return done(prompt);
 
+  // Stop at the trigger: the next box completion spawns the Rocket Launcher.
+  if ((state.storage?.length ?? 0) >= STORAGE_TRIGGER) return done(prompt);
+
+  // Nudge: stash trimmable cards; when a hand has none, stash the
+  // lowest-value card so the box can still fill toward the trigger.
+  // Once storage is at 15+ the bot stops and lets the box spawn the launcher.
   const candidates = player.hand
     .map(id => ({ id, owned: cardValueForAi(state, seat, id) }))
-    .filter(c => isStorageCandidate(state, c.id, c.owned))
-    .sort((a, b) => a.owned - b.owned);
-  if (candidates.length === 0) return done(prompt);
+    .filter(c => isStorageCandidate(state, c.id, c.owned));
+  const pool = candidates.length > 0
+    ? candidates
+    : player.hand.map(id => ({ id, owned: cardValueForAi(state, seat, id) }));
+  if (pool.length === 0) return done(prompt);
 
-  const top = candidates[0];
+  const top = pool.sort((a, b) => a.owned - b.owned)[0];
   if (top === undefined) return done(prompt);
   const option = prompt.options.indexOf(top.id);
   return option < 0 ? done(prompt) : choose(prompt, option);
