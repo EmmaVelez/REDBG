@@ -36,6 +36,11 @@ export function typeLabel(t: CardDef['type']): string {
       return 'EVENT';
     case 'skill':
       return 'SKILL';
+    case 'campaignSkill':
+      return 'CAMPAIGN SKILL';
+    case 'location':
+    case 'b4mLocation':
+      return 'LOCATION';
     case 'counter':
       return 'COUNTER';
     default:
@@ -64,6 +69,11 @@ export function typeClass(t: CardDef['type']): string {
       return 'card-event';
     case 'skill':
       return 'card-skill';
+    case 'campaignSkill':
+      return 'card-skill';
+    case 'location':
+    case 'b4mLocation':
+      return 'card-location';
     case 'counter':
       return 'card-counter';
     default:

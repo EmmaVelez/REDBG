@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useGameStore } from '../store';
-import { ALL_CARDS, CUSTOM_CARDS, isSelectableCharacter } from '@re/game-core';
+import { ALL_CARDS, BACK_FOR_MORE_NEW_CARDS, CUSTOM_CARDS, isSelectableCharacter } from '@re/game-core';
 import type { CardDef } from '@re/game-core';
 import { CardView } from './CardView';
 
@@ -12,8 +12,10 @@ export function CardReference(): JSX.Element {
   const { room, setViewMode } = useGameStore();
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
-  // Collect all cards from all sources
-  const allCards: CardDef[] = [...ALL_CARDS, ...CUSTOM_CARDS];
+  // Collect all cards from all sources. BACK_FOR_MORE_NEW_CARDS holds the
+  // Back For More expansion cards that are not already in CUSTOM_CARDS (the
+  // expansion's 16 hand-implemented customs live there).
+  const allCards: CardDef[] = [...ALL_CARDS, ...CUSTOM_CARDS, ...BACK_FOR_MORE_NEW_CARDS];
 
   // Filter to only cards that are actually implemented (have a type)
   const implementedCards = allCards.filter(c => c.type !== undefined);
@@ -28,7 +30,7 @@ export function CardReference(): JSX.Element {
   }
 
   // Sort types for consistent display order
-  const typeOrder = ['character', 'weapon', 'ammunition', 'item', 'action', 'event', 'infected', 'token', 'skill', 'location', 'counter', 'unknown'];
+  const typeOrder = ['character', 'weapon', 'ammunition', 'item', 'action', 'event', 'infected', 'token', 'skill', 'campaignSkill', 'location', 'b4mLocation', 'counter', 'unknown'];
   const sortedTypes = [...cardsByType.keys()].sort((a, b) => {
     const ai = typeOrder.indexOf(a);
     const bi = typeOrder.indexOf(b);
@@ -49,7 +51,9 @@ export function CardReference(): JSX.Element {
     infected: '🧟 Infected',
     token: '🏷️ Tokens',
     skill: '🎖️ Skills',
+    campaignSkill: '🎖️ Campaign Skills',
     location: '🏠 Locations',
+    b4mLocation: '🏠 Back For More Locations',
     counter: '🔘 Counters',
     unknown: '❓ Unknown',
   };
