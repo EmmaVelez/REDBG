@@ -251,10 +251,11 @@ describe('Back For More - data integrity', () => {
       { kind: 'grantExplores', amount: 2 },
       { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false },
     ]);
-    expect(byId.get('b4m-we-015')?.weaponEffects).toEqual([{ kind: 'revealFromMansionBottom' }]);
+    expect(byId.get('b4m-we-015')?.weaponEffects).toEqual([{ kind: 'revealFromMansionTopOrBottom' }]);
     expect(byId.get('b4m-we-021')?.weaponEffects).toEqual([
       { kind: 'grantExplores', amount: 1 },
       { kind: 'trashAfterUse' },
+      { kind: 'optionalBottomRevealedLowHpInfected', hpThreshold: 40 },
     ]);
     // The machine guns no longer carry the tag they buff.
     expect(byId.get('b4m-we-009')?.weaponTags).toEqual(['gun', 'machineGun']);

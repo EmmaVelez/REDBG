@@ -284,6 +284,7 @@ export type WeaponEffect =
   // --- Outbreak / Premiere rules-text gaps ---
   | { readonly kind: "explosivesToDiscardInsteadOfTrash" } // WE-018/we-018g Grenade Launcher
   | { readonly kind: "revealFromMansionBottom" } // WE-019 Telescopic Sight Rifle
+  | { readonly kind: "revealFromMansionTopOrBottom" } // B4M-WE-015 Anti-Materiel Rifle: choose top or bottom
   | { readonly kind: "discardPistolsForDamage"; readonly amount: number } // WE-025 Blowback Pistol
   | { readonly kind: "trashAmmoFromPlayAreaOnUse"; readonly count: number } // WE-030 Hand Cannon
   // --- Unofficial Expansion (EX-002 Special Rocket Launcher) ---
@@ -315,6 +316,7 @@ export type WeaponEffect =
   | { readonly kind: "plusDamageIfMultiplePistols"; readonly amount: number } // B4M-WE-006 Wing Shooter: +N while using more than one Pistol
   | { readonly kind: "buffOtherWeaponsByTagThisTurn"; readonly tag: WeaponTag; readonly amount: number } // B4M-WE-009/010: other "Knife"/"Explosive" Weapons get +N this turn
   | { readonly kind: "onDefeatGainGoldThisTurn"; readonly amount: number } // B4M-WE-008 Assault Rifle FST: Defeat 1+ Infected -> +N Gold this turn
+  | { readonly kind: "optionalBottomRevealedLowHpInfected"; readonly hpThreshold: number } // B4M-WE-021 Flash Grenades: may put a Revealed Infected at or below N Health on the bottom of the Mansion
 export type InfectedEffect =
   | { readonly kind: "shuffleBackIfNotDefeated" }                            // Uroboros Aheri
   | { readonly kind: "skipNextTurnOfAPlayerOnDefeat" }                       // Executioner: on defeat, attacker chooses a player (Prompt) who skips their next turn
@@ -1427,6 +1429,17 @@ export interface PlayerState {
    *  answer is re-dispatching the parked Explore), so the window cannot open
    *  again for the same Explore. */
   readonly b4mAssistPending?: boolean;
+  /** B4M-WE-021 Flash Grenades: the Revealed Infected this Explore should be
+   *  put on the bottom of the Mansion instead of being battled. Set by the
+   *  answer to the pre-battle prompt and consumed by the re-dispatched Explore. */
+  readonly b4mFlashGrenadeBottom?: string;
+  /** B4M-WE-021 Flash Grenades: set when the Player declined the choice, so the
+   *  re-dispatched Explore does not offer it again. */
+  readonly b4mFlashGrenadeSkip?: boolean;
+  /** B4M-WE-015 Anti-Materiel Rifle: the seat's top/bottom reveal choice for
+   *  the Explore being re-dispatched (true = bottom). Cleared once the reveal
+   *  has been drawn. */
+  readonly b4mRevealFromBottomChoice?: boolean;
   /** CS-029 Team Up: the Round number in which the seat already drew its free
    *  card for using an Assist (undefined = not yet this game). */
   readonly b4mAssistDrawRound?: number;
@@ -1653,6 +1666,22 @@ export interface B4mExplosiveAsk {
 /** LO-019 Tall Oaks - Crypt: the Explore is parked while the exploring Player
  *  guesses the total Decorations of the card(s) about to be Revealed. */
 export interface B4mGuessAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+}
+
+/** B4M-WE-021 Flash Grenades: the Explore is parked while the exploring Player
+ *  decides whether to put the Revealed Infected (still on top / undrawn) on
+ *  the bottom of the Mansion instead of battling it. */
+export interface B4mFlashGrenadeAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+  readonly infectedInstanceId: string;
+}
+
+/** B4M-WE-015 Anti-Materiel Rifle: the Explore is parked while the exploring
+ *  Player chooses to Reveal from the top or the bottom of the Mansion. */
+export interface B4mRevealDirectionAsk {
   readonly exploreSeat: number;
   readonly action: Extract<Action, { type: 'explore' }>;
 }
@@ -1987,6 +2016,13 @@ export interface GameState {
   /** LO-019 Tall Oaks - Crypt: the Explore parked while the exploring Player
    *  guesses the Decorations of the reveal. */
   readonly b4mGuessAsk?: B4mGuessAsk;
+  /** B4M-WE-021 Flash Grenades: the single-card Explore parked while the
+   *  exploring Player decides whether to put the Revealed Infected on the
+   *  bottom of the Mansion instead of battling it. */
+  readonly b4mFlashGrenadeAsk?: B4mFlashGrenadeAsk;
+  /** B4M-WE-015 Anti-Materiel Rifle: the Explore parked while the exploring
+   *  Player chooses the top or bottom of the Mansion. */
+  readonly b4mRevealDirectionAsk?: B4mRevealDirectionAsk;
   /** LO-019: every guess since the previously Revealed Event was correct. */
   readonly b4mGuessAllCorrect?: boolean;
   /** LO-002 / LO-017: the Round number in which a Player last shuffled a

@@ -59,11 +59,22 @@ export function b4mTurnStart(state: GameState): GameState {
   if (activeAtStart !== undefined
     && (activeAtStart.b4mGuessPending === true
       || activeAtStart.b4mPendingGuess !== undefined
-      || activeAtStart.b4mExplosivePending === true)) {
+      || activeAtStart.b4mExplosivePending === true
+      || activeAtStart.b4mFlashGrenadeBottom !== undefined
+      || activeAtStart.b4mFlashGrenadeSkip === true
+      || activeAtStart.b4mRevealFromBottomChoice !== undefined)) {
     next = {
       ...next,
       seats: next.seats.map(s => (s.seat === next.activeSeat
-        ? { ...s, b4mGuessPending: undefined, b4mPendingGuess: undefined, b4mExplosivePending: undefined }
+        ? {
+            ...s,
+            b4mGuessPending: undefined,
+            b4mPendingGuess: undefined,
+            b4mExplosivePending: undefined,
+            b4mFlashGrenadeBottom: undefined,
+            b4mFlashGrenadeSkip: undefined,
+            b4mRevealFromBottomChoice: undefined,
+          }
         : s)),
     };
   }

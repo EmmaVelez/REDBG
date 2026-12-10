@@ -736,7 +736,8 @@ kinds the engine already implements. Wired so far:
   WE-006 (`plusDamageIfMultiplePistols`), WE-008
   (`onDefeatGainGoldThisTurn`, once per turn), WE-009/010
   (`buffOtherWeaponsByTagThisTurn`), WE-011/013 (`grantExplores` + the
-  low-HP suppression kind) and WE-015 (bottom reveal) are wired.
+  low-HP suppression kind), WE-015 (`revealFromMansionTopOrBottom`, prompted)
+  and WE-021 (`optionalBottomRevealedLowHpInfected`) are wired.
 
 Approximations / still pending:
 
@@ -747,11 +748,18 @@ Approximations / still pending:
 - **WE-011/013** suppress every Revealed Infected at or below the threshold
   rather than exactly 1 / up to 2 (the same approximation the existing
   Flashbang uses).
-- **WE-015** always reveals the Mansion bottom; the printed top-or-bottom
-  choice is not prompted yet.
-- **WE-021 Flash Grenades** grant +1 Explore and trash after use; the optional
-  "put a 40-or-less-Health Revealed Infected on the bottom" clause is not
-  wired yet.
+- **WE-015 Anti-Materiel Rifle** now prompts for the printed top-or-bottom
+  choice (`b4mRevealDirectionAsk` + `PlayerState.b4mRevealFromBottomChoice`);
+  the choice is stored before the reveal so the Assist / Flash Grenades peeks
+  and the multi-card batch use the same edge. `b4m-we-014` (mandatory bottom)
+  keeps the plain `revealFromMansionBottom` kind and never prompts.
+- **WE-021 Flash Grenades** grant +1 Explore, trash after use, and now offer
+  the printed "put a 40-or-less-Health Revealed Infected on the bottom of the
+  Mansion" clause. The window is offered only on a **single-card** Explore
+  (the card is peeked, the Explore is parked before anything is spent, and
+  accepting ends the Explore with no battle); a multi-card Explore still
+  resolves the batch normally. This matches the same-batch scope used by
+  WE-009/010 and is covered by `engine/b4mFlashGrenades.test.ts`.
 - **Characters (25):** all printed abilities are wired. CH-001 Jake
   (`jakeGoldDiscardForDamage` L1, `exploreBonusIfZeroAmmoWeapon` L2); CH-013
   Leon (`trashCardFromDiscardOnInfectedDefeat` L1,

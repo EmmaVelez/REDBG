@@ -1044,9 +1044,8 @@ export const BACK_FOR_MORE_NEW_CARDS: ReadonlyArray<BackForMoreCardDef> = [
     damage: 45,
     weaponType: "rifle",
     weaponTags: ["gun", "rifle"],
-    // Printed "top or bottom" is implemented as the bottom reveal (the
-    // tactically useful branch); a top/bottom prompt is a future refinement.
-    weaponEffects: [{ kind: 'revealFromMansionBottom' }],
+    // Printed "top or bottom" prompts before the reveal (`b4mRevealDirectionAsk`).
+    weaponEffects: [{ kind: 'revealFromMansionTopOrBottom' }],
   },
   {
     id: "b4m-we-016",
@@ -1139,6 +1138,7 @@ export const BACK_FOR_MORE_NEW_CARDS: ReadonlyArray<BackForMoreCardDef> = [
     weaponEffects: [
       { kind: 'grantExplores', amount: 1 },
       { kind: 'trashAfterUse' },
+      { kind: 'optionalBottomRevealedLowHpInfected', hpThreshold: 40 },
     ],
   },
   {

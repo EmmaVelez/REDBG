@@ -6,7 +6,35 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, campaign progression + Easy Mode)
+### Latest pass (2026-12-10, approximation cleanup: WE-021 + WE-015)
+
+- **B4M-WE-021 Flash Grenades** now implements the printed optional clause:
+  "When an Infected is Revealed this turn, if it has 40 or less Health you can
+  put it on the bottom of the Mansion." A single-card Explore with the Weapon
+  in its batch peeks the reveal (Location-skipping, bottom-aware) and parks
+  before anything is spent (`GameState.b4mFlashGrenadeAsk`,
+  `PlayerState.b4mFlashGrenadeBottom/Skip`). Accepting re-dispatches the
+  Explore, which draws the same card, puts it on the bottom and ends the
+  Explore with no battle (the Weapon is still consumed/trashed); declining
+  clears the skip marker and resolves the battle normally. Countdown battles
+  and multi-card Explores are not diverted.
+- New `WeaponEffect` kind `optionalBottomRevealedLowHpInfected`
+  (`hpThreshold: 40`) on WE-021; the parked Explore is excluded from the
+  Location battle-trigger sweep exactly like the Assist/allocation/LO-019
+  windows.
+- **B4M-WE-015 Anti-Materiel Rifle** now asks the printed top-or-bottom
+  question (`b4mRevealDirectionAsk`) and stores the edge on the seat
+  (`b4mRevealFromBottomChoice`) so the re-dispatched Explore, the Assist peek
+  and the Flash Grenades peek all use the chosen end. New
+  `WeaponEffect` kind `revealFromMansionTopOrBottom`; WE-014's mandatory
+  bottom (`revealFromMansionBottom`) is unchanged and never prompts.
+- **Tests:** new `engine/b4mFlashGrenades.test.ts` (4) and
+  `engine/b4mWe015.test.ts` (3); `data/backForMore.test.ts` updated for both
+  effect lists.
+- Remaining documented approximation: the Flash Grenades choice is offered on
+  single-card Explores only (same-batch scope, like WE-009/010).
+
+### Previous pass (2026-12-10, campaign progression + Easy Mode)
 
 - **Campaign metadata/helpers** in `data/backForMoreScenarios.ts`:
   `B4M_CAMPAIGNS` (Jake / Chris / Leon / Ada × 3 Chapters),
@@ -79,10 +107,11 @@ summons; the remaining per-card and per-Location abilities land next.
   (`moveOtherPlayerDiscardToInventoryTop`, once per turn, validated) are live.
   Weapons WE-006 (`plusDamageIfMultiplePistols`), WE-008
   (`onDefeatGainGoldThisTurn`), WE-009/010 (`buffOtherWeaponsByTagThisTurn`),
-  WE-011/013 (Explore + low-HP suppression) and WE-015 (bottom reveal) are
+  WE-011/013 (Explore + low-HP suppression), WE-015 (prompted top-or-bottom
+  reveal) and WE-021 (`optionalBottomRevealedLowHpInfected`) are
   wired. Documented approximations: WE-009/010 same-batch only; WE-011/013
-  suppress all low-HP Infected; WE-015 always bottom; WE-021's optional
-  bottoming is still pending. See spec §8a.
+  suppress all low-HP Infected; WE-021 offers the bottoming choice on
+  single-card Explores only. See spec §8a.
 - **Tests:** `b4mKeyItems.test.ts` is now 22 (LO-019 guess + Secret Room +
   LO-002 shuffle); new `b4mCardEffects.test.ts` (13) covers AC-002/006/007/
   011/012 and WE-006/008/009/010/011/013; `data/backForMore.test.ts` asserts

@@ -1538,14 +1538,17 @@ export function applyAction(state: GameState, action: Action): GameState {
   // from this action's own log entry, so the parked allocation/Assist attempts
   // (which never resolve) cannot fire them twice.
   let b4mRevealedInfectedIds: readonly string[] = [];
-  // A parked Explore (Assist / allocation / LO-004 / LO-019 guess) has not
-  // fought yet — its log entry may already name the Infected it is pausing on,
-  // so it must not fire the Location triggers. The re-dispatched Explore will.
+  // A parked Explore (Assist / allocation / LO-004 / LO-019 guess / WE-021)
+  // has not fought yet — its log entry may already name the Infected it is
+  // pausing on, so it must not fire the Location triggers. The re-dispatched
+  // Explore will.
   const b4mExploreResolved = action.type === 'explore'
     && final.b4mAssistAsk === undefined
     && final.b4mAllocationAsk === undefined
     && final.b4mExplosiveAsk === undefined
-    && final.b4mGuessAsk === undefined;
+    && final.b4mGuessAsk === undefined
+    && final.b4mFlashGrenadeAsk === undefined
+    && final.b4mRevealDirectionAsk === undefined;
   let b4mRevealedIds: readonly string[] = [];
   if (b4mExploreResolved) {
     const actionEntry = final.log.find(entry => entry.seq === state.log.length + 1);
@@ -3591,6 +3594,36 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             throw new Error('applyAction: explore: the Bedroom blocks Mansion reveals this turn');
           }
 
+          // B4M-WE-015 Anti-Materiel Rifle: "During this turn, when your
+          // Character Explores, you can Reveal the top or bottom card of the
+          // Mansion instead." Ask before the reveal and store the choice on the
+          // seat so the re-dispatched Explore (and the Assist / Flash Grenades
+          // peeks) draw from the chosen end. Nothing has been spent yet, so the
+          // parked log entry must not count these Weapons as used.
+          if (state.b4mRevealDirectionAsk === undefined
+            && player.b4mRevealFromBottomChoice === undefined
+            && weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
+              e => e.kind === 'revealFromMansionTopOrBottom') === true)
+            && !weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
+              e => e.kind === 'revealFromMansionBottom') === true)
+            && deckCount({ deck: state.mansionDeck }) >= 2) {
+            nextBase.log = nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+              ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+              : entry);
+            return {
+              ...state,
+              ...nextBase,
+              b4mRevealDirectionAsk: { exploreSeat: seat, action },
+              prompts: [...state.prompts, {
+                id: `b4m-reveal-dir-${seat}-v${state.version}`,
+                seat,
+                text: 'Anti-Materiel Rifle: reveal the top or the bottom card of the Mansion?',
+                options: ['Top', 'Bottom'],
+                payload: { kind: 'b4mRevealDirection' },
+              }],
+            };
+          }
+
           // CH-017 L2 / b4m-ch-011 L1: once per round, when a qualifying
           // Infected is Revealed, may discard for +10 Damage this turn.
           //   Helena: Infected with 50+ Health, any hand card.
@@ -3743,8 +3776,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // `b4mAssistPending` keeps the window from re-opening on that
           // re-dispatch. Skip when the top card is not an Infected.
           if (state.b4mAssistAsk === undefined && player.b4mAssistPending !== true && player.b4mAllocationPending !== true) {
-            const assistFromBottom = weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
-              e => e.kind === 'revealFromMansionBottom') === true);
+            const assistFromBottom = player.b4mRevealFromBottomChoice === true
+              || weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
+                e => e.kind === 'revealFromMansionBottom') === true);
             let assistPeek: readonly string[] = state.mansionDeck;
             while (assistPeek.length > 0) {
               const edge = assistFromBottom ? assistPeek[assistPeek.length - 1] : assistPeek[0];
@@ -3776,6 +3810,58 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   bonusDamage: 0,
                 },
               });
+            }
+          }
+
+          // B4M-WE-021 Flash Grenades: when a single-card Explore reveals an
+          // Infected with 40 or less Health, the exploring Player may put it on
+          // the bottom of the Mansion instead of battling it. The Explore is
+          // parked before anything is spent (the card is peeked with the same
+          // Location-skipping logic the Assist window uses); the re-dispatch
+          // bottoms it and ends the Explore without a battle.
+          if (exploreCount === 1
+            && b4mCountdownRevealable(state).length === 0
+            && state.b4mFlashGrenadeAsk === undefined
+            && player.b4mFlashGrenadeBottom === undefined
+            && player.b4mFlashGrenadeSkip !== true) {
+            const flashThreshold = weapons.reduce<number | undefined>((threshold, id) => {
+              const eff = cardDef(state, id)?.weaponEffects?.find(
+                e => e.kind === 'optionalBottomRevealedLowHpInfected');
+              if (eff === undefined || eff.kind !== 'optionalBottomRevealedLowHpInfected') return threshold;
+              return threshold === undefined ? eff.hpThreshold : Math.max(threshold, eff.hpThreshold);
+            }, undefined);
+            if (flashThreshold !== undefined) {
+              const flashFromBottom = player.b4mRevealFromBottomChoice === true
+                || weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
+                  e => e.kind === 'revealFromMansionBottom') === true);
+              let flashPeek: readonly string[] = state.mansionDeck;
+              while (flashPeek.length > 0) {
+                const edge = flashFromBottom ? flashPeek[flashPeek.length - 1] : flashPeek[0];
+                const kind = edge !== undefined ? cardDef(state, edge)?.type : undefined;
+                if (kind !== 'location' && kind !== 'b4mLocation') break;
+                flashPeek = flashFromBottom ? flashPeek.slice(0, -1) : flashPeek.slice(1);
+              }
+              const flashTopId = flashFromBottom ? flashPeek[flashPeek.length - 1] : flashPeek[0];
+              const flashTopDef = flashTopId !== undefined ? cardDef(state, flashTopId) : undefined;
+              if (flashTopId !== undefined && flashTopDef?.type === 'infected'
+                && (flashTopDef.hp ?? 0) <= flashThreshold) {
+                recordExploreReveals([flashTopId]);
+                nextBase.log = nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+                  ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+                  : entry);
+                return {
+                  ...state,
+                  ...nextBase,
+                  b4mFlashGrenadeAsk: { exploreSeat: seat, action, infectedInstanceId: flashTopId },
+                  prompts: [...state.prompts, {
+                    id: `b4m-flash-${seat}-v${state.version}`,
+                    seat,
+                    text: 'Flash Grenades: put this Infected on the bottom of the Mansion instead of battling it?',
+                    options: [flashTopId, 'Decline'],
+                    payload: { kind: 'b4mFlashGrenade', instanceId: flashTopId },
+                  }],
+                };
+              }
             }
           }
 
@@ -4336,9 +4422,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         return { snakeInstanceId };
       };
 
-      // WE-019 Telescopic Sight Rifle: reveal from the BOTTOM of the Mansion.
-      const revealFromBottom = weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
-        e => e.kind === 'revealFromMansionBottom') === true);
+      // WE-019 Telescopic Sight Rifle / B4M-WE-015 Anti-Materiel Rifle: reveal
+      // from the BOTTOM of the Mansion (WE-015's choice is stored on the seat).
+      const revealFromBottom = player.b4mRevealFromBottomChoice === true
+        || weapons.some(id => cardDef(state, id)?.weaponEffects?.some(
+          e => e.kind === 'revealFromMansionBottom') === true);
       // "The House with a Clock in Its Walls": a Location drawn from the
       // Mansion immediately goes into play (standard reveal) and is REPLACED
       // by the next card — it never consumes an Explore slot. The combat-
@@ -4376,6 +4464,15 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       };
       player = state.seats[seat] as PlayerState;
       const rev = drawMansion(state.mansionDeck, revealFromBottom);
+      // B4M-WE-015: the reveal edge has now been used; drop the marker so a
+      // later prompt/answer in this Explore cannot be confused by it.
+      if (player.b4mRevealFromBottomChoice !== undefined) {
+        state = {
+          ...state,
+          seats: state.seats.map(x => (x.seat === seat ? { ...x, b4mRevealFromBottomChoice: undefined } : x)),
+        };
+        player = state.seats[seat] as PlayerState;
+      }
       let revealedInstanceId = rev.revealedInstanceId;
       let revealedDef = cardDef(state, revealedInstanceId);
       // BFMM-001 Item Crate (itemCrateD6): in a SINGLE explore it resolves
@@ -4442,6 +4539,22 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // The single reveal is the baseline; the Crow-chain / event-expansion
       // branches below replace it with the full list.
       recordExploreReveals([revealedInstanceId]);
+      // B4M-WE-021 Flash Grenades: the Player chose to put the Revealed
+      // Infected on the bottom of the Mansion. The Explore is spent, the
+      // Weapon is consumed, and no battle happens (Countdown battles are a
+      // separate engagement and still resolve below).
+      if (exploreCount === 1 && countdownBattle.length === 0
+        && player.b4mFlashGrenadeBottom === revealedInstanceId) {
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat ? applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + grantedExplores, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false }) : s)),
+          removed: removedAfter,
+          mansionDeck: [...rev.mansion.deck.filter(id => id !== revealedInstanceId), revealedInstanceId],
+          rngState: currentRng,
+          prompts: state.prompts,
+        };
+      }
       // -----------------------------------------------------------------
       // MULTI-EXPLORE (exploreCount > 1)
       // Rulebook "Extra Explore": reveal N cards one at a time and battle ALL
@@ -14705,6 +14818,57 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           seats: state.seats.map(x => (x.seat === ask.exploreSeat ? { ...x, b4mPendingGuess: guess } : x)),
         };
         return applyAction(s, ask.action);
+      }
+
+      if (kind === 'b4mRevealDirection' && chosenId !== undefined) {
+        // B4M-WE-015 Anti-Materiel Rifle: record the chosen reveal edge and
+        // re-dispatch the parked Explore. The marker is cleared when the
+        // reveal is actually drawn, so parked follow-up windows keep it.
+        const ask = state.b4mRevealDirectionAsk;
+        if (ask === undefined || ask.exploreSeat !== seat) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        const s: GameState = {
+          ...state,
+          ...nextBase,
+          prompts: newPrompts.filter(p => p.payload?.kind !== 'b4mRevealDirection'),
+          b4mRevealDirectionAsk: undefined,
+          seats: state.seats.map(x => (x.seat === ask.exploreSeat
+            ? { ...x, b4mRevealFromBottomChoice: chosenId === 'Bottom' }
+            : x)),
+        };
+        return applyAction(s, ask.action);
+      }
+
+      if (kind === 'b4mFlashGrenade' && chosenId !== undefined) {
+        // B4M-WE-021 Flash Grenades: record the choice and re-dispatch the
+        // parked Explore. Accepting bottoms the Infected (the Explore notices
+        // the marker when it draws it); declining lets the normal battle run.
+        const ask = state.b4mFlashGrenadeAsk;
+        if (ask === undefined || ask.exploreSeat !== seat) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        const accept = chosenId === ask.infectedInstanceId;
+        const s: GameState = {
+          ...state,
+          ...nextBase,
+          prompts: newPrompts.filter(p => p.payload?.kind !== 'b4mFlashGrenade'),
+          b4mFlashGrenadeAsk: undefined,
+          seats: state.seats.map(x => (x.seat === ask.exploreSeat
+            ? {
+                ...x,
+                b4mFlashGrenadeBottom: accept ? ask.infectedInstanceId : undefined,
+                b4mFlashGrenadeSkip: accept ? undefined : true,
+              }
+            : x)),
+        };
+        const result = applyAction(s, ask.action);
+        return {
+          ...result,
+          seats: result.seats.map(x => (x.seat === ask.exploreSeat
+            ? { ...x, b4mFlashGrenadeBottom: undefined, b4mFlashGrenadeSkip: undefined }
+            : x)),
+        };
       }
 
       if (kind === 'b4mExplosive' && chosenId !== undefined) {
