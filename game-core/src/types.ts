@@ -1000,6 +1000,10 @@ export type CharacterAbility =
    *  with this exact name becomes her Partner (whether or not the room enabled
    *  Partner Modification). */
   | { readonly kind: "setupNamedPartner"; readonly name: string; readonly level: 1 | 2 }
+  /** Fan Ada Wong promo (CH-006C) L1: at the beginning of the game, shuffle a
+   *  Weapon named `name` from the Resource Area (or from outside the game)
+   *  into this seat's Inventory. */
+  | { readonly kind: "setupShuffleNamedWeaponIntoInventory"; readonly name: string; readonly level: 1 | 2 }
   /** cu-006 Ashley Graham L1: Damage done to her Partner is split evenly with
    *  her (the Partner rounds up, Ashley rounds down), like Sherry's forced
    *  explore. Applies at every partner-damage site. */
@@ -1009,6 +1013,9 @@ export type CharacterAbility =
   /** cch-001 Allyson L1: at the start of her turn, +count cards (on top of
    *  the end-of-turn refill hand). */
   | { readonly kind: "turnStartDrawCards"; readonly count: number; readonly level: 1 | 2 }
+  /** Fan Ada Wong promo (CH-006C) L2: at the beginning of her turn, every other
+   *  living player trashes the top card of their Inventory. */
+  | { readonly kind: "turnStartOtherPlayersTrashInventoryTop"; readonly level: 1 | 2 }
   /** cch-001 Allyson L1: at the end of her turn she takes `amount` Damage per
    *  card in her Discard Pile, counted BEFORE the end-of-turn discard. */
   | { readonly kind: "endOfTurnDamagePerDiscardCard"; readonly amount: number; readonly level: 1 | 2 }
