@@ -41,6 +41,10 @@ summons; the remaining per-card and per-Location abilities land next.
   actions with 2 seats, and all Mercenary games end `mercenaryScore` in under
   120 actions. The bots have no B4M plan (no Key-Item stocking, no heal
   priority), so this is recorded as a bot limitation, not an engine failure.
+- **Merge fix:** the incoming `feat(lobby): add player count, room list
+  collapse` commit dropped `open` from the Pass & Play `<details>`, which hid
+  the offline entry point and broke `ui.test.tsx`; `open` is restored (the test
+  documents the intended default).
 
 ### Previous pass (2026-12-10, approximation cleanup: WE-021 + WE-015)
 
