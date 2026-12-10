@@ -30,7 +30,8 @@ summons; the remaining per-card and per-Location abilities land next.
   bottom (`revealFromMansionBottom`) is unchanged and never prompts.
 - **Tests:** new `engine/b4mFlashGrenades.test.ts` (4) and
   `engine/b4mWe015.test.ts` (3); `data/backForMore.test.ts` updated for both
-  effect lists.
+  effect lists. game-core **2039 passing** (141 files), client **348**, server
+  **131**; all three workspaces typecheck clean, client build OK.
 - Remaining documented approximation: the Flash Grenades choice is offered on
   single-card Explores only (same-batch scope, like WE-009/010).
 
