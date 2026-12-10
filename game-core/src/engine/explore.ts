@@ -14,6 +14,30 @@ export interface ExploreWeapon {
 }
 
 /**
+ * Back For More Infected tag modifiers: "-10 Damage from 'Melee' Weapons" and
+ * "+10 Damage from 'Knife' Weapons". A weapon that carries several matched
+ * tags applies ONE clause (the printed wording is "from 'Knife' and 'Melee'
+ * Weapons", not one clause per tag), so the largest matching amount wins in
+ * each direction.
+ */
+function tagDamageModifier(
+  effects: readonly InfectedEffect[] | undefined,
+  weapons: readonly ExploreWeapon[],
+): number {
+  if (effects === undefined || effects.length === 0) return 0;
+  let reduction = 0;
+  let bonus = 0;
+  for (const e of effects) {
+    if (e.kind === 'damageReductionFromTag') {
+      if (weapons.some(w => (w.tags ?? []).includes(e.tag))) reduction = Math.max(reduction, e.amount);
+    } else if (e.kind === 'damageBonusFromTag') {
+      if (weapons.some(w => (w.tags ?? []).includes(e.tag))) bonus = Math.max(bonus, e.amount);
+    }
+  }
+  return bonus - reduction;
+}
+
+/**
  * Total Explores a set of weapon defs grant this turn: `grantExplores`
  * (Pump-Action/Automatic/Riot/Triple Barreled Shotguns, Stun Rod) plus
  * WE-040 Flashbang's `grantExploreAndSuppressLowHpInfected`.
@@ -434,20 +458,14 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
         effectiveHp = params.exploringCharacterMaxHp ?? 0;
       }
     }
+    // Back For More tag resistance / weakness ("-10 Damage from Melee").
+    effective += tagDamageModifier(revealed.infectedEffects, weapons);
   }
   // Fan Location (Mirror Corridor): Infected revealed this turn have
   // reduced Health, never below the printed minimum.
   if (params.infectedHpReduction !== undefined) {
     const reduced = effectiveHp - params.infectedHpReduction.amount;
     effectiveHp = Math.max(params.infectedHpReduction.min, reduced);
-  }
-  // Fan Location (Attic Landing): Infected revealed this turn are tougher.
-  if (params.infectedHpBonus !== undefined) {
-    effectiveHp += params.infectedHpBonus;
-  }
-  // Fan Location (Attic Landing): Infected revealed this turn are tougher.
-  if (params.infectedHpBonus !== undefined) {
-    effectiveHp += params.infectedHpBonus;
   }
   // Fan Location (Attic Landing): Infected revealed this turn are tougher.
   if (params.infectedHpBonus !== undefined) {
@@ -633,6 +651,9 @@ function computeMultiExploreTotals(params: MultiExploreParams): MultiExploreTota
     if (ammoReduction) damage -= ammoReduction.amount * (params.ammoX10InDiscardCount ?? 0);
     const charDamageBonus = target.infectedEffects?.find(e => e.kind === 'onRevealBonusDamageIfCharacterDamaged') as { kind: 'onRevealBonusDamageIfCharacterDamaged'; amount: number; threshold: number } | undefined;
     if (charDamageBonus && (params.characterDamage ?? 0) >= charDamageBonus.threshold) damage += charDamageBonus.amount;
+    // Back For More tag resistance / weakness, applied per revealed card to the
+    // pooled Damage (the batch is compared against the combined Health).
+    damage += tagDamageModifier(target.infectedEffects, weapons);
     const cannotInv = target.infectedEffects?.some(e => e.kind === 'cannotBeDefeatedIfInventoryAtMost' && (params.inventoryCount ?? 0) <= e.count) ?? false;
     const cannotAct = target.infectedEffects?.some(e => e.kind === 'cannotBeDefeatedIfActionsAtLeast' && (params.actionsInPlayArea ?? 0) >= e.count) ?? false;
     const cannotAmmo = target.infectedEffects?.some(e => e.kind === 'cannotBeDefeatedIfAmmoX10InDiscard' && (params.ammoX10InDiscardCount ?? 0) >= 1) ?? false;

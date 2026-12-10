@@ -578,6 +578,14 @@ export function applyMercenariesNotDefeatedEffects(state: GameState, ctx: Mercen
         s = gainAmmoCard(s, ctx.seat, e.count);
         break;
       }
+      case 'onNotDefeatedDamageToNonExploring': {
+        // Back For More MA-049 Ustanak (Rocket Launcher).
+        for (const x of s.seats) {
+          if (x.dead || x.seat === ctx.seat) continue;
+          s = dealDamageToCharacter(s, x.seat, e.amount);
+        }
+        break;
+      }
       case 'onNotDefeatedTrashTopInventory': {
         const player = s.seats[ctx.seat];
         if (player === undefined || player.inventory.length === 0) break;

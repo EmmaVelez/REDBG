@@ -113,6 +113,7 @@ import { leonTrashClaimAvailable, markLeonTrashClaimUsed, revealDiscardForDamage
   markRevealDiscardForDamageUsed, helenaLowHpDrawAvailable, hasChoosePlayerOnDefeat, ashleyImmuneToInfected, ashleyResoluteBottomInfectedPerTwo } from './abilities';
 import { advanceDraft, moveXp, applyUseSkill, resolveSkillXpAmount, activeSkillEffects, exploreSkillDamageBonus, exploreExplosiveDamage, skillDamageReduction, skillGiantKillingThreshold, skillLethalReplacementAmount, skillHealAmountBonus, skillHealTrashFromDiscard, consumeNegateDamage, consumeInfectedEffectReaction, removePartnerSkill } from './skill';
 import { applyMercenariesRevealEffects, applyMercenariesDefeatEffects, applyMercenariesNotDefeatedEffects, applyMercenariesOnDefeatAbilities, ammoUpgradePrompt, recycleAmmoPrompt, gainAmmoCard, gainCopy, gainCopyTracked, dealDamageToCharacter, removeInstanceEverywhere, ownerSeatOf, decorationDelta } from './mercenaries';
+import { applyB4mRevealEffects } from './b4mInfected';
 
 import { applyNightmareRevealEffects, applyNightmareDefeatEffects, applyNightmareNotDefeatedEffects, nightmareWeaponGains, nightmareWeaponPrompts, applyMindControlCopy } from './nightmare';
 import { revealLocation, topLocationId, locationEndOfTurnDraws, hasTrashOnSecondGain, nextCubeCost, addCube, locationXpOnTrash, locationBuyCostReduction, hasFreeActionPlay, hasFreeActionRepeat, affordableMarketActions, locationInfectedHpBonus, hasPostTurnCleanup, hasArmedPostTurnCleanup,
@@ -4643,6 +4644,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         let laserTargeting = false;
         const barrelIds: string[] = [];
         const trapIds: string[] = [];
+        // Back For More events that resolve before the battle (see the block
+        // after `damage` is computed): the B4M prints of Explosive Barrel and
+        // Viral Gas Cloud, plus the two Countdown traps.
+        const b4mBarrelIds: string[] = [];
+        const b4mGasIds: string[] = [];
+        const b4mToCountdownIds: string[] = [];
         // EV-002 Nemesis Pursuit revealed anywhere in this batch.
         let nemesisPursuit = false;
         let expanding = true;
@@ -4669,7 +4676,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               expanding = true;
               continue;
             }
-            if (d.type !== 'event' || eventIdsToRemove.includes(id)) continue;
+            if (d.type !== 'event' || eventIdsToRemove.includes(id) || b4mToCountdownIds.includes(id)) continue;
             if (d.id === 'ma-039') {
               eventIdsToRemove.push(id);
               for (let k = 0; k < 2 && deckCount({ deck: mDeck }) > 0; k++) {
@@ -4697,6 +4704,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               if (d.id === 'ma-038') barrelIds.push(id);
               else if (d.id === 'ma-040') laserTargeting = true;
               else trapIds.push(id);
+            } else if (d.id === 'b4m-ma-088' || d.id === 'b4m-ma-094') {
+              // Back For More Explosive Barrel / Viral Gas Cloud: removed from
+              // the game; their effects fold into this battle (below).
+              eventIdsToRemove.push(id);
+              if (d.id === 'b4m-ma-088') b4mBarrelIds.push(id);
+              else b4mGasIds.push(id);
+            } else if (d.id === 'b4m-ma-090' || d.id === 'b4m-ma-091') {
+              // Back For More Tank Blockade / Aerial Assault: they wait in the
+              // Countdown Area and resolve when their Time Counters run out.
+              b4mToCountdownIds.push(id);
+              state = moveB4mCardToCountdown(state, id, d.id === 'b4m-ma-090' ? 5 : 6);
             } else if (isNemesisPursuit(d)) {
               // EV-002: removed from the game; the buff is applied below and
               // the explore-again obligation on the exploring seat.
@@ -4754,7 +4772,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const zombieGrabIds: string[] = [];
         const attachmentIds: string[] = [];
         for (const id of revealedIds) {
-          if (eventIdsToRemove.includes(id)) continue;
+          if (eventIdsToRemove.includes(id) || b4mToCountdownIds.includes(id)) continue;
           if (mercComboIds.has(id)) continue;
           const d = cardDef(state, id);
           if (d === undefined) continue;
@@ -4837,6 +4855,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // Custom card line: CI-003 Osmund Saddler (First Encounter) — each
         // player gains a 10x Ammo. Applied after the explore's seat rebuild.
         let saddlerAmmoGrant = 0;
+        // Back For More on-Reveal area damage owed to the EXPLORING seat. The
+        // seat is rebuilt later from this snapshot, so the amount is folded into
+        // the event-damage block instead of written to `state` here.
+        let b4mRevealSelfDamage = 0;
         const targets: MultiExploreTarget[] = [];
         for (const { id, def } of infectedEntries) {
           // MA-037 Guardian of Insanity: each character takes 10 damage.
@@ -4900,6 +4922,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             for (const bid of r3.movedToBottom) {
               if (!mDeck.includes(bid)) mDeck = [...mDeck, bid];
             }
+            // Back For More on-Reveal area damage (MA-038CM/041/045).
+            const b4mRevealFx = applyB4mRevealEffects(state, seat, def);
+            state = b4mRevealFx.state;
+            b4mRevealSelfDamage += b4mRevealFx.selfDamage;
             // Custom card line: CI-010 James Marcus — on reveal the exploring
             // player nominates a player who must spend their WHOLE Explore pool
             // on their next turn.
@@ -5032,6 +5058,40 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           infectedBattledThisTurn: exploreCount,
         });
 
+        // ---- Back For More events revealed in this batch ----
+        // MA-088 Explosive Barrel: at 80+ Damage the explorer takes 30; below
+        // that the Character deals +30 and gets +1 Explore. MA-094 Viral Gas
+        // Cloud: 10 Damage per Action in the Play Area. MA-090/MA-091 waiting in
+        // the Countdown Area resolve when their Time Counters run out.
+        let multiDamage = damage;
+        let eventSelfDamage = b4mRevealSelfDamage;
+        let eventAllCharacterDamage = 0;
+        let eventRandomCharacterDamage = 0;
+        let eventExtraExplores = 0;
+        const b4mCountdownEventRemoved: string[] = [];
+        const eventActionCount = playAreaAfter.filter(pid => cardDef(state, pid)?.type === 'action').length;
+        if (b4mBarrelIds.length > 0) {
+          if (multiDamage >= 80) {
+            eventSelfDamage += 30;
+          } else {
+            multiDamage += 30;
+            eventExtraExplores += 1;
+          }
+        }
+        if (b4mGasIds.length > 0) {
+          eventSelfDamage += 10 * eventActionCount;
+        }
+        for (const entry of countdownBattle) {
+          const edef = cardDef(state, entry.instanceId);
+          if (edef?.id === 'b4m-ma-090') {
+            eventAllCharacterDamage += 10;
+            b4mCountdownEventRemoved.push(entry.instanceId);
+          } else if (edef?.id === 'b4m-ma-091') {
+            eventRandomCharacterDamage += 20;
+            b4mCountdownEventRemoved.push(entry.instanceId);
+          }
+        }
+
         // SK-036 Bomber LV.3: the "Explosive" weapons deal their damage to EACH
         // revealed Infected, so a weaker one can be defeated while a stronger
         // one survives the splash.
@@ -5041,7 +5101,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           : 0;
         // MA-040 Laser Targeting Device: every revealed Infected is defeated.
         const multiParams = {
-          damage,
+          damage: multiDamage,
           infectedHpReduction: state.infectedHpReductionThisTurn,
           infectedHpBonus: locationInfectedHpBonus(state),
           revealBonus: player.helenaRevealBonus ?? 0,
@@ -5131,7 +5191,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const zombieBAffected: number[] = [];
         // ---- Outcome ----
         const outcomePrompts: Prompt[] = [...revealPrompts];
-        const removedIds: string[] = [...removedAfter, ...eventIdsToRemove];
+        const removedIds: string[] = [...removedAfter, ...eventIdsToRemove, ...b4mCountdownEventRemoved];
         const chainAttachedIds: string[] = [];
         let decorations = player.decorations;
         // CC-001 Claire Redfield L2: heal when the explore defeats an
@@ -5139,7 +5199,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const onDefeatHeal = defeated ? healOnDefeatWithWeaponTag(state, seat, abilities, weapons) : 0;
         let level = player.level;
         let xp = player.xp ?? 0;
-        let exploresLeftAfter = exploresLeft + grantedExplores + (laserTargeting ? 1 : 0) + mercFx.extraExplores;
+        let exploresLeftAfter = exploresLeft + grantedExplores + (laserTargeting ? 1 : 0) + mercFx.extraExplores + eventExtraExplores;
         let partnerAttached = partnerAttachedAfter;
         const reaperTrashed: string[] = [];
         let newLeadingHp = leadingIsPartner ? (player.partnerHp ?? player.hp) : player.hp;
@@ -5469,6 +5529,51 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             if (!leadingIsPartner) {
               state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: damagedHp } : x)) };
             }
+          }
+        }
+        // Back For More event damage (MA-088/094 leader hit, MA-090/091 every /
+        // random Character). The leader's share folds into newLeadingHp so the
+        // down/flip handling below sees it; other Characters take it directly.
+        if (eventAllCharacterDamage > 0 || eventRandomCharacterDamage > 0) {
+          const eventDamageBySeat = new Map<number, number>();
+          if (eventAllCharacterDamage > 0) {
+            for (const s of state.seats) {
+              if (s.dead) continue;
+              eventDamageBySeat.set(s.seat, (eventDamageBySeat.get(s.seat) ?? 0) + eventAllCharacterDamage);
+            }
+          }
+          if (eventRandomCharacterDamage > 0) {
+            const living = state.seats.filter(s => !s.dead);
+            if (living.length > 0) {
+              const pick = nextInt(makeRng(currentRng), living.length);
+              currentRng = pick.rng.s;
+              const chosen = living[pick.value]?.seat;
+              if (chosen !== undefined) {
+                eventDamageBySeat.set(chosen, (eventDamageBySeat.get(chosen) ?? 0) + eventRandomCharacterDamage);
+              }
+            }
+          }
+          for (const [targetSeat, amount] of eventDamageBySeat) {
+            if (amount <= 0) continue;
+            if (targetSeat === seat) {
+              eventSelfDamage += amount;
+              continue;
+            }
+            state = dealDamageToCharacter(state, targetSeat, amount);
+          }
+        }
+        if (eventSelfDamage > 0) {
+          const kevlarEv = applyDamageWithKevlar(state, seat, eventSelfDamage);
+          state = kevlarEv.state;
+          for (const bid of kevlarEv.movedIds) {
+            if (!mDeck.includes(bid)) mDeck = [...mDeck, bid];
+          }
+          const ric = applyRicardoDamage(state, seat, trapHp ?? newLeadingHp, kevlarEv.damage);
+          state = ric.state;
+          const damagedHp = ric.hp;
+          trapHp = damagedHp;
+          if (!leadingIsPartner) {
+            state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: damagedHp } : x)) };
           }
         }
         if (trapHp !== undefined) newLeadingHp = trapHp;
@@ -5977,6 +6082,26 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (!mansionDeck.includes(id)) mansionDeck = [...mansionDeck, id];
       }
 
+      // Back For More on-Reveal area damage (MA-038CM/041/045/047). Dealt before
+      // the battle resolves so the explore sees the reduced Health, through the
+      // same Kevlar/Ricardo pipeline as the Outbreak traps.
+      if (revealedDef?.type === 'infected' && !infectedEffectNegated) {
+        const b4mFx = applyB4mRevealEffects(state, seat, revealedDef);
+        state = b4mFx.state;
+        const b4mSelf = state.seats[seat] as PlayerState;
+        if (b4mFx.selfDamage > 0 && !b4mSelf.dead && !b4mSelf.downed) {
+          const kevlarB4m = applyDamageWithKevlar(state, seat, b4mFx.selfDamage);
+          state = kevlarB4m.state;
+          for (const id of kevlarB4m.movedIds) {
+            if (!mansionDeck.includes(id)) mansionDeck = [...mansionDeck, id];
+          }
+          const ricB4m = applyRicardoDamage(state, seat, b4mSelf.hp, kevlarB4m.damage);
+          state = ricB4m.state;
+          state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ricB4m.hp } : x)) };
+        }
+        player = state.seats[seat] as PlayerState;
+      }
+
       if (revealedDef?.type === 'event' && revealedDef.id === 'ma-040') {
         // Laser Targeting Device: +1 Explore, remove card.
         const newPlayer: PlayerState = applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + 1, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false });
@@ -6149,7 +6274,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         };
         return nemesisSecond ? applyNemesisPursuit(ma039Result, seat) : ma039Result;
       }
-      if (revealedDef?.type === 'event' && revealedDef.id === 'ma-038') {
+      if (revealedDef?.type === 'event' && (revealedDef.id === 'ma-038' || revealedDef.id === 'b4m-ma-088')) {
         // Explosive Barrel: if total damage >= 80, each exploring char takes 30;
         // otherwise +30 damage collectively and +1 Explore. Then remove card.
         const evDamage = computeDamage({ weapons: exploreWeapons, ammo: ammoForEffects, bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0), knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat) });
@@ -6159,8 +6284,54 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           state = ricBarrel.state;
           ricHp = ricBarrel.hp;
         }
-        let newPlayer: PlayerState = applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + (evDamage < 80 ? 1 : 0), turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false, hp: ricHp });
-        // +30 damage collectively handled by not removing; for simplicity add to weaponDamageBonus? skip; damage already resolved via threshold only.
+        let newPlayer: PlayerState = applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + (evDamage < 80 ? 1 : 0), turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false, hp: ricHp, weaponDamageBonusThisTurn: player.weaponDamageBonusThisTurn + (evDamage < 80 ? 30 : 0) });
+        // Below 80: "+30 Damage ... during this turn" persists for the next
+        // Explore (the barrel itself is the only revealed card here, so there is
+        // no Infected to apply it to in this action).
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          removed: [...removedAfter, revealedInstanceId],
+          mansionDeck,
+          rngState: currentRng,
+          prompts: state.prompts,
+        };
+      }
+
+      if (revealedDef?.type === 'event'
+        && (revealedDef.id === 'b4m-ma-090' || revealedDef.id === 'b4m-ma-091')) {
+        // Back For More Tank Blockade / Aerial Assault: the Event waits in the
+        // Countdown Area and resolves when its Time Counters run out.
+        state = moveB4mCardToCountdown(state, revealedInstanceId, revealedDef.id === 'b4m-ma-090' ? 5 : 6);
+        const newPlayer: PlayerState = applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + grantedExplores, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false });
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          mansionDeck,
+          rngState: currentRng,
+          prompts: state.prompts,
+        };
+      }
+
+      if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-094') {
+        // Back For More Viral Gas Cloud (the B4M print of BFMM-003): the
+        // Exploring Character takes 10 Damage per Action in their Play Area,
+        // then the Event leaves the game.
+        const actionsInPlay = playAreaAfter.filter(pid => cardDef(state, pid)?.type === 'action').length;
+        let ricHp = player.hp;
+        if (actionsInPlay > 0 && !player.dead && !player.downed) {
+          const kevlarGas = applyDamageWithKevlar(state, seat, 10 * actionsInPlay);
+          state = kevlarGas.state;
+          for (const bid of kevlarGas.movedIds) {
+            if (!mansionDeck.includes(bid)) mansionDeck = [...mansionDeck, bid];
+          }
+          const ricGas = applyRicardoDamage(state, seat, player.hp, kevlarGas.damage);
+          state = ricGas.state;
+          ricHp = ricGas.hp;
+        }
+        const newPlayer: PlayerState = applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + grantedExplores, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false, hp: ricHp });
         return {
           ...state,
           ...nextBase,

@@ -2682,14 +2682,67 @@ export const BACK_FOR_MORE_NEW_CARDS: ReadonlyArray<BackForMoreCardDef> = [
 ];
 
 /**
+ * Structured `infectedEffects` for the B4M prints. The expansion's Infected
+ * mostly carry only stat blocks, but the tag-resistance / tag-weakness and
+ * on-Reveal area-damage clauses are machine-readable:
+ *
+ * - "-10 Damage from 'Melee' Weapons" (and friends) are tag resistances.
+ * - MA-036 Mesec "cannot take Damage" from Knife/Melee is modelled as a
+ *   damage reduction large enough to zero an ordinary hit; exact wording is
+ *   a documented approximation.
+ * - "When Revealed, it deals N Damage to all Characters" is structured as an
+ *   on-Reveal effect that `engine/b4mInfected.ts` resolves.
+ *
+ * "When not Defeated …" clauses that change the board (gain Ammo/Weapon, move
+ * piles, pass cards) remain text-only approximations; see the engine spec §8a.
+ */
+const B4M_INFECTED_EFFECTS: Readonly<Record<string, CardDef['infectedEffects']>> = {
+  'b4m-ma-015': [{ kind: 'damageReductionFromTag', tag: 'melee', amount: 10 }],
+  'b4m-ma-021': [{ kind: 'damageReductionFromTag', tag: 'pistol', amount: 10 }],
+  'b4m-ma-023jm': [
+    { kind: 'damageReductionFromTag', tag: 'knife', amount: 5 },
+    { kind: 'damageReductionFromTag', tag: 'melee', amount: 5 },
+  ],
+  'b4m-ma-031jm': [{ kind: 'damageReductionFromTag', tag: 'machineGun', amount: 10 }],
+  'b4m-ma-032jm': [{ kind: 'damageReductionFromTag', tag: 'shotgun', amount: 10 }],
+  'b4m-ma-035jm': [{ kind: 'damageReductionFromTag', tag: 'pistol', amount: 10 }],
+  'b4m-ma-036cm': [
+    { kind: 'damageReductionFromTag', tag: 'knife', amount: 999 },
+    { kind: 'damageReductionFromTag', tag: 'melee', amount: 999 },
+  ],
+  'b4m-ma-038cm': [
+    { kind: 'onRevealDamageToAllCharacters', amount: 10 },
+    { kind: 'damageReductionFromTag', tag: 'rifle', amount: 10 },
+    { kind: 'damageBonusFromTag', tag: 'knife', amount: 10 },
+    { kind: 'damageBonusFromTag', tag: 'melee', amount: 10 },
+  ],
+  'b4m-ma-039cm': [
+    { kind: 'damageBonusFromTag', tag: 'shotgun', amount: 10 },
+    { kind: 'damageBonusFromTag', tag: 'explosive', amount: 10 },
+  ],
+  'b4m-ma-041': [{ kind: 'onRevealDamageToAllCharacters', amount: 10 }],
+  'b4m-ma-045': [{ kind: 'onRevealDamageToAllCharacters', amount: 10 }],
+  'b4m-ma-047': [{ kind: 'onRevealDamageMostDecorations', amount: 20 }],
+  'b4m-ma-049': [{ kind: 'onNotDefeatedDamageToNonExploring', amount: 20 }],
+  'b4m-ma-050': [{ kind: 'damageBonusFromTag', tag: 'melee', amount: 10 }],
+  'b4m-ma-055': [{ kind: 'damageBonusFromTag', tag: 'knife', amount: 10 }],
+  'b4m-ma-067': [{ kind: 'damageReductionFromTag', tag: 'pistol', amount: 5 }],
+};
+
+function withB4mInfectedEffects(card: BackForMoreCardDef): BackForMoreCardDef {
+  const fx = B4M_INFECTED_EFFECTS[card.id];
+  return fx === undefined ? card : { ...card, infectedEffects: fx };
+}
+
+/**
  * Every Back For More card definition: the hand-implemented customs that
  * already lived in `CUSTOM_CARDS` plus the data-only entries above. The promo
  * print `b4m-we-008p` (Albert 01-R, official WE-008) is included because it
  * already belongs to the same prefixed family.
  */
 export const BACK_FOR_MORE_CARDS: ReadonlyArray<BackForMoreCardDef> = [
-  ...CUSTOM_CARDS.filter(c => c.id.startsWith('b4m-')),
-  ...BACK_FOR_MORE_NEW_CARDS,
+  ...CUSTOM_CARDS.filter(c => c.id.startsWith('b4m-')).map(withB4mInfectedEffects),
+  ...BACK_FOR_MORE_NEW_CARDS.map(withB4mInfectedEffects),
 ];
 
 /** All Back For More ids (229 expansion cards + the Albert 01-R promo). */

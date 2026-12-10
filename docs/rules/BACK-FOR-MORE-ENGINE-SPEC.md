@@ -705,6 +705,16 @@ it never appears in the Mansion list.
   three branches, AC-007 cost-gated Action, AC-011 Explore debt, AC-012
   opponent-discard move + once-per-turn rejection, and WE-006/008/009/010/011/
   013's damage, Gold and Explore behaviour.
+- `engine/b4mEvents.test.ts` (6): MA-088 below/at the 80-Damage split (the
+  below branch grants +1 Explore and +30 Damage for the turn), MA-094 per-Action
+  Damage, MA-090 entering the Countdown Area with 5 Time Counters and paying 10
+  to every Character on reveal, and MA-091's 6-Counter / 20-to-one-Character
+  payoff.
+- `engine/b4mInfected.test.ts` (9): tag resistance flips a Melee hit to
+  not-Defeated while an equal Knife hit wins, "Knife and Melee" applies once,
+  Melee weakness, MA-036CM immunity, pooled multi-Explore resistance, single-
+  and multi-Explore area damage, MA-047 most-Decorations targeting and MA-049's
+  not-Defeated damage to non-Exploring Characters.
 - `engine/campaignSkills.test.ts`: requirement gating, point purchase, carry-over.
 - One bot-soak test per campaign scenario (12) like the existing expansion soak.
   `ai/b4mSoak.test.ts` now plays all 15 B4M Mansions once (seed 7, 2 hard
@@ -803,6 +813,56 @@ Character approximations:
   removal choice (documented approximation); the remove path moves the card and
   any Barry-chain trophies to `removed`, backs out their Decorations, then deals
   10 Damage to the chosen Character.
+
+### Mansion Events & Infected coverage (2026-12-10)
+
+**Events.** These resolve from the Mansion (single- and multi-Explore paths):
+
+| Event | Printed clause | Status |
+|---|---|---|
+| MA-088 Explosive Barrel | ≥80 total Damage → explorer takes 30; otherwise +30 Damage and +1 Explore. Removed. | wired (same branch as Alliance `ma-038`) |
+| MA-090 Tank Blockade | Countdown Area, 5 Time Counters; on reveal from Countdown every Character takes 10. | wired (countdown entry + reveal) |
+| MA-091 Aerial Assault | Countdown Area, 6 Time Counters; on reveal one random Character takes 20. | wired (countdown entry + reveal) |
+| MA-094 Viral Gas Cloud | explorer takes 10 per Action in their Play Area; removed. | wired (same branch as `bfmm-003`) |
+
+Approximated / text-only this pass (still playable as plain Mansion cards):
+**MA-086 Mounted Turret** (the print has no Weapon stats block in the data, so
+it cannot be picked up as a play-area Weapon), **MA-087 Run!** (its own reveal
+text is not wired; it still enters play via LO-022), **MA-089 Environmental
+Kill**, **MA-092 Enhanced C-Virus**, **MA-093 Siege**, **MA-095 Rapid
+Mutation**, **MA-096 Lightning Rod**, **MA-097 Twisted Puzzles** (only the
+LO-019 setup copy is used). MA-099/100/101 Time Bonus are handled by the
+Mercenary mode.
+
+**Infected.** `infectedEffects` is now populated for the tag-modifier and
+on-Reveal/on-Not-Defeated damage cluster (16 cards); the other 68 B4M Infected
+carry only their printed HP / Attack / Decorations, which is all their cards
+print.
+
+| Effect | Cards | Wiring |
+|---|---|---|
+| `damageReductionFromTag` / `damageBonusFromTag` | MA-015, 021, 023JM, 031JM, 032JM, 035JM, 036CM (cannot be damaged by Knife/Melee → 999), 038CM, 039CM, 050, 055, 067 | `resolveExplore` + `computeMultiExploreTotals`; a weapon matching several tags applies the largest clause once ("from Knife and Melee" = −5, not −10) |
+| `onRevealDamageToAllCharacters` | MA-038CM, 041, 045 | `applyB4mRevealEffects`, both explore paths |
+| `onRevealDamageMostDecorations` | MA-047 | same module (ties → earliest living seat) |
+| `onNotDefeatedDamageToNonExploring` | MA-049 | `applyMercenariesNotDefeatedEffects` |
+
+Remaining Infected clauses stay text-only approximations: reveal-driven turn
+order (MA-006), HP/Damage scaling clauses (MA-016/025/042/070), "next Player
+cannot use Action/Weapon cards" (MA-019/027/048), random discard / pass a card
+(MA-034/058), zero one Weapon or trash a Weapon + top of a pile
+(MA-037/050), "random Character" / "most Decorations" non-damage bookkeeping
+(MA-020/049 reveal half), gain-a-Knife/lowest-cost-Weapon gifts
+(MA-066/071), Countdown/heal/spore movement (MA-079/082), MA-041's Co-Op
+"if you are going first this round → 20 instead of 10" variant, and MA-036CM's
+"Defeat it if Exploring with an Explosive Weapon" shortcut. None of these
+change the printed battle math.
+
+**Reachability.** The two printed campaign Resource setups contain only the
+Basic Resources plus the Weapons/Items listed on p.33–46. Consequently
+`b4m-ac-004/006/010/013/016` and `b4m-we-005/007/018/021` (and promo
+`b4m-we-008p`) never enter a campaign Resource Area; their implementations are
+kept for Classic/Mercenary pools and custom setups, not forced into the printed
+piles. This is expected, not a wiring gap.
 
 ---
 

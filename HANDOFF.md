@@ -6,7 +6,35 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, Mercenary elimination + suppression counts + persisted weapon buffs)
+### Latest pass (2026-12-10, Mansion Events + Infected coverage)
+
+- **B4M Mansion Events now resolve.** MA-088 Explosive Barrel (≥80 total
+  Damage → explorer takes 30, otherwise +30 Damage and +1 Explore; removed),
+  MA-094 Viral Gas Cloud (10 Damage per Action in the Play Area; removed) and
+  the two Countdown traps MA-090 Tank Blockade (5 Time Counters → every
+  Character takes 10) and MA-091 Aerial Assault (6 Time Counters → one random
+  Character takes 20). Wired in both the single- and multi-Explore reducers;
+  `engine/b4mEvents.test.ts` (6 tests) covers the split branch, the countdown
+  entry and the countdown payoff.
+- **Infected tag modifiers:** the printed "-10 Damage from 'Melee'", "+10 from
+  'Knife'" and "cannot take Damage from Knife/Melee" clauses are now data
+  (`damageReductionFromTag` / `damageBonusFromTag`) and applied by
+  `resolveExplore` and the pooled multi-Explore math. A weapon matching two
+  tags of one clause ("Knife and Melee") applies the amount once, not twice.
+- **Infected on-Reveal / on-Not-Defeated damage:** MA-038CM/041/045 (10 to
+  all Characters), MA-047 (20 to the most-Decorated Character) and MA-049
+  (not Defeated → 20 to each non-Exploring Character). New
+  `engine/b4mInfected.ts`; the exploring seat's share is folded through the
+  existing Kevlar/Ricardo pipeline so it cannot double-flip the seat (this
+  also fixed a soak-found zone duplication).
+- **Tests:** `engine/b4mInfected.test.ts` (9) covers the tag table, the
+  once-per-clause rule, the MA-036CM immunity, pooled resistance, the area
+  damage in both explore paths, most-Decorations targeting and MA-049.
+- **Approximation cleanup:** the unused `B4mOp` op-DSL union is removed.
+  Remaining text-only Event/Infected clauses and the intentionally unreachable
+  Actions/Weapons are catalogued in spec §8a.
+
+### Previous pass (2026-12-10, Mercenary elimination + suppression counts + persisted weapon buffs)
 
 - B4M **Mercenary Mode** now follows p.24's elimination rule: a Character that
   reaches 0 Health becomes `dead` (eliminated) instead of being turned face
@@ -46,7 +74,7 @@ summons; the remaining per-card and per-Location abilities land next.
   the offline entry point and broke `ui.test.tsx`; `open` is restored (the test
   documents the intended default).
 
-### Previous pass (2026-12-10, approximation cleanup: WE-021 + WE-015)
+### Earlier pass (2026-12-10, approximation cleanup: WE-021 + WE-015)
 
 - **B4M-WE-021 Flash Grenades** now implements the printed optional clause:
   "When an Infected is Revealed this turn, if it has 40 or less Health you can

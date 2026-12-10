@@ -312,11 +312,12 @@ export type WeaponEffect =
   | { readonly kind: "payXpForFirstRevealedBuff" } // CW-035 Scoped Colt Anaconda: pay XP before Exploring; the first Infected Revealed gets +1 Decoration, +5 Health, +5 Damage per XP
   | { readonly kind: "holdInsteadOfUseThisTurn" } // B4M-WE-025 Remote Bomb: put it into the Play Area unused; it survives the end of the turn and must be used next turn
   | { readonly kind: "onDefeatDrawCardAtEndOfTurn"; readonly count: number } // B4M-WE-008P Albert 01-R: Defeat an Infected with it -> draw N extra cards at end of turn
-  // --- B4M weapons still needing bespoke handling ---
+  // --- Back For More weapons ---
   | { readonly kind: "plusDamageIfMultiplePistols"; readonly amount: number } // B4M-WE-006 Wing Shooter: +N while using more than one Pistol
   | { readonly kind: "buffOtherWeaponsByTagThisTurn"; readonly tag: WeaponTag; readonly amount: number } // B4M-WE-009/010: other "Knife"/"Explosive" Weapons get +N this turn
   | { readonly kind: "onDefeatGainGoldThisTurn"; readonly amount: number } // B4M-WE-008 Assault Rifle FST: Defeat 1+ Infected -> +N Gold this turn
   | { readonly kind: "optionalBottomRevealedLowHpInfected"; readonly hpThreshold: number } // B4M-WE-021 Flash Grenades: may put a Revealed Infected at or below N Health on the bottom of the Mansion
+
 export type InfectedEffect =
   | { readonly kind: "shuffleBackIfNotDefeated" }                            // Uroboros Aheri
   | { readonly kind: "skipNextTurnOfAPlayerOnDefeat" }                       // Executioner: on defeat, attacker chooses a player (Prompt) who skips their next turn
@@ -391,6 +392,12 @@ export type InfectedEffect =
   | { readonly kind: "onRevealHpEqualsExploringCharacterMaxHp" } // CI-011: its Health IS the leading exploring Character's Maximum Health
   // --- Unofficial Expansion (EX-006/EX-008) ---
   | { readonly kind: "onNotDefeatedAttachCounter"; readonly counterCardId: string } // EX-006 Web Spinner / EX-008 Yawn: attach a Poison counter to the exploring Character
+  // --- Back For More (B4M-MA-015..067) ---
+  | { readonly kind: "damageReductionFromTag"; readonly tag: WeaponTag; readonly amount: number } // takes N less Damage from Weapons carrying `tag`
+  | { readonly kind: "damageBonusFromTag"; readonly tag: WeaponTag; readonly amount: number } // takes N more Damage from Weapons carrying `tag`
+  | { readonly kind: "onRevealDamageToAllCharacters"; readonly amount: number } // MA-038CM / MA-041 / MA-045
+  | { readonly kind: "onRevealDamageMostDecorations"; readonly amount: number } // MA-047 Ustanak (Rocket): Damage to the Character with the most Decorations
+  | { readonly kind: "onNotDefeatedDamageToNonExploring"; readonly amount: number } // MA-049 Ustanak (Rocket Launcher): Damage to each non-Exploring Character
 
 export type ItemEffect =
   | { readonly kind: "healFixed20OrTrashWithSecondFor60" }                   // Green Herb
