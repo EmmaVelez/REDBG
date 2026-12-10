@@ -1933,8 +1933,10 @@ describe('Lobby (T08)', () => {
     const noRoom = renderToStaticMarkup(<Lobby {...lobbyProps()} />);
     // create-room form + pass & play
     expect(noRoom.match(/<details[^>]*class="optional-modes"/g)?.length).toBeGreaterThanOrEqual(2);
-    // the pass & play container itself is a collapsible <details>
-    expect(noRoom).toMatch(/<details[^>]*data-testid="pass-and-play"[^>]*open=""/);
+    // the pass & play container itself is a collapsible <details>, collapsed by
+    // default (it expands only when the player clicks it)
+    expect(noRoom).toMatch(/<details[^>]*data-testid="pass-and-play"/);
+    expect(noRoom).not.toMatch(/<details[^>]*data-testid="pass-and-play"[^>]*\bopen\b/);
     expect(noRoom).toContain('<summary class="lobby-section">Pass &amp; Play (this device)</summary>');
 
     const room = {

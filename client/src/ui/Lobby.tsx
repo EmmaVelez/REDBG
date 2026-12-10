@@ -482,7 +482,7 @@ function PassAndPlay(props: {
   });
 
   return (
-    <details className="passandplay" data-testid="pass-and-play" open>
+    <details className="passandplay" data-testid="pass-and-play">
       <summary className="lobby-section">Pass &amp; Play (this device)</summary>
       <div className="passandplay-body">
       <p className="lobby-hint">No room or server needed — everyone shares this screen.</p>
