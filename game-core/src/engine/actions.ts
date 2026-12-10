@@ -2253,6 +2253,19 @@ export function recordTargeted(
   };
 }
 
+/**
+ * Home market pile for a card: the first market pile that still contains a
+ * copy, or the `custom-<id>` pile for costed custom cards. Undefined means
+ * the card has no home pile and should be removed instead of orphaned.
+ */
+function marketPileIdFor(state: GameState, cardId: string): string | undefined {
+  for (const pile of Object.values(state.marketPiles)) {
+    if (pile.cards.some(id => state.cards[id]?.cardId === cardId)) return pile.pileId;
+  }
+  const custom = state.marketPiles[`custom-${cardId}`];
+  return custom !== undefined ? custom.pileId : undefined;
+}
+
 function applyActionInternal(state: GameState, action: Action): GameState {
   if (action.type === 'startGame') {
     throw new Error('applyAction: startGame handled by game.ts setup');
@@ -3011,24 +3024,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                         state.rngState,
                       );
                       // Rule: items/weapons/actions that don't explicitly say "remove"
-                      // return to the bottom of their resource pile (like EX-007).
-                      // Only add to `removed` if the card has a "remove" effect kind
-                      // or no home pile exists.
-// Rule: items/weapons/actions that don't explicitly say "remove"
-                      // return to the bottom of their resource pile (like EX-007).
-                      // Only add to `removed` if the card has a "remove" effect kind
-                      // or no home pile exists.
-                      const hasRemoveEffect = (def.itemEffects ?? []).some(
-                        e => e.kind === 'returnToMarketAndRemoveCounters'
-                      );
-                      // If the card has a market pile (costed custom item, premier weapon,
-                      // etc.), also return it there instead of removing it.
-                      const willReturnToMarket = hasRemoveEffect
-                        ? true
-                        : Object.values(state.marketPiles)
-                          .find(p => p.cards.some(id => state.cards[id]?.cardId === def.id))?.pileId
-                          ?? (state.marketPiles[`custom-${def.id}`] !== undefined ? `custom-${def.id}` : undefined) !== undefined;
-                      const newRemoved = willReturnToMarket ? [] : [...state.removed, instanceId];
+                                            // return to the bottom of their resource pile (like EX-007).
+                                            // Only cards with no home pile are removed; EX-007 returns
+                                            // through its effect and has a home pile too.
+                                            const homePileId = marketPileIdFor(state, def.id);
+                                            // Preserve the existing trash pile; only the played card
+                                            // joins it when it has no home pile (otherwise it is
+                                            // returned to the market below).
+                                            const newRemoved = homePileId === undefined ? [...state.removed, instanceId] : state.removed;
 
                       let prompts = state.prompts;
                       let hp = played.player.hp;
@@ -3236,33 +3239,33 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         });
         // heal partner: partner is part of same player's partnerInstanceId; if partner exists, heal them via partner HP? Partner HP stored on player? 
       }
-      // Unofficial Expansion: EX-007 Blue Herb returns to its OWN market pile
-      // (so it can be bought again) instead of being removed, and every Poison
-      // counter on the player's Character returns to the shared supply.
-      let finalMarketPiles = state.marketPiles;
-      let finalCards = state.cards;
-      if (returnToMarket) {
-        // Its home pile. Custom cards get a `custom-<id>` pile, but a
-        // single-card pile is EMPTY once the only copy has been bought, so
-        // scanning for a surviving copy is not enough — fall back to the
-        // convention. With no home pile at all the herb is simply removed
-        // (never orphaned in no zone).
-        const pileId = Object.values(state.marketPiles)
-          .find(p => p.cards.some(id => state.cards[id]?.cardId === def.id))?.pileId
-          ?? (state.marketPiles[`custom-${def.id}`] !== undefined ? `custom-${def.id}` : undefined);
-        const pile = pileId !== undefined ? state.marketPiles[pileId] : undefined;
-        if (pileId !== undefined && pile !== undefined) {
-          finalRemoved = finalRemoved.filter(id => id !== instanceId);
-          finalMarketPiles = { ...state.marketPiles, [pileId]: { ...pile, cards: [instanceId, ...pile.cards] } };
-          const existing = state.cards[instanceId];
-          if (existing !== undefined) {
-            finalCards = {
-              ...state.cards,
-              [instanceId]: { instanceId, cardId: existing.cardId, location: { zone: 'marketPile', index: 0, pileId } },
-            };
-          }
-        }
-      }
+      // Return the played card — and any herb trashed as part of its effect —
+            // to the bottom of their home market pile when they have one; cards
+            // without a home pile stay removed. EX-007 returns through its own
+            // effect but lands here too. Then Poison counters return to the supply.
+            let finalMarketPiles = state.marketPiles;
+            let finalCards = state.cards;
+            const returnPileIds = new Map<string, string | undefined>();
+            returnPileIds.set(instanceId, homePileId);
+            if (trashGreenHerbId !== undefined) {
+              const herbDef = cardDef(state, trashGreenHerbId);
+              returnPileIds.set(trashGreenHerbId, herbDef === undefined ? undefined : marketPileIdFor(state, herbDef.id));
+            }
+            for (const id of new Set([instanceId, trashGreenHerbId].filter((x): x is string => x !== undefined))) {
+              const pileId = returnPileIds.get(id);
+              if (pileId === undefined) continue;
+              const pile = finalMarketPiles[pileId];
+              if (pile === undefined) continue;
+              finalRemoved = finalRemoved.filter(x => x !== id);
+              finalMarketPiles = { ...finalMarketPiles, [pileId]: { ...pile, cards: [id, ...pile.cards] } };
+              const inst = state.cards[id];
+              if (inst !== undefined) {
+                finalCards = {
+                  ...finalCards,
+                  [id]: { instanceId: id, cardId: inst.cardId, location: { zone: 'marketPile', index: 0, pileId } },
+                };
+              }
+            }
       const cleared = returnCountersToSupply(
         { ...state, cards: finalCards, marketPiles: finalMarketPiles, removed: finalRemoved },
         seat,
