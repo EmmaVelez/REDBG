@@ -6,7 +6,7 @@
  * Area's Time Counters (B4M p.26-29).
  */
 
-import type { B4mCivilianState, B4mCountdownEntry, CardDef, GameState } from '../types';
+import type { B4mCivilianState, B4mCountdownEntry, CardDef, GameState, Prompt } from '../types';
 import { makeRng, nextInt, shuffle } from '../util/rng';
 import { isTurnEligible } from './turn';
 import { b4mCampaignSkillActive } from './campaignSkills';
@@ -95,6 +95,17 @@ export function b4mTurnStart(state: GameState): GameState {
       )),
     };
   }
+
+  // MA-092 Enhanced C-Virus: the Character carrying the Event may Trash cards
+  // from Hand or Play Area for +10 Damage each this turn. Raised at the start
+  // of that Player's turn (timing approximation: the printed trigger is the
+  // Character's Explore, and the bonus is "during this turn"). Any unanswered
+  // offer from the previous turn is dropped first so the option list is fresh.
+  if (next.prompts.some(p => p.payload?.kind === 'b4mCvirusTrash')) {
+    next = { ...next, prompts: next.prompts.filter(p => p.payload?.kind !== 'b4mCvirusTrash') };
+  }
+  const cvirus = b4mCvirusTrashPrompt(next, next.activeSeat);
+  if (cvirus !== undefined) next = { ...next, prompts: [...next.prompts, cvirus] };
 
   return next;
 }
@@ -602,6 +613,47 @@ export function b4mApplySiege(state: GameState): GameState {
       exploreRound: siegeRound + 1,
       doubleMandatoryRound: siegeRound + 1,
     },
+  };
+}
+
+/** MA-093 Siege: during the Round it starts, each Player may shuffle their
+ *  Discard Pile into their Inventory at the end of their turn. */
+export function b4mSiegeShufflePrompt(state: GameState, seat: number): Prompt | undefined {
+  const round = state.b4mRound;
+  const siege = state.b4mSiege;
+  const player = state.seats[seat];
+  if (round === undefined || siege === undefined || player === undefined) return undefined;
+  if (siege.buyRound !== round.number) return undefined;
+  if (player.dead === true || player.discard.length === 0) return undefined;
+  if (player.b4mSiegeShuffledTurn === state.turnNumber) return undefined;
+  return {
+    id: `b4m-siege-shuffle-${seat}-v${state.version}`,
+    seat,
+    text: 'Siege: shuffle your Discard Pile into your Inventory?',
+    options: ['Shuffle Discard into Inventory', 'Decline'],
+    payload: { kind: 'b4mSiegeShuffle' },
+  };
+}
+
+/** MA-092 Enhanced C-Virus: the Character carrying the Event may Trash cards
+ *  from their Hand or Play Area for +10 Damage each this turn. The option
+ *  list is capped so the prompt stays usable; choosing a card re-raises the
+ *  offer while more cards remain. */
+export function b4mCvirusTrashPrompt(state: GameState, seat: number): Prompt | undefined {
+  const player = state.seats[seat];
+  if (player === undefined || player.dead === true || player.downed === true) return undefined;
+  const carries = player.attached.some(id => state.cards[id]?.cardId === 'b4m-ma-092');
+  if (!carries) return undefined;
+  const eligible = [...player.playArea, ...player.hand]
+    .filter(id => state.cards[id] !== undefined)
+    .slice(0, 12);
+  if (eligible.length === 0) return undefined;
+  return {
+    id: `b4m-cvirus-${seat}-v${state.version}`,
+    seat,
+    text: 'Enhanced C-Virus: Trash cards from your Hand or Play Area for +10 Damage each this turn?',
+    options: ['Skip', ...eligible],
+    payload: { kind: 'b4mCvirusTrash' },
   };
 }
 

@@ -6,7 +6,24 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, remaining Mansion Event text wired)
+### Latest pass (2026-12-10, MA-092 Trash window + MA-093 Siege shuffle)
+
+- **MA-093 Siege** now offers the printed optional "shuffle your Discard Pile
+  into your Inventory" at the end of each Player's turn during the Siege Round
+  (`b4mSiegeShufflePrompt`, answered through `chooseOption`; the answer finishes
+  the turn and a per-turn latch stops a re-offer). Declining leaves the Discard
+  Pile untouched.
+- **MA-092 Enhanced C-Virus** now offers its "Trash cards from Hand or Play Area
+  for +10 Damage each this turn" clause. The window opens at the start of the
+  carrier's turn (timing approximation: the printed trigger is that Character's
+  Explore; the bonus still lasts the turn). The prompt lists `Skip` plus the
+  eligible cards, raises again while cards remain, moves each Trashed card to
+  `removed`, and adds +10 to `weaponDamageBonusThisTurn`. Unanswered offers are
+  dropped when the next turn starts.
+- `PlayerState.b4mSiegeShuffledTurn` added; `engine/b4mEvents.test.ts` is now 20
+  tests (Siege shuffle accept/decline and the C-Virus Trash window).
+
+### Previous pass — remaining Mansion Event text wired (2026-12-10)
 
 - **MA-087 Run! / MA-095 Rapid Mutation:** both search the Mansion for the
   first card whose name contains "Ustanak" / "Simmons", shuffle the rest, park

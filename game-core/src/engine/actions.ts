@@ -7,7 +7,7 @@ import type { MultiExploreTarget, ExploreParams, ExploreWeapon } from './explore
 import { isNemesisPursuit, withNemesisPursuitBuff, applyNemesisPursuit, nemesisPursuitBuff, NEMESIS_PURSUIT_ID } from './nemesisPursuit';
 import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDamage, applyDamageWithKevlar } from './outbreak';
 import { flipDown, levelForDecorations, abilitiesForLevel } from './characters';
-import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
+import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
 import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx } from './b4mMercenary';
 import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
 import { b4mCampaignSkillActive, b4mCampaignExploreDamage, b4mCampaignEndOfTurnDraws, b4mCampaignDefeatGold, b4mCampaignInfectedDamageReduction, b4mCampaignMarkDefenseUsed, b4mCampaignCountdownBonus, b4mFieldMedicHeal } from './campaignSkills';
@@ -1052,6 +1052,10 @@ function endTurnWithRecallChoice(
     ? state
     : { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, recallDeclined: undefined } : x)) };
   if (!cleared.prompts.some(p => p.seat === seat)) {
+    const siegePrompt = b4mSiegeShufflePrompt(cleared, seat);
+    if (siegePrompt !== undefined) {
+      return { ...cleared, ...nextBase, prompts: [...cleared.prompts, siegePrompt] };
+    }
     const recallPrompt = recycleAmmoPrompt(cleared, seat) ?? recycleWeaponPrompt(cleared, seat);
     if (recallPrompt !== undefined) {
       return { ...cleared, ...nextBase, prompts: [...cleared.prompts, recallPrompt] };
@@ -11008,6 +11012,64 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           marketPiles: { ...state.marketPiles, [chosenId]: { ...pile, cards: r.value } },
           prompts: newPrompts,
         };
+      }
+
+      // MA-093 Siege: optional end-of-turn Discard → Inventory shuffle during
+      // the Round it starts. The choice finishes the turn.
+      if (kind === 'b4mSiegeShuffle' && chosenId !== undefined) {
+        let base: GameState = {
+          ...state,
+          ...nextBase,
+          prompts: newPrompts,
+          seats: state.seats.map(s => (s.seat === seat
+            ? { ...s, b4mSiegeShuffledTurn: state.turnNumber }
+            : s)),
+        };
+        if (chosenId === 'Shuffle Discard into Inventory') {
+          const p = base.seats[seat];
+          if (p !== undefined) {
+            const r = shuffle(makeRng(base.rngState), [...p.inventory, ...p.discard]);
+            base = {
+              ...base,
+              rngState: r.rng.s,
+              seats: base.seats.map(s => (s.seat === seat
+                ? { ...s, inventory: r.value, discard: [] }
+                : s)),
+            };
+          }
+        }
+        return endTurnWithRecallChoice(base, seat, { version: nextBase.version, log: nextBase.log });
+      }
+
+      // MA-092 Enhanced C-Virus: Trash a card from Hand or Play Area for +10
+      // Damage this turn, then re-offer while eligible cards remain.
+      if (kind === 'b4mCvirusTrash' && chosenId !== undefined) {
+        if (chosenId === 'Skip') return { ...state, ...nextBase, prompts: newPrompts };
+        const p = state.seats[seat];
+        const inst = state.cards[chosenId];
+        if (p === undefined || inst === undefined) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        const fromHand = p.hand.includes(chosenId);
+        const fromPlay = p.playArea.includes(chosenId);
+        if (!fromHand && !fromPlay) return { ...state, ...nextBase, prompts: newPrompts };
+        const base: GameState = {
+          ...state,
+          ...nextBase,
+          cards: { ...state.cards, [chosenId]: { ...inst, location: { zone: 'removed', index: 0 } } },
+          removed: [...state.removed, chosenId],
+          seats: state.seats.map(s => (s.seat === seat
+            ? {
+                ...s,
+                hand: fromHand ? s.hand.filter(id => id !== chosenId) : s.hand,
+                playArea: fromPlay ? s.playArea.filter(id => id !== chosenId) : s.playArea,
+                weaponDamageBonusThisTurn: s.weaponDamageBonusThisTurn + 10,
+              }
+            : s)),
+          prompts: newPrompts,
+        };
+        const again = b4mCvirusTrashPrompt(base, seat);
+        return again === undefined ? base : { ...base, prompts: [...newPrompts, again] };
       }
 
       // CS-022 Quick Reload: take the chosen Ammunition from the Discard Pile.

@@ -1462,6 +1462,9 @@ export interface PlayerState {
   /** B4M-MA-092 Enhanced C-Virus is attached to this Character; it cannot use
    *  Weapons for the rest of the Chapter. */
   readonly b4mCannotUseWeapons?: boolean;
+  /** B4M-MA-093 Siege: the turn number whose end-of-turn Discard → Inventory
+   *  offer this seat already answered, so it is not raised twice. */
+  readonly b4mSiegeShuffledTurn?: number;
   /** B4M-WE-009/010: tag-scoped Damage buffs granted by a Weapon used this
    *  turn. Each entry is applied to OTHER Weapons carrying `tag` for the rest
    *  of the turn (the same-batch case is handled directly by `computeDamage`).

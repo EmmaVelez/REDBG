@@ -431,4 +431,124 @@ describe('Back For More — Mansion Events', () => {
     expect(out.removed).toContain(top.id);
     expect(out.b4mCountdown?.some(e => e.instanceId === top.id)).toBe(false);
   });
+
+  test('MA-093 Siege offers the end-of-turn Discard into Inventory shuffle', () => {
+    const base = makeGame('b4mLeon1');
+    const round = base.b4mRound!;
+    let s: GameState = {
+      ...base,
+      activeSeat: 0,
+      b4mSiege: {
+        noMandatoryRound: round.number,
+        buyRound: round.number,
+        exploreRound: round.number + 1,
+        doubleMandatoryRound: round.number + 1,
+      },
+    };
+    const discardIds: string[] = [];
+    let cards = s.cards;
+    for (let i = 0; i < 2; i += 1) {
+      seq += 1;
+      const id = `b4m-ac-001#disc${seq}`;
+      cards = { ...cards, [id]: { instanceId: id, cardId: 'b4m-ac-001', location: { zone: 'discard', index: 0, seat: 0 } } };
+      discardIds.push(id);
+    }
+    s = {
+      ...s,
+      cards,
+      seats: s.seats.map(x => (x.seat === 0 ? { ...x, discard: [...x.discard, ...discardIds], playArea: [] } : x)),
+    };
+
+    const ending = applyAction(s, { type: 'endTurn', seat: 0 });
+    const prompt = ending.prompts.find(p => p.payload?.kind === 'b4mSiegeShuffle');
+    expect(prompt).toBeDefined();
+    expect(prompt!.options).toEqual(['Shuffle Discard into Inventory', 'Decline']);
+
+    const after = applyAction(ending, {
+      type: 'chooseOption',
+      seat: 0,
+      promptId: prompt!.id,
+      option: 0,
+    });
+    expect(after.seats[0]!.discard).not.toContain(discardIds[0]);
+    for (const id of discardIds) {
+      expect([...after.seats[0]!.inventory, ...after.seats[0]!.hand]).toContain(id);
+    }
+    expect(after.activeSeat).not.toBe(0);
+  });
+
+  test('MA-093 Siege shuffle can be declined without touching the Discard Pile', () => {
+    const base = makeGame('b4mLeon1');
+    const round = base.b4mRound!;
+    let s: GameState = {
+      ...base,
+      activeSeat: 0,
+      b4mSiege: {
+        noMandatoryRound: round.number,
+        buyRound: round.number,
+        exploreRound: round.number + 1,
+        doubleMandatoryRound: round.number + 1,
+      },
+    };
+    seq += 1;
+    const id = `b4m-ac-001#decl${seq}`;
+    s = {
+      ...s,
+      cards: { ...s.cards, [id]: { instanceId: id, cardId: 'b4m-ac-001', location: { zone: 'discard', index: 0, seat: 0 } } },
+      seats: s.seats.map(x => (x.seat === 0 ? { ...x, discard: [...x.discard, id], playArea: [] } : x)),
+    };
+    const ending = applyAction(s, { type: 'endTurn', seat: 0 });
+    const prompt = ending.prompts.find(p => p.payload?.kind === 'b4mSiegeShuffle')!;
+    const after = applyAction(ending, {
+      type: 'chooseOption',
+      seat: 0,
+      promptId: prompt.id,
+      option: 1,
+    });
+    expect(after.seats[0]!.discard).toContain(id);
+    expect(after.seats[0]!.inventory).not.toContain(id);
+    expect(after.activeSeat).not.toBe(0);
+  });
+
+  test('MA-092 Enhanced C-Virus offers a start-of-turn Trash-for-Damage window', () => {
+    let s = makeGame('b4mLeon1');
+    seq += 1;
+    const evId = `b4m-ma-092#cv${seq}`;
+    s = {
+      ...s,
+      cards: { ...s.cards, [evId]: { instanceId: evId, cardId: 'b4m-ma-092', location: { zone: 'attached', index: 0, seat: 0 } } },
+      seats: s.seats.map(x => (x.seat === 0
+        ? { ...x, attached: [...x.attached, evId], b4mCannotUseWeapons: true }
+        : x)),
+    };
+    const started = startTurn({ ...s, activeSeat: 0 });
+    const prompt = started.prompts.find(p => p.payload?.kind === 'b4mCvirusTrash');
+    expect(prompt).toBeDefined();
+    expect(prompt!.options[0]).toBe('Skip');
+    expect(prompt!.options.length).toBeGreaterThan(1);
+
+    const card = prompt!.options[1]!;
+    const before = started.seats[0]!.weaponDamageBonusThisTurn;
+    const after = applyAction(started, {
+      type: 'chooseOption',
+      seat: 0,
+      promptId: prompt!.id,
+      option: 1,
+    });
+    expect(after.removed).toContain(card);
+    expect(after.seats[0]!.weaponDamageBonusThisTurn).toBe(before + 10);
+    expect(after.seats[0]!.hand.includes(card) || after.seats[0]!.playArea.includes(card)).toBe(false);
+
+    const again = after.prompts.find(p => p.payload?.kind === 'b4mCvirusTrash');
+    if (again !== undefined) {
+      const skipped = applyAction(after, {
+        type: 'chooseOption',
+        seat: 0,
+        promptId: again.id,
+        option: 0,
+      });
+      expect(skipped.prompts.some(p => p.payload?.kind === 'b4mCvirusTrash')).toBe(false);
+      expect(skipped.removed).toEqual(after.removed);
+    }
+  });
 });
