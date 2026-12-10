@@ -6,7 +6,43 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, approximation cleanup: WE-021 + WE-015)
+### Latest pass (2026-12-10, Mercenary elimination + suppression counts + persisted weapon buffs)
+
+- B4M **Mercenary Mode** now follows p.24's elimination rule: a Character that
+  reaches 0 Health becomes `dead` (eliminated) instead of being turned face
+  down for the normal revive. `applyDownedHooks` checks
+  `state.b4mMercenary !== undefined` before the flip-down branch, so the
+  Explore path's inline flip is converted too; a Team loses as soon as all of
+  its Characters are eliminated (`b4mMercenaryCheckWin`, already `dead`-based).
+  A pending Resuscitate prompt defers the elimination until answered.
+- **Co-Op Story Mode is unchanged:** 0 Health still turns the Character face
+  down and applies the p.17 penalty (test added alongside the Mercenary test).
+- **B4M-WE-011 Shotgun / WE-013 Hydra:** the multi-Infected battle now
+  suppresses exactly 1 / up to 2 low-HP (<=30) Infected instead of treating the
+  clause as "all of them". `grantExploreAndSuppressLowHpInfected` gained an
+  optional `count`; `computeMultiExploreTotals` zeroes the highest-Attack
+  eligible candidates (the best printed choice, so no prompt). The Nightmare
+  Flashbang omits `count` and keeps suppressing every low-HP Infected.
+- **B4M-WE-009 Assault Rifle RN / WE-010 Bear Commander:** the printed
+  "your other Knife/Explosive Weapons get +5/+10 this turn" now persists for
+  the rest of the turn. The buff is recorded when the source Weapon is used
+  (`PlayerState.b4mWeaponTagBonusesThisTurn`, keyed by instance so it never
+  self-applies) and is added to later Explores and the explore preview; it
+  clears at the seat's next turn start. Same-batch handling is unchanged.
+- **Tests:** `engine/b4mMercenary.test.ts` now has 17 tests: a 5-HP unarmed
+  Explore into a J'avo eliminates the seat and ends the 2-player game for the
+  survivor, while the same Explore in `b4mJake1` only downs the seat.
+  `engine/b4mCardEffects.test.ts` covers the new suppression counts (1/2/all,
+  and the >30-Health case) and the persisted WE-009 buff across two Explores;
+  `data/backForMore.test.ts` updated for `count`.
+- **Playtest (hard sim bots, 15 B4M Mansions x 3 seeds):** all runs terminate
+  cleanly. Every Co-Op Chapter ends `coopPermanentDefeat` (max-Health attrition
+  or the LO-003/017/019 Key-Item threshold), the Classic Mansions cap at 800
+  actions with 2 seats, and all Mercenary games end `mercenaryScore` in under
+  120 actions. The bots have no B4M plan (no Key-Item stocking, no heal
+  priority), so this is recorded as a bot limitation, not an engine failure.
+
+### Previous pass (2026-12-10, approximation cleanup: WE-021 + WE-015)
 
 - **B4M-WE-021 Flash Grenades** now implements the printed optional clause:
   "When an Infected is Revealed this turn, if it has 40 or less Health you can

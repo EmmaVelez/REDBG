@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { setup } from './game';
 import { applyAction } from './actions';
 import { validateAction } from './validate';
-import { computeDamage, grantedExploresFor } from './explore';
+import { computeDamage, grantedExploresFor, resolveMultiExplore } from './explore';
 import { SCENARIOS, cardsForScenario, pilesForScenario } from '../data/cards';
 import type { ScenarioId } from '../data/cards';
 import { b4mScenario } from '../data/backForMoreScenarios';
@@ -262,6 +262,27 @@ describe('Back For More - weapon damage effects', () => {
     expect(computeDamage({ weapons: [bear, grenade], ammo: 0, bonusDamage: 0 })).toBe(35);
   });
 
+  test('WE-009 persists the tag buff into a later Explore this turn', () => {
+    const base = makeGame();
+    const { state: withRifle, id: rifle } = addToHand(base, 0, 'b4m-we-009'); // no Ammo → 0 Damage
+    const { state: withKnife, id: knife } = addToHand(withRifle, 0, 'b4m-we-002'); // 10 Damage knife
+    const { state: prepared, ids } = setMansionTop(withKnife, ['b4m-ma-001', 'b4m-ma-001']); // 15 HP J'avo x2
+    const ready: GameState = {
+      ...prepared,
+      seats: prepared.seats.map(s => (s.seat === 0
+        ? { ...s, hp: 100, exploresLeft: 2, turnAmmo: 0 }
+        : s)),
+    };
+    // First Explore: the Assault Rifle RN alone cannot Defeat the 15-HP J'avo.
+    const first = applyAction(ready, { type: 'explore', seat: 0, weapons: [rifle], exploreCount: 1 });
+    expect(first.seats[0]?.b4mWeaponTagBonusesThisTurn).toEqual([
+      { tag: 'knife', amount: 5, sourceInstanceId: rifle },
+    ]);
+    // Second Explore: 10 printed + the persisted +5 Defeats the next J'avo.
+    const second = applyAction(first, { type: 'explore', seat: 0, weapons: [knife], exploreCount: 1 });
+    expect(second.seats[0]?.attached ?? []).toContain(ids[1]);
+  });
+
   test('WE-011 / WE-013 grant the printed Explore count (not an extra +1)', () => {
     const shotgun = BACK_FOR_MORE_CARDS.find(c => c.id === 'b4m-we-011');
     const hydra = BACK_FOR_MORE_CARDS.find(c => c.id === 'b4m-we-013');
@@ -269,6 +290,48 @@ describe('Back For More - weapon damage effects', () => {
     expect(hydra).toBeDefined();
     expect(grantedExploresFor([shotgun])).toBe(1);
     expect(grantedExploresFor([hydra])).toBe(2);
+  });
+
+  test('WE-011 / WE-013 suppress only 1 / 2 low-HP Infected (highest Attack first)', () => {
+    const asWeapon = (id: string) => {
+      const def = BACK_FOR_MORE_CARDS.find(c => c.id === id);
+      return {
+        damage: def?.damage ?? 0,
+        ammoReq: def?.ammoReq ?? 0,
+        weaponEffects: def?.weaponEffects,
+        tags: def?.weaponTags,
+      };
+    };
+    const revealed = [
+      { cardId: 'low', hp: 20, attack: 10 },
+      { cardId: 'mid', hp: 20, attack: 20 },
+      { cardId: 'high', hp: 20, attack: 30 },
+    ];
+    // Shotgun: 1 suppressed → the 30-Attack Infected deals 0; 10 + 20 remain.
+    const shotgun = resolveMultiExplore({ damage: 0, revealed, weapons: [asWeapon('b4m-we-011')] });
+    expect(shotgun.combinedAttack).toBe(30);
+    expect(shotgun.survivingAttack).toBe(30);
+    // Hydra: 2 suppressed → only the 10-Attack Infected remains.
+    const hydra = resolveMultiExplore({ damage: 0, revealed, weapons: [asWeapon('b4m-we-013')] });
+    expect(hydra.combinedAttack).toBe(10);
+    // Flashbang keeps its printed "all revealed" wording (no count).
+    const flashbang = resolveMultiExplore({
+      damage: 0,
+      revealed,
+      weapons: [{
+        damage: 10,
+        ammoReq: 0,
+        weaponEffects: [{ kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: true }],
+      }],
+    });
+    expect(flashbang.combinedAttack).toBe(0);
+    // Health above the threshold is never suppressed.
+    const above = resolveMultiExplore({
+      damage: 0,
+      revealed: [{ cardId: 'tough', hp: 40, attack: 50 }],
+      weapons: [asWeapon('b4m-we-013')],
+    });
+    expect(above.combinedAttack).toBe(50);
   });
 });
 

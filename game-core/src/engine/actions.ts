@@ -414,7 +414,23 @@ export function withBonusesAndDraws(player: PlayerState, def: CardDef, rngState:
 function applyDownedHooks(next: GameState): GameState {
   let state = next;
   for (const seat of state.seats) {
-    if (seat.dead || seat.downed || seat.hp > 0) continue;
+    if (seat.dead || seat.hp > 0) continue;
+    // Back For More Mercenary Mode (p.24): "A Character at 0 Health is
+    // eliminated" — there is no face-down/revive step. The Explore path may
+    // already have flipped the seat face down inline before this hook runs, so
+    // convert either state straight to `dead`. While a Resuscitate prompt is
+    // open the seat is still alive, so the elimination waits for the answer.
+    if (state.b4mMercenary !== undefined
+      && state.pendingResuscitate?.seat !== seat.seat) {
+      state = {
+        ...state,
+        seats: state.seats.map(s => (s.seat === seat.seat
+          ? { ...s, hp: 0, downed: false, dead: true, pendingReanimate: undefined }
+          : s)),
+      };
+      continue;
+    }
+    if (seat.downed) continue;
     // Outbreak: an Infected Character is NEVER turned face down. A Character
     // who reanimated as an Infected Character is out of the game when its
     // Health reaches 0 — it dies for good (no revive, no reanimation). The
@@ -1683,13 +1699,21 @@ function applyExhibitionDamageTake(prev: GameState, next: GameState, action: Act
 /** Batch 11: record the weapon TAGS used this turn (explore weapons / played
  *  weapons) so Entrance Hall can match a bought weapon's type. */
 function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Action): GameState {
-  // cu-004 Ashley: a PARKED explore has spent nothing — the weapons count
-  // as used only when the re-dispatched explore actually fights (the
-  // second revealed card, or the first on a decline).
-  if (action.type === 'explore' && next.ashleyAsk !== undefined) return next;
-  // Back For More Co-Op allocation: the parked Explore is a preview; the
-  // weapons are not used until the re-dispatched Explore actually fights.
-  if (action.type === 'explore' && next.b4mAllocationAsk !== undefined) return next;
+  // A PARKED explore has spent nothing — the weapons count as used only when
+  // the re-dispatched explore actually fights. This covers Ashley, the B4M
+  // Assist / allocation / Flash Grenades / reveal-direction / guess windows,
+  // LO-004 Crash Site, David King's knife window and PR-004/007.
+  if (action.type === 'explore' && (
+    next.ashleyAsk !== undefined
+    || next.davidKnifeAsk !== undefined
+    || next.exploreChoiceAsk !== undefined
+    || next.b4mAssistAsk !== undefined
+    || next.b4mAllocationAsk !== undefined
+    || next.b4mExplosiveAsk !== undefined
+    || next.b4mGuessAsk !== undefined
+    || next.b4mFlashGrenadeAsk !== undefined
+    || next.b4mRevealDirectionAsk !== undefined
+  )) return next;
   let ids: readonly string[] = [];
   let seat: number | undefined;
   if (action.type === 'explore') { ids = action.weapons; seat = action.seat; }
@@ -1701,13 +1725,37 @@ function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Actio
   else return next;
   if (seat === undefined) return next;
   const tags = new Set<string>();
+  const buffs: { tag: WeaponTag; amount: number; sourceInstanceId: string }[] = [];
   for (const id of ids) {
     const def = next.cardDefs[next.cards[id]?.cardId ?? ''];
     for (const t of def?.weaponTags ?? []) tags.add(t);
+    // B4M-WE-009/010: the buff persists for the rest of the turn, so a
+    // different tagged Weapon used in a LATER Explore also gets it.
+    for (const e of def?.weaponEffects ?? []) {
+      if (e.kind !== 'buffOtherWeaponsByTagThisTurn') continue;
+      if (!buffs.some(b => b.sourceInstanceId === id && b.tag === e.tag)) {
+        buffs.push({ tag: e.tag, amount: e.amount, sourceInstanceId: id });
+      }
+    }
   }
-  if (tags.size === 0) return next;
+  if (tags.size === 0 && buffs.length === 0) return next;
   return { ...next, seats: next.seats.map(x => (x.seat === seat
-    ? { ...x, weaponTypesUsedThisTurn: [...new Set([...(x.weaponTypesUsedThisTurn ?? []), ...tags])] }
+    ? {
+        ...x,
+        ...(tags.size > 0
+          ? { weaponTypesUsedThisTurn: [...new Set([...(x.weaponTypesUsedThisTurn ?? []), ...tags])] }
+          : {}),
+        ...(buffs.length > 0
+          ? {
+              b4mWeaponTagBonusesThisTurn: [
+                ...(x.b4mWeaponTagBonusesThisTurn ?? []).filter(
+                  b => !buffs.some(nb => nb.sourceInstanceId === b.sourceInstanceId && nb.tag === b.tag),
+                ),
+                ...buffs,
+              ],
+            }
+          : {}),
+      }
     : x)) };
 }
 
@@ -4192,6 +4240,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             // Includes tags GRANTED for this turn (CW-013 Pump-Action Shotgun's
             // "this Weapon gains the type Melee"), not just the printed ones.
             const wTags = instId === undefined ? [] : effectiveWeaponTags(state, seat, instId, weapons);
+            // B4M-WE-009/010: tag buffs granted by a Weapon used EARLIER this
+            // turn. The current batch is handled by `computeDamage`, so this
+            // only adds the persisted entries (never the current source).
+            const persistedTagBonus = (player.b4mWeaponTagBonusesThisTurn ?? []).reduce(
+              (sum, b) => (b.sourceInstanceId !== instId && !weapons.includes(b.sourceInstanceId) && wTags.includes(b.tag) ? sum + b.amount : sum),
+              0,
+            );
             const isX = w?.xAmmo === true;
             const assigned = isX ? Math.min(ammoByWeapon?.[instId ?? ''] ?? 0, w?.ammoCap ?? 999) : 0;
             const coup = player.pendingCoupDeGrace;
@@ -4233,6 +4288,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 return hp >= 80 ? 10 : 5;
               })()
               : 0;
+            // B4M-WE-009/010: persist tag buffs from earlier Explores this turn.
             // NOTE: the CW-027 / CW-030 / CW-031 multi-Infected bonuses are NOT
             // added here — `computeDamage` already applies them from the weapon's
             // `weaponEffects`, and this per-weapon value is summed into it, so
@@ -4246,7 +4302,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 }).length
               : 0;
             return {
-              damage: isX ? assigned : ((launcherArmed ? 0 : (w?.damage ?? 0)) + (player.weaponDamageBonusById?.[instId ?? ''] ?? 0) + (coup !== undefined && coup.weaponInstanceId === instId ? coup.amount : 0) + bowBonus + xpBonus + haymakerBonus + cac015Bonus + arklayBonus + cac008Bonus + cac009Bonus + (w?.id === 'we-028' ? stunRodBonus : 0) + (wTags.includes('knife') || wTags.includes('melee') ? (player.knifeMeleeDamageBonusThisTurn ?? 0) : 0) + (player.tacticalAdvanceType !== undefined && wTags.map(t => t.toLowerCase()).includes(player.tacticalAdvanceType) ? (player.tacticalAdvanceBonus ?? 0) : 0) + (player.desperateForcesTypes?.includes(w?.weaponType ?? '') ? 10 : 0) + (w?.weaponEffects?.find(e => e.kind === 'plusDamagePerNonItemGainedThisTurn')?.amount ?? 0) * (player.gainedThisTurn ?? []).filter(id => { const ci = state.cards[id]; const cd = ci ? state.cardDefs[ci.cardId] : undefined; return cd?.type !== 'item'; }).length + (w?.weaponEffects?.find(e => e.kind === 'plusDamagePerCardGainedThisTurn')?.amount ?? 0) * (player.gainedThisTurn ?? []).length + ((w?.weaponEffects?.some(e => e.kind === 'plusDamageIfNightTime') && (new Date().getHours() >= 20 || new Date().getHours() <= 6)) ? (w?.weaponEffects?.find(e => e.kind === 'plusDamageIfNightTime') as {amount:number}).amount : 0) + attachmentDamageBonusForTags(wTags, attachmentDamageByTag)),
+              damage: isX ? assigned : ((launcherArmed ? 0 : (w?.damage ?? 0)) + (player.weaponDamageBonusById?.[instId ?? ''] ?? 0) + (coup !== undefined && coup.weaponInstanceId === instId ? coup.amount : 0) + bowBonus + xpBonus + haymakerBonus + cac015Bonus + arklayBonus + cac008Bonus + cac009Bonus + persistedTagBonus + (w?.id === 'we-028' ? stunRodBonus : 0) + (wTags.includes('knife') || wTags.includes('melee') ? (player.knifeMeleeDamageBonusThisTurn ?? 0) : 0) + (player.tacticalAdvanceType !== undefined && wTags.map(t => t.toLowerCase()).includes(player.tacticalAdvanceType) ? (player.tacticalAdvanceBonus ?? 0) : 0) + (player.desperateForcesTypes?.includes(w?.weaponType ?? '') ? 10 : 0) + (w?.weaponEffects?.find(e => e.kind === 'plusDamagePerNonItemGainedThisTurn')?.amount ?? 0) * (player.gainedThisTurn ?? []).filter(id => { const ci = state.cards[id]; const cd = ci ? state.cardDefs[ci.cardId] : undefined; return cd?.type !== 'item'; }).length + (w?.weaponEffects?.find(e => e.kind === 'plusDamagePerCardGainedThisTurn')?.amount ?? 0) * (player.gainedThisTurn ?? []).length + ((w?.weaponEffects?.some(e => e.kind === 'plusDamageIfNightTime') && (new Date().getHours() >= 20 || new Date().getHours() <= 6)) ? (w?.weaponEffects?.find(e => e.kind === 'plusDamageIfNightTime') as {amount:number}).amount : 0) + attachmentDamageBonusForTags(wTags, attachmentDamageByTag)),
               ammoReq: isX ? assigned : (() => {
                 const baseReq = exploreAmmoReq(state, seat, instId ?? '', weapons.length, abilities);
                 // Low on Ammo: pistols cost 0 ammo but are trashed at end of turn

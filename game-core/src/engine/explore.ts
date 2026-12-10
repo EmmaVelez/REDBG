@@ -236,11 +236,17 @@ export function exploreDamage(
         return hp >= 80 ? 10 : 5;
       })()
       : 0;
+    const tags = id === undefined ? def?.weaponTags : (effectiveWeaponTags(state, seat, id, weaponIds) as readonly WeaponTag[]);
+    // B4M-WE-009/010: tag buffs granted by an earlier Explore this turn.
+    const persistedBonus = (player.b4mWeaponTagBonusesThisTurn ?? []).reduce(
+      (sum, b) => (b.sourceInstanceId !== id && !(weaponIds ?? []).includes(b.sourceInstanceId) && (tags ?? []).includes(b.tag) ? sum + b.amount : sum),
+      0,
+    );
     return {
-      damage: (def?.xAmmo === true ? Math.min(ammoByWeapon?.[id ?? ''] ?? 0, def.ammoCap ?? Infinity) : (player.armedLauncherInstanceId === id ? 0 : (def?.damage ?? 0))) + (player.weaponDamageBonusById?.[id ?? ''] ?? 0) + (coup !== undefined && coup.weaponInstanceId === id ? coup.amount : 0) + bowBonus + xpBonus + cac015Bonus + cac008Prev + cac009Prev + (def?.id === 'we-028' && player.stunRodCharged === true ? stunRodChargeAmount(abilities) : 0),
+      damage: (def?.xAmmo === true ? Math.min(ammoByWeapon?.[id ?? ''] ?? 0, def.ammoCap ?? Infinity) : (player.armedLauncherInstanceId === id ? 0 : (def?.damage ?? 0))) + (player.weaponDamageBonusById?.[id ?? ''] ?? 0) + (coup !== undefined && coup.weaponInstanceId === id ? coup.amount : 0) + bowBonus + xpBonus + cac015Bonus + cac008Prev + cac009Prev + persistedBonus + (def?.id === 'we-028' && player.stunRodCharged === true ? stunRodChargeAmount(abilities) : 0),
       ammoReq: def?.xAmmo === true ? Math.min(ammoByWeapon?.[id ?? ''] ?? 0, def.ammoCap ?? Infinity) : exploreAmmoReq(state, seat, id ?? '', weaponIds?.length ?? 1),
       weaponEffects: [...(def?.weaponEffects ?? []), ...copied],
-      tags: id === undefined ? def?.weaponTags : (effectiveWeaponTags(state, seat, id, weaponIds) as readonly WeaponTag[]),
+      tags,
     };
   });
   // David King (Outbreak) L2: when he uses a Knife, one from the discard pile
@@ -584,7 +590,21 @@ function computeMultiExploreTotals(params: MultiExploreParams): MultiExploreTota
   const effectiveAttacks: number[] = [];
   const cannotDefeatFlags: boolean[] = [];
   let combinedHp = 0;
-  let combinedAttack = 0;
+  // Flashbang / B4M-WE-011/013: while exploring, Revealed Infected at or below
+  // the threshold deal 0 Damage. The Flashbang (no `count`) suppresses ALL of
+  // them; the B4M Shotguns cap how many. Suppressing the highest-Attack
+  // candidates is always the best printed choice, so no extra prompt is needed.
+  let suppressThreshold: number | undefined;
+  let suppressCount = 0;
+  for (const w of weapons) {
+    for (const e of w.weaponEffects ?? []) {
+      if (e.kind !== 'grantExploreAndSuppressLowHpInfected') continue;
+      suppressThreshold = Math.max(suppressThreshold ?? 0, e.hpThreshold);
+      suppressCount = e.count === undefined
+        ? Number.POSITIVE_INFINITY
+        : suppressCount + e.count;
+    }
+  }
   for (let i = 0; i < revealed.length; i++) {
     const target = revealed[i];
     if (target === undefined) { effectiveHps.push(0); effectiveAttacks.push(0); cannotDefeatFlags.push(false); continue; }
@@ -631,10 +651,21 @@ function computeMultiExploreTotals(params: MultiExploreParams): MultiExploreTota
       hp += params.infectedHpBonus;
     }
     combinedHp += hp;
-    combinedAttack += atk;
     effectiveHps.push(hp);
     effectiveAttacks.push(atk);
   }
+
+  if (suppressThreshold !== undefined) {
+    const candidates = revealed
+      .map((target, i) => ({ i, attack: effectiveAttacks[i] ?? 0, hp: target?.hp ?? 0 }))
+      .filter(c => c.hp <= suppressThreshold)
+      .sort((a, b) => (b.attack - a.attack) || (a.i - b.i));
+    const chosen = suppressCount === Number.POSITIVE_INFINITY
+      ? candidates
+      : candidates.slice(0, Math.max(0, suppressCount));
+    for (const c of chosen) effectiveAttacks[c.i] = 0;
+  }
+  const combinedAttack = effectiveAttacks.reduce((sum, atk) => sum + atk, 0);
 
   const splashDamage = (params.explosiveDamage ?? 0) + (params.splashDamageToEachRevealed ?? 0);
   const shuffleBackCards = revealed

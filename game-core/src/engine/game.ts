@@ -1618,6 +1618,7 @@ function startTurnInternal(state: GameState): GameState {
       exploresLeft: 1,
       weaponDamageBonusThisTurn: 0,
       damageMultiplierThisTurn: undefined,
+      b4mWeaponTagBonusesThisTurn: undefined,
       gainedThisTurn: [],
       gainedCardsGoToHand: false,
       damagePerAdditionalActionThisTurn: 0,
@@ -1903,6 +1904,8 @@ function startTurnInternal(state: GameState): GameState {
     usedWeaponEffectsThisTurn: undefined,
     // B4M-CH-005 L1: the Stun Rod charge lasts "this turn" only.
     stunRodCharged: undefined,
+    // B4M-WE-009/010: tag buffs granted by weapons used last turn expire here.
+    b4mWeaponTagBonusesThisTurn: undefined,
     // CH-017 L2 / b4m-ch-011 L1: the reveal-time +10 lasts this turn only.
     helenaRevealBonus: undefined,
     // CAC-015 / CW-034 / CW-035: per-turn weapon effects.

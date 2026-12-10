@@ -408,7 +408,11 @@ Mansion + Resource setups:
   Time Bonus cards are removed and offer +1/+2/+3 turns (CS-030 adds one more).
 - Defeating a BOSS does not end a solo game. Win = highest Team score (tie:
   Team total Health), Mansion empty, turns depleted, or only one Team left.
-- Elimination uses `dead` seats (downed is an approximation).
+- **Elimination:** in B4M Mercenary Mode a Character at 0 Health is
+  eliminated immediately (`applyDownedHooks` converts the seat to `dead`
+  instead of turning it face down), matching p.24 ("A Character at 0 Health is
+  eliminated; if all of a Team's Characters are at 0, that Team loses"). Co-Op
+  Story Mode keeps the normal face-down/revive penalty (p.26).
 
 ### 4.10 Battling multiple Infected in Co-Op (p.30)
 
@@ -741,13 +745,16 @@ kinds the engine already implements. Wired so far:
 
 Approximations / still pending:
 
-- **WE-009/010** apply the tag buff to weapons used in the same Explore batch;
-  a knife/explosive held for a LATER Explore in the same turn does not yet
-  receive the persisted buff (weapons are normally used once per turn, so the
-  same-batch case is the common one).
-- **WE-011/013** suppress every Revealed Infected at or below the threshold
-  rather than exactly 1 / up to 2 (the same approximation the existing
-  Flashbang uses).
+- **WE-009/010** apply the tag buff in the same Explore batch and also persist
+  it for the rest of the turn (`PlayerState.b4mWeaponTagBonusesThisTurn`), so a
+  different "Knife" / "Explosive" Weapon used in a later Explore gets it too.
+  The entry is keyed by the source instance (never self-applied) and cleared at
+  the seat's next turn start.
+- **WE-011/013** now suppress exactly 1 / up to 2 Revealed Infected at or below
+  30 Health in a multi-Infected battle, choosing the highest-Attack candidates
+  (always the exploring Player's best choice). Single-Infected battles are
+  unchanged. The Nightmare Flashbang keeps its printed "all revealed" wording
+  (no `count`).
 - **WE-015 Anti-Materiel Rifle** now prompts for the printed top-or-bottom
   choice (`b4mRevealDirectionAsk` + `PlayerState.b4mRevealFromBottomChoice`);
   the choice is stored before the reveal so the Assist / Flash Grenades peeks
@@ -816,6 +823,32 @@ Character approximations:
 
 M1–M2 make the first Chapter *set up* and *flow* correctly even while most card
 effects are inert; that is the first visible milestone.
+
+### Playtest findings (2026-12-10, hard bots)
+
+The 15 B4M Mansions were played with the sim bots over several seeds
+(`MAX_ACTIONS 800`, two hard seats): every run terminated normally with no
+exceptions, invalid state, or duplicated card instance.
+
+- **12 Co-Op Chapters x 3 seeds:** all 36 runs ended `coopPermanentDefeat`
+  within 100-300 actions. Two distinct printed loss paths fired:
+  a Character reached max Health 0 after repeated downs (the normal -20 revive
+  penalty), or the LO-003/017/019 Key-Item threshold triggered
+  `b4mForcedLoss` when the next Location was revealed.
+- **Control run (2 and 4 seats, easy/normal, 4 Chapters):** still losses for the
+  same two reasons. This is a **bot limitation, not an engine failure**: the
+  bots have no B4M strategy (they do not stock Key Items before LO-003/017/019
+  and do not heal before the -20 attrition), while the Co-Op rule loses the
+  Chapter for the whole team when one Character is Permanently Defeated.
+- **3 Classic Mansions x 3 seeds:** all 9 runs hit the 800-action cap with 2
+  seats (their printed player counts are higher), which is why they stay a
+  smoke/termination soak rather than a natural-win gate.
+- **3 Mercenary Mansions x 3 seeds:** all 9 runs ended `mercenaryScore` in
+  66-115 actions with a defined winner/tiebreak.
+
+No rule changes came out of this pass; the finding is recorded so a future bot
+pass can add B4M-aware Key-Item/heal priorities before treating the soak as a
+balance signal.
 
 ---
 

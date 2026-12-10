@@ -50,6 +50,29 @@ function makeGame(players = 2, controller: 'human' | 'bot' = 'human'): GameState
 
 let seq = 0;
 
+/** A Co-Op Chapter for the downed-vs-eliminated contrast (b4mJake1). */
+const COOP_ID: ScenarioId = 'b4mJake1';
+
+function makeCoopGame(): GameState {
+  const def = b4mScenario(COOP_ID);
+  const scenarioDef = SCENARIOS.find(s => s.id === COOP_ID);
+  return setup(
+    {
+      seed: 11,
+      players: Array.from({ length: 2 }, (_, i) => ({
+        name: `C${i + 1}`,
+        controller: 'human' as const,
+        characterCardId: ['b4m-ch-001', 'b4m-ch-013'][i],
+      })),
+    },
+    cardsForScenario(COOP_ID),
+    pilesForScenario(COOP_ID),
+    (scenarioDef as { mansionCards?: ReadonlyArray<{ cardId: string; count: number }> } | undefined)?.mansionCards,
+    undefined,
+    def,
+  );
+}
+
 /** Register a fresh card instance and put it on top of the Mansion. */
 function putOnTop(state: GameState, cardId: string): { state: GameState; id: string } {
   seq += 1;
@@ -291,5 +314,41 @@ describe('Mercenary turn pool and win condition', () => {
     };
     const win = b4mMercenaryCheckWin(state);
     expect(win.gameOver).toBe(false);
+  });
+});
+
+describe('Mercenary elimination (p.24)', () => {
+  test('a Character at 0 Health is eliminated instead of being turned face down', () => {
+    const before = makeGame(2);
+    const { state: withJavo } = putOnTop(before, 'b4m-ma-001');
+    // Unarmed vs a 15-Health J'avo: 0 Damage dealt, 10 Damage taken.
+    const state: GameState = {
+      ...withJavo,
+      seats: withJavo.seats.map(s => (s.seat === 0
+        ? { ...s, hp: 5, exploresLeft: Math.max(s.exploresLeft, 1), turnAmmo: 0 }
+        : s)),
+    };
+    const out = applyAction(state, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(out.seats[0]?.hp).toBe(0);
+    expect(out.seats[0]?.downed).toBe(false);
+    expect(out.seats[0]?.dead).toBe(true);
+    // "if all of a Team's Characters are at 0, that Team loses."
+    const win = checkWinBase(out);
+    expect(win.gameOver).toBe(true);
+    expect(win.winners).toEqual([1]);
+  });
+
+  test('Co-Op Story Mode still turns a Character face down', () => {
+    const before = makeCoopGame();
+    const { state: withJavo } = putOnTop(before, 'b4m-ma-001');
+    const state: GameState = {
+      ...withJavo,
+      seats: withJavo.seats.map(s => (s.seat === 0
+        ? { ...s, hp: 5, exploresLeft: Math.max(s.exploresLeft, 1), turnAmmo: 0 }
+        : s)),
+    };
+    const out = applyAction(state, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(out.seats[0]?.dead ?? false).toBe(false);
+    expect(out.seats[0]?.downed).toBe(true);
   });
 });

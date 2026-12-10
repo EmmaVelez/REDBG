@@ -245,11 +245,11 @@ describe('Back For More - data integrity', () => {
     expect(byId.get('b4m-we-010')?.weaponEffects).toEqual([{ kind: 'buffOtherWeaponsByTagThisTurn', tag: 'explosive', amount: 10 }]);
     expect(byId.get('b4m-we-011')?.weaponEffects).toEqual([
       { kind: 'grantExplores', amount: 1 },
-      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false },
+      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false, count: 1 },
     ]);
     expect(byId.get('b4m-we-013')?.weaponEffects).toEqual([
       { kind: 'grantExplores', amount: 2 },
-      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false },
+      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false, count: 2 },
     ]);
     expect(byId.get('b4m-we-015')?.weaponEffects).toEqual([{ kind: 'revealFromMansionTopOrBottom' }]);
     expect(byId.get('b4m-we-021')?.weaponEffects).toEqual([

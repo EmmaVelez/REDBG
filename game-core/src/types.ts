@@ -264,7 +264,7 @@ export type WeaponEffect =
   | { readonly kind: "allNonExploringPlayersDiscard"; readonly count: number } // Special Ops Rifle
   | { readonly kind: "gainGoldThisTurn"; readonly amount: number } // Machine Pistol
   | { readonly kind: "plusDamagePerWeaponTagInDiscard"; readonly tag: WeaponTag; readonly amount: number } // Gangster's Machine Gun
-  | { readonly kind: "grantExploreAndSuppressLowHpInfected"; readonly hpThreshold: number; readonly trashAfterUse: boolean } // Flashbang
+  | { readonly kind: "grantExploreAndSuppressLowHpInfected"; readonly hpThreshold: number; readonly trashAfterUse: boolean; /** B4M-WE-011/013: how many low-HP Infected are suppressed (omitted = ALL, the Flashbang). */ readonly count?: number } // Flashbang
   | { readonly kind: "plusDamagePerInfectedBattled"; readonly amount: number } // Incendiary Grenade
   | { readonly kind: "plusDamagePerNonItemGainedThisTurn"; readonly amount: number } // WE-026 Standard Sidearm
   | { readonly kind: "plusDamagePerCardGainedThisTurn"; readonly amount: number } // WE-027 Samurai Edge
@@ -1440,6 +1440,15 @@ export interface PlayerState {
    *  the Explore being re-dispatched (true = bottom). Cleared once the reveal
    *  has been drawn. */
   readonly b4mRevealFromBottomChoice?: boolean;
+  /** B4M-WE-009/010: tag-scoped Damage buffs granted by a Weapon used this
+   *  turn. Each entry is applied to OTHER Weapons carrying `tag` for the rest
+   *  of the turn (the same-batch case is handled directly by `computeDamage`).
+   *  Cleared at the seat's next turn start. */
+  readonly b4mWeaponTagBonusesThisTurn?: readonly {
+    readonly tag: WeaponTag;
+    readonly amount: number;
+    readonly sourceInstanceId: string;
+  }[];
   /** CS-029 Team Up: the Round number in which the seat already drew its free
    *  card for using an Assist (undefined = not yet this game). */
   readonly b4mAssistDrawRound?: number;

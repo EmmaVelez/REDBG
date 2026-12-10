@@ -980,7 +980,7 @@ export const BACK_FOR_MORE_NEW_CARDS: ReadonlyArray<BackForMoreCardDef> = [
     weaponTags: ["gun", "shotgun"],
     weaponEffects: [
       { kind: 'grantExplores', amount: 1 },
-      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false },
+      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false, count: 1 },
     ],
   },
   {
@@ -1013,7 +1013,7 @@ export const BACK_FOR_MORE_NEW_CARDS: ReadonlyArray<BackForMoreCardDef> = [
     weaponTags: ["gun", "shotgun"],
     weaponEffects: [
       { kind: 'grantExplores', amount: 2 },
-      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false },
+      { kind: 'grantExploreAndSuppressLowHpInfected', hpThreshold: 30, trashAfterUse: false, count: 2 },
     ],
   },
   {
