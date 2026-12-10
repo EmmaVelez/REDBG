@@ -70,6 +70,10 @@ interface GameStoreState {
   readonly status: ConnectionStatus;
   readonly clientId: string | null;
   readonly room: RoomSnapshot | null;
+  /** Lobby overview: every active room (landing screen only). */
+  readonly lobbyRooms: readonly RoomSnapshot[];
+  /** Total connected human players across all rooms (landing screen only). */
+  readonly totalPlayers: number;
   readonly view: PlayerView | null;
   readonly chat: readonly ChatEntry[];
   readonly lastError: string | null;
@@ -116,6 +120,8 @@ const initial = (): GameStoreState => ({
   status: 'disconnected',
   clientId: null,
   room: null,
+  lobbyRooms: [],
+  totalPlayers: 0,
   view: null,
   chat: [],
   lastError: null,
@@ -147,6 +153,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
           // everyone back to the lobby, not a stale end-of-game board.
           ...(msg.room.phase === 'lobby' ? { view: null, gameOver: null, mySeat: -1 } : {}),
         });
+        return;
+      case 'lobbyState':
+        set({ lobbyRooms: msg.roomList, totalPlayers: msg.totalPlayers });
         return;
       case 'stateSync':
         set({ view: msg.view, mySeat: msg.view.seat });

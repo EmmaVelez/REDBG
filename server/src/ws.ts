@@ -108,11 +108,36 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     }
   };
 
+  /**
+   * Lobby overview: every room that still has at least one human player, plus
+   * the total number of connected humans across those rooms. Bots are excluded
+   * from the player count (but still count toward a room's seats).
+   */
+  const lobbySnapshot = (): ServerMessage => {
+    const rooms = [...roomStore.rooms.values()].filter(r => r.players.some(p => !p.isBot));
+    let totalPlayers = 0;
+    for (const r of rooms) {
+      totalPlayers += r.players.filter(p => !p.isBot && p.connected).length;
+    }
+    return { kind: 'lobbyState', roomList: rooms.map(r => roomStore.toSnapshot(r)), totalPlayers };
+  };
+
+  /** Push the lobby overview to every client that is not currently in a room. */
+  const broadcastLobbyState = (): void => {
+    const msg = lobbySnapshot();
+    for (const [ws, session] of sessions) {
+      if (session.roomCode === null) send(ws, msg);
+    }
+  };
+
   const broadcastRoomState = (roomCode: string): void => {
     const room = roomStore.getRoom(roomCode);
     if (room !== undefined) {
       broadcastToRoom(roomCode, { kind: 'roomState', room: roomStore.toSnapshot(room) });
     }
+    // The set of rooms (and their player counts) feeds the lobby overview, so
+    // every room mutation refreshes it for clients still on the landing screen.
+    broadcastLobbyState();
   };
 
   const broadcastGameViews = (roomCode: string): void => {
@@ -379,8 +404,6 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           const room = roomStore.getRoom(roomCode);
           if (room !== undefined) {
             roomStore.leaveRoom(roomCode, session.clientId);
-            session.roomCode = null;
-            broadcastRoomState(roomCode);
             // A room that is now empty takes its bot-endgame state with it.
             const timer = botPassTimers.get(roomCode);
             if (timer !== undefined) {
@@ -389,10 +412,16 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
             }
             botStretchActions.delete(roomCode);
           }
+          session.roomCode = null;
+          broadcastRoomState(roomCode);
         } else {
           watchersOf(roomCode).delete(ws);
           session.roomCode = null;
+          session.isSpectator = false;
         }
+        // The departing client (and everyone else still on the landing screen)
+        // needs the refreshed room list / player count.
+        broadcastLobbyState();
         return;
       }
 
@@ -655,6 +684,8 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           host.start(Math.floor(random() * 2 ** 31));
           hosts.set(session.roomCode, host);
           broadcastToRoom(session.roomCode, { kind: 'gameStarted' });
+          // Phase changed lobby -> playing: refresh the landing-screen overview.
+          broadcastLobbyState();
           // If seat 0 is a bot, kick the bot loop immediately — otherwise the
           // game sits on 'Waiting for Bot 1…' before anyone can act.
           const botResult = advanceBots(session.roomCode);
@@ -717,6 +748,8 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
     issueIdentity(session, ws);
     send(ws, { kind: 'welcome', clientId: session.clientId as string, reconnectToken: [...tokens.entries()].find(([, c]) => c === session.clientId)?.[0] ?? '' });
     sessions.set(ws, session);
+    // Fresh connections land on the lobby: give them the current room list.
+    send(ws, lobbySnapshot());
     ws.on('message', data => {
       const text = (data as Buffer).toString();
       try {
@@ -742,6 +775,8 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
           disconnectPlayer(clientId, roomCode);
         }
       }
+      // A lobby connection closing changes the online player count.
+      broadcastLobbyState();
     });
     ws.on('error', () => {
       /* surfaced via close */

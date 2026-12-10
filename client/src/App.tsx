@@ -102,6 +102,8 @@ export function App(): JSX.Element {
   bindSocketOnce();
   const status = useGameStore(s => s.status);
   const room = useGameStore(s => s.room);
+  const lobbyRooms = useGameStore(s => s.lobbyRooms);
+  const totalPlayers = useGameStore(s => s.totalPlayers);
   const view = useGameStore(s => s.view);
   const chat = useGameStore(s => s.chat);
   const lastError = useGameStore(s => s.lastError);
@@ -422,6 +424,8 @@ export function App(): JSX.Element {
         room={room}
         clientId={clientId}
         status={status}
+        totalPlayers={totalPlayers}
+        roomList={lobbyRooms}
         onCreateRoom={(name, scenario, partnerMode, mainCharacterId, partnerCharacterId, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode) => dispatchClient({ kind: 'createRoom', playerName: name, scenario, partnerMode, mainCharacterId, partnerCharacterId, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode })}
         onJoinRoom={(code, name) => dispatchClient({ kind: 'joinRoom', roomCode: code, playerName: name })}
         onSelectSeat={seat => dispatchClient({ kind: 'selectSeat', seat })}

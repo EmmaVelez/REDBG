@@ -146,6 +146,9 @@ export type ServerMessage =
   | { readonly kind: 'welcome'; readonly clientId: string; readonly reconnectToken: string }
   /** Room snapshot change (lobby updates, seat changes, bot adds/removes). */
   | { readonly kind: 'roomState'; readonly room: RoomSnapshot }
+  /** Lobby overview: every active room plus the total connected human players.
+   *  Sent to clients that are not currently sitting in a room. */
+  | { readonly kind: 'lobbyState'; readonly roomList: readonly RoomSnapshot[]; readonly totalPlayers: number }
   /** The host started the game; stateSync messages follow. */
   | { readonly kind: 'gameStarted' }
   /** Per-player sanitized game view for THIS client's seat. */
@@ -429,6 +432,12 @@ export function validateMessage(value: unknown): DecodeResult {
   if (k === 'roomState') {
     const m = value as { kind: string; room?: unknown };
     if (typeof m.room !== 'object' || m.room === null) return { ok: false, error: 'roomState requires a room object' };
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'lobbyState') {
+    const m = value as { kind: string; roomList?: unknown; totalPlayers?: unknown };
+    if (!Array.isArray(m.roomList)) return { ok: false, error: 'lobbyState requires a roomList array' };
+    if (typeof m.totalPlayers !== 'number') return { ok: false, error: 'lobbyState requires a numeric totalPlayers' };
     return { ok: true, msg: value as WireMessage };
   }
   if (k === 'stateSync') {

@@ -659,6 +659,8 @@ export function Lobby({
   room,
   clientId,
   status,
+  totalPlayers,
+  roomList,
   onCreateRoom,
   onJoinRoom,
   onSelectSeat,
@@ -697,6 +699,7 @@ export function Lobby({
           <RoomEntry onCreateRoom={onCreateRoom} onJoinRoom={onJoinRoom} />
           <div className="lobby-divider">— or pass &amp; play —</div>
           <PassAndPlay onStart={onStartHotseat} />
+          <LobbyOverview roomList={roomList} totalPlayers={totalPlayers} />
         </div>
       ) : (
         <div className="lobby-room">
@@ -953,6 +956,62 @@ export function Lobby({
         </div>
       )}
     </div>
+  );
+}
+
+/** Scenario display name for an overview row (falls back to the raw id). */
+function scenarioLabel(id: ScenarioId): string {
+  return SCENARIOS.find(s => s.id === id)?.name ?? id;
+}
+
+/**
+ * Landing-screen overview shown at the bottom of the create/join forms: how
+ * many humans are connected, and which rooms are currently open. The data
+ * arrives from the server's `lobbyState` broadcast, so it refreshes live as
+ * rooms are created, started, or abandoned.
+ */
+function LobbyOverview(props: {
+  readonly totalPlayers?: number;
+  readonly roomList?: ReadonlyArray<RoomSnapshot>;
+}): JSX.Element {
+  const rooms = props.roomList ?? [];
+  // Fall back to counting from the room list when the explicit total is absent
+  // (e.g. a bare render in a test), so the number is never negative or blank.
+  const totalPlayers = props.totalPlayers ?? rooms.reduce(
+    (n, r) => n + r.players.filter(p => !p.isBot && p.connected).length, 0);
+  return (
+    <section className="lobby-overview" data-testid="lobby-overview">
+      <div className="lobby-overview-summary">
+        <span data-testid="lobby-total-players">
+          🎮 <strong>{totalPlayers}</strong> {totalPlayers === 1 ? 'player' : 'players'} online
+        </span>
+        <span data-testid="lobby-active-games">
+          🏚️ <strong>{rooms.length}</strong> {rooms.length === 1 ? 'game' : 'games'} in progress
+        </span>
+      </div>
+      {rooms.length > 0 ? (
+        <ul className="lobby-game-list">
+          {rooms.map(r => (
+            <li
+              key={r.roomCode}
+              className="lobby-game"
+              data-testid={`lobby-game-${r.roomCode}`}
+            >
+              <span className="lobby-game-code">{r.roomCode}</span>
+              <span className="lobby-game-scenario">{scenarioLabel(r.scenario)}</span>
+              <span className={`lobby-game-phase lobby-game-phase-${r.phase}`}>
+                {r.phase === 'lobby' ? 'In lobby' : 'Playing'}
+              </span>
+              <span className="lobby-game-players">
+                {r.players.filter(p => p.seat >= 0 && !p.isBot).length}/{r.maxSeats}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="lobby-overview-empty">No games yet — create one to get started.</p>
+      )}
+    </section>
   );
 }
 

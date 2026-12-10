@@ -1589,6 +1589,40 @@ describe('Lobby (T08)', () => {
     expect(html.indexOf('Create room')).toBeLessThan(html.indexOf('or pass'));
   });
 
+  it('shows the players-online count and open games at the bottom of the landing screen', () => {
+    const openRoom = {
+      roomCode: 'QWERTY',
+      phase: 'playing' as const,
+      maxSeats: 4,
+      scenario: 'classicHorror' as const,
+      players: [
+        { clientId: 'c1', name: 'Ada', seat: 0, isBot: false, connected: true },
+        { clientId: 'c2', name: 'Bot', seat: 1, isBot: true, connected: true },
+      ],
+      partnerMode: false,
+      skillSystem: false,
+      customCards: [] as string[],
+      mansionAttachmentMode: 1 as const,
+      mercenariesBasicResources: false,
+      usherMode: false,
+      clockMode: false,
+      ceMode: false,
+      infectionMode: false,
+      customStartingInventories: false,
+      easyMode: false,
+    };
+    const html = renderToStaticMarkup(
+      <Lobby {...lobbyProps({ totalPlayers: 3, roomList: [openRoom] })} />,
+    );
+    expect(html).toContain('data-testid="lobby-overview"');
+    expect(html).toContain('data-testid="lobby-total-players"');
+    expect(html).toContain('data-testid="lobby-active-games"');
+    expect(html).toContain('QWERTY');
+    expect(html).toContain('Classic Horror');
+    expect(html).toContain('Playing');
+    expect(html).toContain('1/4');
+  });
+
   it('renders seats, room code and host controls in a room', () => {
     const room = {
       roomCode: 'ABCDEF',

@@ -85,6 +85,18 @@ describe('store (M4-T02)', () => {
     expect(s.gameOver).toBeNull();
   });
 
+  it('lobbyState stores the room list and total player count', () => {
+    useGameStore.getState().handleServerMessage({
+      kind: 'lobbyState',
+      roomList: [roomState().room],
+      totalPlayers: 1,
+    });
+    const s = useGameStore.getState();
+    expect(s.lobbyRooms).toHaveLength(1);
+    expect(s.lobbyRooms[0]?.roomCode).toBe('ABCDEF');
+    expect(s.totalPlayers).toBe(1);
+  });
+
   it('stateSync stores the view and my seat', () => {
     const view = makeView();
     useGameStore.getState().handleServerMessage({ kind: 'stateSync', view });

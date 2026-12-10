@@ -36,6 +36,10 @@ describe('protocol round trips', () => {
       msg: { kind: 'roomState', room: { roomCode: 'ABCDEF', phase: 'lobby', maxSeats: 4, scenario: 'firstTimer', players: [{ clientId: 'c1', name: 'Manny', seat: 0, isBot: false, connected: true }], partnerMode: false, skillSystem: false, customCards: [], mansionAttachmentMode: 1, mercenariesBasicResources: false, usherMode: false, clockMode: false, ceMode: false, infectionMode: false, customStartingInventories: false, easyMode: false } },
     },
     {
+      name: 'lobbyState',
+      msg: { kind: 'lobbyState', roomList: [{ roomCode: 'ABCDEF', phase: 'lobby', maxSeats: 4, scenario: 'firstTimer', players: [{ clientId: 'c1', name: 'Manny', seat: 0, isBot: false, connected: true }], partnerMode: false, skillSystem: false, customCards: [], mansionAttachmentMode: 1, mercenariesBasicResources: false, usherMode: false, clockMode: false, ceMode: false, infectionMode: false, customStartingInventories: false, easyMode: false }], totalPlayers: 1 },
+    },
+    {
       name: 'stateSync',
       msg: { kind: 'stateSync', view: { seat: 0, state: { version: 1, seed: 1, rngState: 1, phase: 'main', activeSeat: 0, turnNumber: 1 } } as never },
     },
@@ -178,5 +182,12 @@ describe('protocol validation', () => {
     expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, infectionMode: true }).ok).toBe(true);
     expect(validateMessage({ kind: 'setInfectionMode', infectionMode: 1 }).ok).toBe(false);
     expect(validateMessage({ kind: 'setInfectionMode', infectionMode: false }).ok).toBe(true);
+  });
+
+  it('validates lobbyState requires a room list and numeric player count', () => {
+    expect(validateMessage({ kind: 'lobbyState' }).ok).toBe(false);
+    expect(validateMessage({ kind: 'lobbyState', roomList: [] }).ok).toBe(false);
+    expect(validateMessage({ kind: 'lobbyState', totalPlayers: 0 }).ok).toBe(false);
+    expect(validateMessage({ kind: 'lobbyState', roomList: [], totalPlayers: 0 }).ok).toBe(true);
   });
 });

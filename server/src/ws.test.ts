@@ -28,8 +28,11 @@ afterEach(() => {
   for (const s of servers.splice(0)) s.close();
 });
 
-/** Connect a client and return {ws, next, sent}. */
-function connect(server: GameServer): { ws: WebSocket; next: () => Promise<ServerMessage>; send: (m: unknown) => void } {
+/** Connect a client and return {ws, next, nextRaw, sent}.
+ *  `next` skips lobby-overview broadcasts (which every fresh connection gets),
+ *  so the room-flow tests still line up on roomState/stateSync/etc. Tests that
+ *  assert on the overview itself use `nextRaw`. */
+function connect(server: GameServer): { ws: WebSocket; next: () => Promise<ServerMessage>; nextRaw: () => Promise<ServerMessage>; send: (m: unknown) => void } {
   const ws = new WebSocket(`ws://127.0.0.1:${server.port()}`);
   const queue: ServerMessage[] = [];
   const waiters: Array<(m: ServerMessage) => void> = [];
@@ -42,14 +45,21 @@ function connect(server: GameServer): { ws: WebSocket; next: () => Promise<Serve
       else queue.push(msg);
     }
   });
+  const nextRaw = (): Promise<ServerMessage> =>
+    new Promise<ServerMessage>(resolve => {
+      const q = queue.shift();
+      if (q !== undefined) resolve(q);
+      else waiters.push(resolve);
+    });
   return {
     ws,
-    next: () =>
-      new Promise<ServerMessage>(resolve => {
-        const q = queue.shift();
-        if (q !== undefined) resolve(q);
-        else waiters.push(resolve);
-      }),
+    next: async () => {
+      for (;;) {
+        const msg = await nextRaw();
+        if (msg.kind !== 'lobbyState') return msg;
+      }
+    },
+    nextRaw,
     send: m => ws.send(encodeMessage(m as never)),
   };
 }
@@ -418,5 +428,48 @@ describe('game server over WebSocket', () => {
       expect(disconnectMsg.room.players.find(p => p.name === 'P2')?.connected).toBe(false);
     }
     p1.ws.close();
+  }, 5000);
+
+  it('broadcasts a lobby overview (room list + player count) to unseated clients', async () => {
+    const server = startServer({ tokenSeq: ['a', 'b'] });
+    // A client sitting on the landing screen (never joins a room).
+    const lobby = connect(server);
+    await open(lobby);
+    await lobby.next(); // welcome
+    const initial = await lobby.nextRaw();
+    expect(initial.kind).toBe('lobbyState');
+    if (initial.kind === 'lobbyState') {
+      expect(initial.totalPlayers).toBe(0);
+      expect(initial.roomList).toHaveLength(0);
+    }
+
+    // Another client creates a room -> the landing screen sees it appear.
+    const host = connect(server);
+    await open(host);
+    await host.next(); // welcome
+    host.send({ kind: 'createRoom', playerName: 'Manny', scenario: 'firstTimer', partnerMode: false });
+    const created = await host.next();
+    expect(created.kind).toBe('roomState');
+    const roomCode = created.kind === 'roomState' ? created.room.roomCode : '';
+
+    const update = await lobby.nextRaw();
+    expect(update.kind).toBe('lobbyState');
+    if (update.kind === 'lobbyState') {
+      expect(update.totalPlayers).toBe(1);
+      expect(update.roomList).toHaveLength(1);
+      expect(update.roomList[0]?.roomCode).toBe(roomCode);
+      expect(update.roomList[0]?.phase).toBe('lobby');
+    }
+
+    // Starting flips the listed room to 'playing' (it stays joinable/visible).
+    host.send({ kind: 'startGame' });
+    const phaseUpdate = await lobby.nextRaw();
+    expect(phaseUpdate.kind).toBe('lobbyState');
+    if (phaseUpdate.kind === 'lobbyState') {
+      expect(phaseUpdate.roomList[0]?.phase).toBe('playing');
+    }
+
+    host.ws.close();
+    lobby.ws.close();
   }, 5000);
 });
