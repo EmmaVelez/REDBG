@@ -1825,11 +1825,16 @@ function startTurnInternal(state: GameState): GameState {
 
   // CI-010 James Marcus: a player nominated on reveal must spend their WHOLE
   // Explore pool this turn, so the debt is seeded from the pool granted here.
-  const exploresLeftAtTurnStart = player.isInfectedCharacter === true
+  // MA-093 Siege's following Round grants every Player +1 Explore.
+  const b4mSiegeNow = state.b4mRound?.number;
+  const b4mSiegeExploreBonus = state.b4mSiege !== undefined && state.b4mSiege.exploreRound === b4mSiegeNow ? 1 : 0;
+  const b4mSiegeBuyBonus = state.b4mSiege !== undefined && state.b4mSiege.buyRound === b4mSiegeNow ? 1 : 0;
+  const exploresLeftAtTurnStart = (player.isInfectedCharacter === true
     ? 1
     : (player.skipNextTurn ? 0 :
       (player.mustExplore === true ? 2 : 1) +
-      (seatAbils.some(a => a.kind === 'extraExploreAtTurnStart') ? 1 : 0) + skillTurn.explores + infectedHordeBonus(state).explores);
+      (seatAbils.some(a => a.kind === 'extraExploreAtTurnStart') ? 1 : 0) + skillTurn.explores + infectedHordeBonus(state).explores)) +
+      b4mSiegeExploreBonus;
 
   // CW-032 Combat Knife w/ Chain: a copy sitting in the Discard Pile at the
   // beginning of your turn moves straight to your Hand.
@@ -1891,7 +1896,8 @@ function startTurnInternal(state: GameState): GameState {
       return capped + adaBonus + turnStartActionBonus + delayedActionBonus;
     })(),
     // CR-001 Claire Redfield L1 (TACTICIAN): flat +amount Buy.
-    buysLeft: 1 + plusBuyBonus(seatAbils),
+    // MA-093 Siege grants +1 Buy during the Round it starts.
+    buysLeft: 1 + plusBuyBonus(seatAbils) + b4mSiegeBuyBonus,
     // Wesker L2: the targeted player gets +1 Explore and must Explore this turn
     // (validate blocks endTurn until then; exploring clears the obligation).
     // PR-001 Chris L2: +1 Explore at the beginning of the turn (stacks).

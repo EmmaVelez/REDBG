@@ -42,6 +42,9 @@ export function b4mTurnStart(state: GameState): GameState {
         exploredThisTurn: [],
         startTurnNumber: state.turnNumber,
       },
+      // The per-Round Explore count feeds MA-093 Siege's "must Explore at
+      // least twice" Round; it resets with the Round.
+      seats: next.seats.map(s => (s.dead ? s : { ...s, b4mExploredThisRound: 0 })),
     };
     // LO-016 Flooded Caves: one Flood Counter at the start of every Round.
     if (next.b4mActiveLocation?.cardId === 'b4m-lo-016') {
@@ -169,11 +172,18 @@ export function b4mApplyCountdownExcess(
 /** Record that `seat` has Explored this Round (satisfies the Co-Op rule). */
 export function recordB4mExplore(state: GameState, seat: number): GameState {
   const round = state.b4mRound;
-  if (round === undefined || round.exploredThisTurn.includes(seat)) {
-    return state;
+  if (round === undefined) return state;
+  // Count every Explore: MA-093 Siege's following Round requires two, so the
+  // plain "has Explored" list cannot answer it.
+  const current = state.seats[seat];
+  const nextCount = (current?.b4mExploredThisRound ?? 0) + 1;
+  const seats = state.seats.map(s => (s.seat === seat ? { ...s, b4mExploredThisRound: nextCount } : s));
+  if (round.exploredThisTurn.includes(seat)) {
+    return { ...state, seats };
   }
   return {
     ...state,
+    seats,
     b4mRound: { ...round, exploredThisTurn: [...round.exploredThisTurn, seat] },
   };
 }
@@ -559,7 +569,40 @@ export function b4mMustExplore(state: GameState, seat: number): boolean {
   if (round === undefined || round.number < round.mandatoryFrom) {
     return false;
   }
-  return !round.exploredThisTurn.includes(seat);
+  // MA-093 Siege: the Round it starts waives the mandatory Explore; the
+  // following Round requires two.
+  const siege = state.b4mSiege;
+  if (siege !== undefined && round.number === siege.noMandatoryRound) {
+    return false;
+  }
+  const required = siege !== undefined && round.number === siege.doubleMandatoryRound ? 2 : 1;
+  const explored = state.seats[seat]?.b4mExploredThisRound
+    ?? (round.exploredThisTurn.includes(seat) ? 1 : 0);
+  return explored < required;
+}
+
+/** MA-093 Siege: mark the NEXT Round as the Siege Round (the one that grants
+ *  +1 Buy and waives the mandatory Explore) and the Round after it as the
+ *  double-Explore Round.
+ *
+ *  Approximation: the printed card starts the new Round at the end of the
+ *  current turn. The engine's Rounds are anchored to the first living seat,
+ *  so the Siege Round begins at the next natural Round boundary instead —
+ *  every Player still gets exactly one Siege-Round turn and one double-Explore
+ *  turn, without a partial Round freezing some seats out of the effect. */
+export function b4mApplySiege(state: GameState): GameState {
+  const round = state.b4mRound;
+  if (round === undefined) return state;
+  const siegeRound = round.number + 1;
+  return {
+    ...state,
+    b4mSiege: {
+      noMandatoryRound: siegeRound,
+      buyRound: siegeRound,
+      exploreRound: siegeRound + 1,
+      doubleMandatoryRound: siegeRound + 1,
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -613,7 +656,9 @@ function attachedDefs(state: GameState): CardDef[] {
   return defs;
 }
 
-function countAttachedNamed(state: GameState, needle: string, exclude?: string): number {
+/** Number of attached trophies whose name contains `needle`. MA-095 Rapid
+ *  Mutation checks for three "Simmons" cards. */
+export function b4mCountAttachedNamed(state: GameState, needle: string, exclude?: string): number {
   return attachedDefs(state).filter(def => (
     def.name.toLowerCase().includes(needle.toLowerCase())
     && (exclude === undefined || !def.name.toLowerCase().includes(exclude.toLowerCase()))
@@ -713,13 +758,13 @@ export function b4mLocationDefeatEffects(
   let summon = false;
   switch (active.cardId) {
     case 'b4m-lo-006':
-      summon = hasName('Ustanak', 'final battle') && countAttachedNamed(next, 'Ustanak', 'final battle') >= 3;
+      summon = hasName('Ustanak', 'final battle') && b4mCountAttachedNamed(next, 'Ustanak', 'final battle') >= 3;
       break;
     case 'b4m-lo-012':
       summon = hasName('Haos') && !hasName('final battle');
       break;
     case 'b4m-lo-018':
-      summon = hasName('Simmons', 'final battle') && countAttachedNamed(next, 'Simmons', 'final battle') >= 3;
+      summon = hasName('Simmons', 'final battle') && b4mCountAttachedNamed(next, 'Simmons', 'final battle') >= 3;
       break;
     case 'b4m-lo-024': {
       // The 8th Spore is revealed with the 7 Counters already in play (20+70).
@@ -1033,6 +1078,55 @@ export function moveB4mCardToCountdown(
       revealed: false,
     }],
   };
+}
+
+/**
+ * MA-089 "put 1 [Countdown Infected] on the bottom of the Mansion": drop the
+ * entry from the Countdown Area and append it to the Mansion bottom. The card
+ * keeps its instance identity.
+ */
+export function b4mBottomCountdownCard(state: GameState, instanceId: string): GameState {
+  const entry = (state.b4mCountdown ?? []).find(e => e.instanceId === instanceId);
+  if (entry === undefined) return state;
+  let next = b4mClearCountdown(state, [instanceId]);
+  const deck = [...next.mansionDeck.filter(id => id !== instanceId), instanceId];
+  next = { ...next, mansionDeck: deck };
+  const inst = next.cards[instanceId];
+  if (inst !== undefined) {
+    next = {
+      ...next,
+      cards: { ...next.cards, [instanceId]: { ...inst, location: { zone: 'mansionDeck', index: deck.length - 1 } } },
+    };
+  }
+  return next;
+}
+
+/**
+ * MA-087 Run! / MA-095 Rapid Mutation: look through the Mansion for the first
+ * card whose name contains `needle`, shuffle the rest, put the Event into the
+ * Countdown Area with `timeCounters`, and hand the found card back so it can
+ * be Revealed in this battle. When nothing matches, the whole Mansion is
+ * shuffled and the Event still waits in the Countdown Area.
+ */
+export function b4mSearchMansionForNamed(
+  state: GameState,
+  eventInstanceId: string,
+  needle: string,
+  timeCounters: number,
+  deck?: readonly string[],
+): { readonly state: GameState; readonly foundInstanceId?: string } {
+  const searchDeck = deck ?? state.mansionDeck;
+  const idx = searchDeck.findIndex(id => b4mNameMatches(state, id, needle));
+  const found = idx >= 0 ? searchDeck[idx] : undefined;
+  const rest = searchDeck.filter((_, i) => i !== idx);
+  const shuffled = shuffle(makeRng(state.rngState), rest);
+  let next: GameState = {
+    ...state,
+    rngState: shuffled.rng.s,
+    mansionDeck: shuffled.value,
+  };
+  next = moveB4mCardToCountdown(next, eventInstanceId, timeCounters);
+  return found === undefined ? { state: next } : { state: next, foundInstanceId: found };
 }
 
 /** Side cards whose name matches, in Side-pile order. */

@@ -1454,6 +1454,13 @@ export interface PlayerState {
    *  the Explore being re-dispatched (true = bottom). Cleared once the reveal
    *  has been drawn. */
   readonly b4mRevealFromBottomChoice?: boolean;
+  /** B4M-MA-093 Siege: Explores this seat has taken this Round. The following
+   *  Round requires two Explores, so the plain "explored" seat list is not
+   *  enough. */
+  readonly b4mExploredThisRound?: number;
+  /** B4M-MA-092 Enhanced C-Virus is attached to this Character; it cannot use
+   *  Weapons for the rest of the Chapter. */
+  readonly b4mCannotUseWeapons?: boolean;
   /** B4M-WE-009/010: tag-scoped Damage buffs granted by a Weapon used this
    *  turn. Each entry is applied to OTHER Weapons carrying `tag` for the rest
    *  of the turn (the same-batch case is handled directly by `computeDamage`).
@@ -2027,6 +2034,16 @@ export interface GameState {
   /** LO-015 Family Catacombs: Zombies get +10 Damage until this turn number
    *  (exclusive). Set by a not-Defeated Shrieker. */
   readonly b4mZombieAttackBonusUntilTurn?: number;
+  /** B4M-MA-093 Siege: the Round numbers it modifies. That Round grants +1
+   *  Buy and waives the mandatory Explore; the following Round grants +1
+   *  Explore and requires two. (The engine starts it at the next natural
+   *  Round boundary; see b4mApplySiege.) */
+  readonly b4mSiege?: {
+    readonly noMandatoryRound: number;
+    readonly buyRound: number;
+    readonly exploreRound: number;
+    readonly doubleMandatoryRound: number;
+  };
   /** Back For More ASSIST window: an Explore parked awaiting another
    *  Player's `when: 'infectedRevealed'` Assist (B4M p.27). */
   readonly b4mAssistAsk?: B4mAssistAsk;

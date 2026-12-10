@@ -78,6 +78,9 @@ function dueHeldWeaponIds(state: GameState, seat: number): readonly string[] {
 function seatCanUseWeapon(state: GameState, seat: number, def: CardDef): boolean {
   const player = state.seats[seat];
   if (player === undefined) return false;
+  // MA-092 Enhanced C-Virus: the main Character cannot use Weapons, so a
+  // Partner-less seat has no legal way to discharge a held Remote Bomb.
+  if (player.b4mCannotUseWeapons === true && player.partnerInstanceId === undefined) return false;
   const leaders: readonly ('main' | 'partner')[] =
     player.partnerInstanceId !== undefined ? ['main', 'partner'] : ['main'];
   return leaders.some(leader => {
@@ -122,7 +125,7 @@ function validateExploreStyleWeaponSet(
     return { ok: false, reason: 'no partner' };
   }
   const leaderAbils = leaderAbilities(state, selection.seat, leader);
-  if (leaderAbils.some(a => a.kind === 'cannotUseWeapons')) {
+  if (leaderAbils.some(a => a.kind === 'cannotUseWeapons') || player.b4mCannotUseWeapons === true) {
     return { ok: false, reason: 'cannot use weapons' };
   }
   if (selection.weapons.length > 1 && leaderAbils.some(a => a.kind === 'singleWeaponLimiter')) {
@@ -487,6 +490,11 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       // An unarmed explore is legal: the player simply declares zero Weapons.
       // FCH-008 Sherry Birkin: she cannot use Weapons at all.
       if (leaderAbils.some(a => a.kind === 'cannotUseWeapons')) {
+        return { ok: false, reason: 'explore: cannot use weapons' };
+      }
+      // B4M-MA-092 Enhanced C-Virus: the attached Main Character may still Explore,
+      // just without Weapons. A Partner-led Explore is unaffected.
+      if (player.b4mCannotUseWeapons === true && leader === 'main' && action.weapons.length > 0) {
         return { ok: false, reason: 'explore: cannot use weapons' };
       }
       // singleWeaponLimiter: cannot use >1 weapon in one explore.

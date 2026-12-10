@@ -187,6 +187,9 @@ export function weaponSourceAllowed(state: GameState, seat: number, weaponId: st
 export function explorableWeapons(state: GameState, seat: number): readonly string[] {
   const player = state.seats[seat];
   if (player === undefined) return [];
+  // MA-092 Enhanced C-Virus: the attached Character still Explores, but can
+  // never select a Weapon.
+  if (player.b4mCannotUseWeapons === true) return [];
   const allowed = weaponSourcesAllowed(state, seat);
   const fromHand = allowed.shared
     ? player.hand.filter(id => weaponDef(state, id)?.type === 'weapon')

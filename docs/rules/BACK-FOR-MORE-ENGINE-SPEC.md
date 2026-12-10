@@ -705,11 +705,16 @@ it never appears in the Mansion list.
   three branches, AC-007 cost-gated Action, AC-011 Explore debt, AC-012
   opponent-discard move + once-per-turn rejection, and WE-006/008/009/010/011/
   013's damage, Gold and Explore behaviour.
-- `engine/b4mEvents.test.ts` (6): MA-088 below/at the 80-Damage split (the
+- `engine/b4mEvents.test.ts` (17): MA-088 below/at the 80-Damage split (the
   below branch grants +1 Explore and +30 Damage for the turn), MA-094 per-Action
   Damage, MA-090 entering the Countdown Area with 5 Time Counters and paying 10
-  to every Character on reveal, and MA-091's 6-Counter / 20-to-one-Character
-  payoff.
+  to every Character on reveal, MA-091's 6-Counter / 20-to-one-Character
+  payoff, MA-089's Countdown-bottom prompt and +30 Gold / +1 Buy fallback,
+  MA-096's auto +1 Explore / +20 Damage and Countdown-Zombie removal,
+  MA-093's Siege Round (+1 Buy, no mandatory) and following Round (+1 Explore,
+  two mandatory Explores), MA-092's attach/full-heal/Weapon lock, MA-097's
+  remove-and-restore order, MA-087's search + Countdown parking + bottoming,
+  and MA-095's three-attached-Simmons removal.
 - `engine/b4mInfected.test.ts` (9): tag resistance flips a Melee hit to
   not-Defeated while an equal Knife hit wins, "Knife and Melee" applies once,
   Melee weakness, MA-036CM immunity, pooled multi-Explore resistance, single-
@@ -820,19 +825,28 @@ Character approximations:
 
 | Event | Printed clause | Status |
 |---|---|---|
+| MA-087 Run! | search the Mansion for the first "Ustanak" card, shuffle the rest, park the Event in the Countdown Area with 8 Time Counters, Reveal the Ustanak, bottom every other Revealed Infected | wired; a lone reveal is routed through the batch path |
 | MA-088 Explosive Barrel | ≥80 total Damage → explorer takes 30; otherwise +30 Damage and +1 Explore. Removed. | wired (same branch as Alliance `ma-038`) |
+| MA-089 Environmental Kill | remove; if the Countdown Area has Infected, may bottom one, otherwise +30 Gold and +1 Buy this turn | wired (prompt + fallback) |
 | MA-090 Tank Blockade | Countdown Area, 5 Time Counters; on reveal from Countdown every Character takes 10. | wired (countdown entry + reveal) |
 | MA-091 Aerial Assault | Countdown Area, 6 Time Counters; on reveal one random Character takes 20. | wired (countdown entry + reveal) |
+| MA-092 Enhanced C-Virus | attach to a Character, turn face up, heal Health/Maximum Health to full, that Character cannot use Weapons; may Trash cards when Exploring for +10 Damage each | wired except the opt-in Trash-for-Damage clause (see approximations) |
+| MA-093 Siege | remove; next Round +1 Buy, no mandatory Explore, optional end-of-turn Discard→Inventory shuffle; following Round +1 Explore and two mandatory Explores | wired except the optional shuffle (see approximations) |
 | MA-094 Viral Gas Cloud | explorer takes 10 per Action in their Play Area; removed. | wired (same branch as `bfmm-003`) |
+| MA-095 Rapid Mutation | remove when 3 attached "Simmons"; otherwise search like Run! with 6 Time Counters | wired (same branch as MA-087) |
+| MA-096 Lightning Rod | remove; choose +1 Explore / +20 Damage this turn, or remove a Countdown Zombie from the game | wired (auto-picks the buff when no Zombie is present) |
+| MA-097 Twisted Puzzles | show the top 4; shuffle itself into them when the Location/one shown card mentions Twisted Puzzles, otherwise remove and restore the shown order | wired (LO-019 Crypt is the only matching Location) |
 
-Approximated / text-only this pass (still playable as plain Mansion cards):
-**MA-086 Mounted Turret** (the print has no Weapon stats block in the data, so
-it cannot be picked up as a play-area Weapon), **MA-087 Run!** (its own reveal
-text is not wired; it still enters play via LO-022), **MA-089 Environmental
-Kill**, **MA-092 Enhanced C-Virus**, **MA-093 Siege**, **MA-095 Rapid
-Mutation**, **MA-096 Lightning Rod**, **MA-097 Twisted Puzzles** (only the
-LO-019 setup copy is used). MA-099/100/101 Time Bonus are handled by the
-Mercenary mode.
+Approximated / text-only this pass: **MA-086 Mounted Turret** — the print has no
+numeric Weapon stats block in the data (`Ammo Requirement X / Damage X`), so it
+cannot be picked up as a play-area Weapon. Every other Mansion Event has its
+reveal text wired. Remaining clause-level approximations:
+**MA-092** always attaches to the exploring Player's Character (the printed
+"1 Player" choice is not offered) and does not offer the opt-in Trash for +10
+Damage; **MA-093** starts the Siege Round at the next natural Round boundary
+rather than mid-cycle (every Player still gets one Siege-Round turn and one
+double-Explore turn) and does not offer the optional end-of-turn Discard →
+Inventory shuffle. MA-099/100/101 Time Bonus are handled by the Mercenary mode.
 
 **Infected.** `infectedEffects` is now populated for the tag-modifier and
 on-Reveal/on-Not-Defeated damage cluster (16 cards); the other 68 B4M Infected
@@ -875,7 +889,7 @@ piles. This is expected, not a wiring gap.
 | M2 | Countdown Area + Location reveal/replacement + Co-Op rounds/mandatory explore + win/lose | engine tests | done: rounds + mandatory explore + countdown tick + Location B reveal + zero-counter Countdown battle/excess spill + Co-Op allocation + BOSS/team win-lose (`coopBossDefeated`/`coopPermanentDefeat`, LO-012 override) |
 | M3 | Assist + multiple-Infected allocation + Location counters/civilians | engine tests | done: Chapter 3 BOSS summon/return + LO-024 Corrupted Counters + Assist window (`engine/assist.test.ts`) + player-facing multiple-Infected allocation prompt (`engine/allocation.test.ts`) + Location battle triggers LO-001/005/007/008/010/011/013/015/016/017/020/021/022/023 (`engine/b4mLocationTriggers.test.ts`) + Civilians LO-009/014 (`engine/b4mCivilians.test.ts`) + LO-002/003/017/019 Key Items & guessing/Secret Room + LO-002 pile shuffle (`engine/b4mKeyItems.test.ts`) + LO-004 Crash Site (`engine/b4mCrashSite.test.ts`) |
 | M4 | Campaign Skills framework + 10 new characters | engine tests | done: Skills plumbing (setup carries bought Skills/points, `campaignSkills.ts` gates on owned + Decorations, points x players, no-prerequisite purchase); all 10 new Character cards' printed abilities wired (`engine/b4mCharacters.test.ts`); all 30 Skill effects wired (`engine/campaignSkillEffects.test.ts`, 22 tests) |
-| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations live; per-card effects partially wired (see below) |
+| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations and all Mansion Events live; only MA-086's missing printed Weapon profile and two clause-level approximations remain (see §8a) |
 | M6 | Campaign persistence + skill shop + client/server wiring | end-to-end | done 2026-12-10: room carries `campaignSkills`/`campaignPoints`/`campaign`/`easyMode`; host-only `setCampaignPoints`/`resetCampaign`/`returnToLobby`/`setEasyMode`/`nextChapter`, any seated player may `buyCampaignSkill`; points banked (`decorations x occupied seats`) on return/next Chapter and on pass-and-play quit; `CampaignShop` in the lobby for B4M rooms and Pass & Play; game-over Continue returns the host to the lobby. `server/src/b4mCampaign.test.ts` (12) + `ws.test.ts` nextChapter + client store/prompt-label tests. |
 | M7 | Mercenary B4M (Combo Pile, turns, Time Bonus) | bot soak | done 2026-12-10: derived `*Merc` scenarios reuse the Classic Mansions + 2 Combo Bonus + Time Bonus; `engine/b4mMercenary.ts` (teams, shared turn pool, Combo scoring/break, MA-098/099/100/101 effects, CS-030); win/tiebreak via `mercenaryScore`; `engine/b4mMercenary.test.ts` (15) + `ai/b4mMercenarySoak.test.ts` (3). |
 | M8 | B4M board UI (public table state) | component tests | done 2026-12-10: `ui/B4mStatus.tsx` renders Round / safe-Round / Explore-required, Mansion phase + Side count, Countdown Area (Time Counters, damage, fighting badge), active Location + counters, face-down Location B, Civilians, LO-002 free pile shuffle, and Mercenary turn pool / Team Combo Piles + scores; wired into `Board`; `ui/B4mStatus.test.tsx` (6). |

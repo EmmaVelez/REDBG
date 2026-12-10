@@ -6,7 +6,41 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, Mansion Events + Infected coverage)
+### Latest pass (2026-12-10, remaining Mansion Event text wired)
+
+- **MA-087 Run! / MA-095 Rapid Mutation:** both search the Mansion for the
+  first card whose name contains "Ustanak" / "Simmons", shuffle the rest, park
+  the Event in the Countdown Area (8 / 6 Time Counters) and Reveal the found
+  card in the same battle; every other Revealed Infected drops to the Mansion
+  bottom. A lone reveal of either Event is routed through the multi-Explore
+  path so the named card can join the fight. MA-095 removes itself without a
+  search when 3 "Simmons" cards are already attached.
+- **MA-089 Environmental Kill:** when the Countdown Area holds Infected, the
+  explorer is offered one to bottom (or Decline); with none, the +30 Gold and
+  +1 Buy fallback applies automatically.
+- **MA-096 Lightning Rod:** removed, then the player chooses +1 Explore and
+  +20 Damage this turn or removal of a Countdown Zombie; the buff is automatic
+  when no Zombie is waiting.
+- **MA-093 Siege:** marks the next Round (+1 Buy, no mandatory Explore) and the
+  Round after it (+1 Explore, two mandatory Explores). `b4mExploredThisRound`
+  counts only the run that actually resolves an Explore, so answering a parked
+  pre-battle prompt (Assist / allocation / reveal direction / Flash Grenade /
+  etc.) cannot satisfy the two-Explore debt. The new Round starts at the next
+  natural boundary (see spec §8a).
+- **MA-092 Enhanced C-Virus:** attaches to the exploring Character, turns them
+  face up (even from Permanently Defeated) and heals Health/Maximum Health to
+  the printed value; `b4mCannotUseWeapons` blocks Weapon selection in the
+  Explore picker, AI enumeration and validation while leaving unarmed Explores
+  legal. The opt-in Trash-for-+10-Damage clause remains documented.
+- **MA-097 Twisted Puzzles:** shows the top 4, shuffles itself into them while
+  the active Location or a shown card mentions "Twisted Puzzles" (LO-019
+  Crypt), otherwise removes itself and leaves the shown order untouched.
+- **Tests:** `engine/b4mEvents.test.ts` is now 17 tests (Siege rounds,
+  Environmental Kill, Lightning Rod, Enhanced C-Virus, Twisted Puzzles, Run!
+  and Rapid Mutation added). Full game-core/client/server gates green; the B4M
+  soak (15 Mansions) is unchanged.
+
+### Previous pass — Mansion Events + Infected coverage (2026-12-10)
 
 - **B4M Mansion Events now resolve.** MA-088 Explosive Barrel (≥80 total
   Damage → explorer takes 30, otherwise +30 Damage and +1 Explore; removed),

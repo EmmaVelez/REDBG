@@ -7,7 +7,7 @@ import type { MultiExploreTarget, ExploreParams, ExploreWeapon } from './explore
 import { isNemesisPursuit, withNemesisPursuitBuff, applyNemesisPursuit, nemesisPursuitBuff, NEMESIS_PURSUIT_ID } from './nemesisPursuit';
 import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDamage, applyDamageWithKevlar } from './outbreak';
 import { flipDown, levelForDecorations, abilitiesForLevel } from './characters';
-import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBuyCostSurcharge, b4mCountdownRevealable, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mLocationBattleEffects, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
+import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
 import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx } from './b4mMercenary';
 import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
 import { b4mCampaignSkillActive, b4mCampaignExploreDamage, b4mCampaignEndOfTurnDraws, b4mCampaignDefeatGold, b4mCampaignInfectedDamageReduction, b4mCampaignMarkDefenseUsed, b4mCampaignCountdownBonus, b4mFieldMedicHeal } from './campaignSkills';
@@ -1349,8 +1349,20 @@ function settleHeldDamageLoss(
 export function applyAction(state: GameState, action: Action): GameState {
   let internal = applyActionInternal(state, action);
   // Back For More Co-Op: an Explore satisfies the seat's mandatory Explore.
+  // A pre-battle window parks the Explore untouched (the same action is later
+  // re-dispatched), so only the run that actually resolves it counts — MA-093
+  // Siege's "Explore twice" must not be satisfied by answering one prompt.
   if (action.type === 'explore') {
-    internal = recordB4mExplore(internal, action.seat);
+    const parked = internal.b4mAssistAsk !== undefined
+      || internal.b4mAllocationAsk !== undefined
+      || internal.b4mRevealDirectionAsk !== undefined
+      || internal.b4mGuessAsk !== undefined
+      || internal.b4mExplosiveAsk !== undefined
+      || internal.b4mFlashGrenadeAsk !== undefined
+      || internal.ashleyAsk !== undefined
+      || internal.davidKnifeAsk !== undefined
+      || internal.exploreChoiceAsk !== undefined;
+    if (!parked) internal = recordB4mExplore(internal, action.seat);
   }
   // Fan Location (Terrace): a just-bought action card is played for free.
   // Re-enter the normal play path so its bonuses/effects resolve exactly as
@@ -4624,7 +4636,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // vs a Las Plagas reveal, AC-018 Uroboros Injection, AC-042 Fight or
       // Flight) are single-explore only; a multi-explore does not offer them.
       // -----------------------------------------------------------------
-      if (exploreCount > 1 || crowChainPending || countdownBattle.length > 0) {
+      // MA-087 Run! / MA-095 Rapid Mutation reveal a named Mansion card in the
+      // same battle, so a lone reveal routes through the batch path.
+      const b4mNamedSearchReveal = exploreCount === 1
+        && (revealedDef?.id === 'b4m-ma-087' || revealedDef?.id === 'b4m-ma-095');
+      if (exploreCount > 1 || crowChainPending || countdownBattle.length > 0 || b4mNamedSearchReveal) {
         const leadingIsPartner = exploreLeader === 'partner' && !!player.partnerInstanceId;
         let mDeck = rev.mansion.deck;
         const revealedIds: string[] = [revealedInstanceId];
@@ -4650,6 +4666,16 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const b4mBarrelIds: string[] = [];
         const b4mGasIds: string[] = [];
         const b4mToCountdownIds: string[] = [];
+        // MA-089 Environmental Kill, MA-093 Siege and MA-096 Lightning Rod
+        // resolve after the batch's battle; MA-097 is handled in place.
+        const b4mEnvKillIds: string[] = [];
+        const b4mLightningIds: string[] = [];
+        const b4mHandledIds: string[] = [];
+        const b4mBottomOtherIds: string[] = [];
+        const b4mCvirusIds: string[] = [];
+        let b4mNamedRevealId: string | undefined;
+        let b4mBottomOtherInfected = false;
+        let b4mSiegeRevealed = false;
         // EV-002 Nemesis Pursuit revealed anywhere in this batch.
         let nemesisPursuit = false;
         let expanding = true;
@@ -4676,7 +4702,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               expanding = true;
               continue;
             }
-            if (d.type !== 'event' || eventIdsToRemove.includes(id) || b4mToCountdownIds.includes(id)) continue;
+            if (d.type !== 'event' || eventIdsToRemove.includes(id) || b4mToCountdownIds.includes(id) || b4mHandledIds.includes(id)) continue;
             if (d.id === 'ma-039') {
               eventIdsToRemove.push(id);
               for (let k = 0; k < 2 && deckCount({ deck: mDeck }) > 0; k++) {
@@ -4715,6 +4741,69 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               // Countdown Area and resolve when their Time Counters run out.
               b4mToCountdownIds.push(id);
               state = moveB4mCardToCountdown(state, id, d.id === 'b4m-ma-090' ? 5 : 6);
+            } else if (d.id === 'b4m-ma-087' || d.id === 'b4m-ma-095') {
+              // Back For More Run! / Rapid Mutation: find the named card, shuffle
+              // the rest of the Mansion, park the Event in the Countdown Area and
+              // Reveal the found card in this battle. Any other Revealed Infected
+              // in the batch drops to the Mansion bottom.
+              const rapid = d.id === 'b4m-ma-095';
+              const needle = rapid ? 'Simmons' : 'Ustanak';
+              if (rapid && b4mCountAttachedNamed(state, 'Simmons') >= 3) {
+                // "If 3 Simmons cards are attached, remove this Event instead."
+                eventIdsToRemove.push(id);
+              } else {
+                b4mToCountdownIds.push(id);
+                const search = b4mSearchMansionForNamed(
+                  state, id, needle, rapid ? 6 : 8, mDeck,
+                );
+                state = search.state;
+                mDeck = state.mansionDeck;
+                // Keep the shared shuffle cursor in step with the search shuffle.
+                currentRng = state.rngState;
+                if (search.foundInstanceId !== undefined) {
+                  revealedIds.push(search.foundInstanceId);
+                  b4mNamedRevealId = search.foundInstanceId;
+                  b4mBottomOtherInfected = true;
+                }
+              }
+              expanding = true;
+            } else if (d.id === 'b4m-ma-089') {
+              // Environmental Kill: may bottom a Countdown Infected instead of
+              // taking the Gold/Buy fallback.
+              eventIdsToRemove.push(id);
+              b4mEnvKillIds.push(id);
+            } else if (d.id === 'b4m-ma-096') {
+              // Lightning Rod: the choice is a prompt answered after the battle.
+              eventIdsToRemove.push(id);
+              b4mLightningIds.push(id);
+            } else if (d.id === 'b4m-ma-093') {
+              // Siege: remove it and start the modified Round.
+              eventIdsToRemove.push(id);
+              b4mSiegeRevealed = true;
+            } else if (d.id === 'b4m-ma-092') {
+              // Enhanced C-Virus: attach it to the exploring Character and
+              // revive/heal them. Resolved after the batch (the seat rebuild
+              // below carries the attachment).
+              b4mHandledIds.push(id);
+              b4mCvirusIds.push(id);
+            } else if (d.id === 'b4m-ma-097') {
+              // Twisted Puzzles: show the top 4, then either shuffle itself back
+              // into them (while the Location references it) or leave the game.
+              const top4 = mDeck.slice(0, 4);
+              recordCardReveals(top4.map(t => ({ instanceId: t, pile: 'mansion' as const })));
+              const activeDef = state.b4mActiveLocation === undefined
+                ? undefined
+                : cardDef(state, state.b4mActiveLocation.instanceId);
+              const keep = (activeDef?.text ?? '').includes('Twisted Puzzles')
+                || top4.some(t => (cardDef(state, t)?.text ?? '').includes('Twisted Puzzles'));
+              if (keep) {
+                const r = shuffle(makeRng(currentRng), [id, ...top4]);
+                currentRng = r.rng.s;
+                mDeck = [...r.value, ...mDeck.slice(top4.length)];
+                b4mHandledIds.push(id);
+              } else {
+                eventIdsToRemove.push(id);
+              }
             } else if (isNemesisPursuit(d)) {
               // EV-002: removed from the game; the buff is applied below and
               // the explore-again obligation on the exploring seat.
@@ -4772,11 +4861,19 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const zombieGrabIds: string[] = [];
         const attachmentIds: string[] = [];
         for (const id of revealedIds) {
-          if (eventIdsToRemove.includes(id) || b4mToCountdownIds.includes(id)) continue;
+          if (eventIdsToRemove.includes(id) || b4mToCountdownIds.includes(id) || b4mHandledIds.includes(id)) continue;
           if (mercComboIds.has(id)) continue;
           const d = cardDef(state, id);
           if (d === undefined) continue;
-          if (d.type === 'infected') infectedEntries.push({ id, def: d });
+          if (d.type === 'infected') {
+            // MA-087 / MA-095: every Revealed Infected other than the named one
+            // drops to the bottom of the Mansion instead of joining the battle.
+            if (b4mBottomOtherInfected && id !== b4mNamedRevealId) {
+              b4mBottomOtherIds.push(id);
+              continue;
+            }
+            infectedEntries.push({ id, def: d });
+          }
           // EV-001 Zombie Grab: its OWN reveal branch, never a take/bottom
           // choice or a silent shuffle-back (check BEFORE expansionIds — a
           // Crow chain or MA-039/072 expansion reveal must offer the choice).
@@ -4785,6 +4882,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           else if (d.type === 'event' && d.attachmentMode !== undefined) attachmentIds.push(id);
           else if (expansionIds.includes(id)) shuffleBackIds.push(id);
           else nonInfectedIds.push(id);
+        }
+        // MA-087 / MA-095: the unnamed Revealed Infected go to the Mansion bottom.
+        for (const bid of b4mBottomOtherIds) {
+          mDeck = mDeck.includes(bid) ? mDeck : [...mDeck, bid];
+          const inst = state.cards[bid];
+          if (inst !== undefined) {
+            state = {
+              ...state,
+              cards: { ...state.cards, [bid]: { ...inst, location: { zone: 'mansionDeck', index: mDeck.length - 1 } } },
+            };
+          }
         }
         // Countdown Infected with no Time Counters are treated as Revealed and
         // battle alongside the Mansion reveal. They are not part of
@@ -5090,6 +5198,80 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             eventRandomCharacterDamage += 20;
             b4mCountdownEventRemoved.push(entry.instanceId);
           }
+        }
+
+        // MA-089 Environmental Kill / MA-096 Lightning Rod. Environmental Kill
+        // is "may": the prompt lists the Countdown Infected; declining (or no
+        // Infected being present) takes the +30 Gold / +1 Buy fallback.
+        let b4mEventGold = 0;
+        let b4mEventBuys = 0;
+        let b4mEventDamageBonus = 0;
+        const b4mEventPrompts: Prompt[] = [];
+        if (b4mEnvKillIds.length > 0) {
+          const countdownInfected = (state.b4mCountdown ?? [])
+            .filter(e => cardDef(state, e.instanceId)?.type === 'infected');
+          if (countdownInfected.length === 0) {
+            b4mEventGold += 30;
+            b4mEventBuys += 1;
+          } else {
+            b4mEventPrompts.push({
+              id: `b4mEnvKill-${seat}-v${state.version}`,
+              seat,
+              text: 'Environmental Kill: put 1 Infected from the Countdown Area on the bottom of the Mansion?',
+              options: [...countdownInfected.map(e => e.instanceId), 'Decline'],
+              payload: { kind: 'b4mEnvKill' },
+            });
+          }
+        }
+        if (b4mLightningIds.length > 0) {
+          const countdownZombies = (state.b4mCountdown ?? [])
+            .filter(e => {
+              const d = cardDef(state, e.instanceId);
+              return d?.type === 'infected' && d.name.toLowerCase().includes('zombie');
+            });
+          if (countdownZombies.length === 0) {
+            eventExtraExplores += 1;
+            b4mEventDamageBonus += 20;
+          } else {
+            b4mEventPrompts.push({
+              id: `b4mLightning-${seat}-v${state.version}`,
+              seat,
+              text: 'Lightning Rod: choose 1 — get +1 Explore and +20 Damage this turn, or remove a Zombie in the Countdown Area from the game.',
+              options: ['+1 Explore and +20 Damage', ...countdownZombies.map(e => e.instanceId)],
+              payload: { kind: 'b4mLightningRod' },
+            });
+          }
+        }
+        // MA-093 Siege: start the modified Round as the Event resolves.
+        if (b4mSiegeRevealed) {
+          state = b4mApplySiege(state);
+        }
+        // MA-092 Enhanced C-Virus: attach to the exploring seat's Character and turn
+        // it face up with its printed Maximum Health BEFORE this battle resolves
+        // (the card heals on Reveal, so the fight can still hurt them).
+        if (b4mCvirusIds.length > 0) {
+          const characterDef = state.cardDefs[state.cards[player.characterInstanceId]?.cardId ?? ''];
+          const baseMax = characterDef?.maxHp ?? player.maxHp;
+          const ccards = { ...state.cards };
+          for (const cid of b4mCvirusIds) {
+            if (ccards[cid] !== undefined) {
+              ccards[cid] = { ...ccards[cid]!, location: { zone: 'attached', index: player.attached.length, seat } };
+            }
+          }
+          player = {
+            ...player,
+            attached: [...player.attached, ...b4mCvirusIds],
+            hp: baseMax,
+            maxHp: baseMax,
+            downed: false,
+            dead: false,
+            b4mCannotUseWeapons: true,
+          };
+          state = {
+            ...state,
+            cards: ccards,
+            seats: state.seats.map(x => (x.seat === seat ? player : x)),
+          };
         }
 
         // SK-036 Bomber LV.3: the "Explosive" weapons deal their damage to EACH
@@ -5805,7 +5987,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           inventory: inventoryOut,
           exploresLeft: exploresLeftAfter + (nemesisPursuit ? 1 : 0),
           turnAmmo: turnAmmoAfter,
-          turnGold: turnGoldAfter,
+          turnGold: turnGoldAfter + b4mEventGold,
+          buysLeft: player.buysLeft + b4mEventBuys,
+          weaponDamageBonusThisTurn: player.weaponDamageBonusThisTurn + b4mEventDamageBonus,
           mustExplore: nemesisPursuit ? true : false,
           decorations,
           level,
@@ -5854,9 +6038,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           fxState = r.state;
           if (g.seat === seat) gainedDiscardIds.push(...r.ids);
         }
-        const finalPlayer: PlayerState = gainedDiscardIds.length > 0
+        const gainedBase: PlayerState = gainedDiscardIds.length > 0
           ? { ...newPlayer, discard: [...newPlayer.discard, ...gainedDiscardIds] }
           : newPlayer;
+        // MA-092 Enhanced C-Virus was already folded into `player` before the
+        // battle (heal + attach), so the rebuilt seat carries it.
+        const finalPlayer: PlayerState = gainedBase;
         const zombieBPromptsOut = zombieBAffected.flatMap(seatIdx => zombieBPrompts(fxState, seatIdx, fxState.version));
         const result: GameState = {
           ...fxState,
@@ -5865,7 +6052,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           mansionDeck: mDeck,
           rngState: fxState.rngState,
           ...(!defeated && multi.combinedAttack > 0 ? { infectedDamageThisRound: true } : {}),
-          prompts: [...fxState.prompts, ...outcomePrompts, ...defeatFxPrompts, ...nonInfectedPrompts, ...zombieGrabPrompts, ...resuscitatePrompts, ...zombieBPromptsOut, ...mercFx.prompts],
+          prompts: [...fxState.prompts, ...outcomePrompts, ...defeatFxPrompts, ...nonInfectedPrompts, ...zombieGrabPrompts, ...resuscitatePrompts, ...zombieBPromptsOut, ...mercFx.prompts, ...b4mEventPrompts],
           ...(resuscitatePending ? { pendingResuscitate: { seat } } : {}),
           ...(state.infectionDeck !== undefined ? { infectionDeck: outbreakDeck } : {}),
         };
@@ -6337,6 +6524,181 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           ...nextBase,
           seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
           removed: [...removedAfter, revealedInstanceId],
+          mansionDeck,
+          rngState: currentRng,
+          prompts: state.prompts,
+        };
+      }
+
+      if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-089') {
+        // Environmental Kill: may put 1 Countdown Infected on the Mansion
+        // bottom; with none to choose, take +30 Gold and +1 Buy this turn.
+        const countdownInfected = (state.b4mCountdown ?? [])
+          .filter(e => cardDef(state, e.instanceId)?.type === 'infected');
+        const fallback = countdownInfected.length === 0;
+        const newPlayer: PlayerState = applyNightmareGains({
+          ...player,
+          hand: handAfter,
+          playArea: playAreaAfter,
+          discard: discardAfterExplosives,
+          exploresLeft: exploresLeft + grantedExplores,
+          turnAmmo: turnAmmoAfter,
+          turnGold: turnGoldAfter + (fallback ? 30 : 0),
+          buysLeft: player.buysLeft + (fallback ? 1 : 0),
+          mustExplore: false,
+        });
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          removed: [...removedAfter, revealedInstanceId],
+          mansionDeck,
+          rngState: currentRng,
+          prompts: fallback ? state.prompts : [...state.prompts, {
+            id: `b4mEnvKill-${seat}-v${state.version}`,
+            seat,
+            text: 'Environmental Kill: put 1 Infected from the Countdown Area on the bottom of the Mansion?',
+            options: [...countdownInfected.map(e => e.instanceId), 'Decline'],
+            payload: { kind: 'b4mEnvKill' },
+          }],
+        };
+      }
+
+      if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-096') {
+        // Lightning Rod: the first option is the only one when the Countdown
+        // Area has no Zombie; otherwise the Player chooses via a prompt.
+        const countdownZombies = (state.b4mCountdown ?? []).filter(e => {
+          const d = cardDef(state, e.instanceId);
+          return d?.type === 'infected' && d.name.toLowerCase().includes('zombie');
+        });
+        const auto = countdownZombies.length === 0;
+        const newPlayer: PlayerState = applyNightmareGains({
+          ...player,
+          hand: handAfter,
+          playArea: playAreaAfter,
+          discard: discardAfterExplosives,
+          exploresLeft: exploresLeft + grantedExplores + (auto ? 1 : 0),
+          turnAmmo: turnAmmoAfter,
+          turnGold: turnGoldAfter,
+          weaponDamageBonusThisTurn: player.weaponDamageBonusThisTurn + (auto ? 20 : 0),
+          mustExplore: false,
+        });
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          removed: [...removedAfter, revealedInstanceId],
+          mansionDeck,
+          rngState: currentRng,
+          prompts: auto ? state.prompts : [...state.prompts, {
+            id: `b4mLightning-${seat}-v${state.version}`,
+            seat,
+            text: 'Lightning Rod: choose 1 — get +1 Explore and +20 Damage this turn, or remove a Zombie in the Countdown Area from the game.',
+            options: ['+1 Explore and +20 Damage', ...countdownZombies.map(e => e.instanceId)],
+            payload: { kind: 'b4mLightningRod' },
+          }],
+        };
+      }
+
+      if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-093') {
+        // Siege: mark the next Round (+1 Buy, no mandatory Explore) and the one
+        // after it (+1 Explore, two mandatory Explores). See b4mApplySiege for
+        // why the new Round starts at the next natural boundary.
+        state = b4mApplySiege(state);
+        const newPlayer: PlayerState = applyNightmareGains({
+          ...player,
+          hand: handAfter,
+          playArea: playAreaAfter,
+          discard: discardAfterExplosives,
+          exploresLeft: exploresLeft + grantedExplores,
+          turnAmmo: turnAmmoAfter,
+          turnGold: turnGoldAfter,
+          mustExplore: false,
+        });
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          removed: [...removedAfter, revealedInstanceId],
+          mansionDeck,
+          rngState: currentRng,
+          prompts: state.prompts,
+        };
+      }
+
+      if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-092') {
+        // Enhanced C-Virus: attach it to the exploring Character, turn them face
+        // up (even from Permanently Defeated) and heal Health/Maximum Health to
+        // the printed value. The Character cannot use Weapons from now on.
+        // (The printed "trash cards for +10 Damage" clause remains a documented
+        // approximation — there is no per-Explore trash prompt yet.)
+        const characterDef = state.cardDefs[state.cards[player.characterInstanceId]?.cardId ?? ''];
+        const baseMax = characterDef?.maxHp ?? player.maxHp;
+        const cvirusInstance = state.cards[revealedInstanceId];
+        const newPlayer: PlayerState = applyNightmareGains({
+          ...player,
+          hand: handAfter,
+          playArea: playAreaAfter,
+          discard: discardAfterExplosives,
+          exploresLeft: exploresLeft + grantedExplores,
+          turnAmmo: turnAmmoAfter,
+          turnGold: turnGoldAfter,
+          mustExplore: false,
+          hp: baseMax,
+          maxHp: baseMax,
+          downed: false,
+          dead: false,
+          attached: [...player.attached.filter(id => id !== revealedInstanceId), revealedInstanceId],
+          b4mCannotUseWeapons: true,
+        });
+        return {
+          ...state,
+          ...nextBase,
+          ...(cvirusInstance === undefined ? {} : {
+            cards: {
+              ...state.cards,
+              [revealedInstanceId]: { ...cvirusInstance, location: { zone: 'attached', index: player.attached.length, seat } },
+            },
+          }),
+          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          removed: removedAfter,
+          mansionDeck,
+          rngState: currentRng,
+          prompts: state.prompts,
+        };
+      }
+
+      if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-097') {
+        // Twisted Puzzles: show the top 4; while the current (or a shown)
+        // Location references "Twisted Puzzles", shuffle it back into them.
+        // Otherwise the Event leaves the game and the shown cards keep order.
+        const top4 = mansionDeck.slice(0, 4);
+        recordCardReveals(top4.map(t => ({ instanceId: t, pile: 'mansion' as const })));
+        const activeDef = state.b4mActiveLocation === undefined
+          ? undefined
+          : cardDef(state, state.b4mActiveLocation.instanceId);
+        const keep = (activeDef?.text ?? '').includes('Twisted Puzzles')
+          || top4.some(t => (cardDef(state, t)?.text ?? '').includes('Twisted Puzzles'));
+        if (keep) {
+          const r = shuffle(makeRng(currentRng), [revealedInstanceId, ...top4]);
+          currentRng = r.rng.s;
+          mansionDeck = [...r.value, ...mansionDeck.slice(top4.length)];
+        }
+        const newPlayer: PlayerState = applyNightmareGains({
+          ...player,
+          hand: handAfter,
+          playArea: playAreaAfter,
+          discard: discardAfterExplosives,
+          exploresLeft: exploresLeft + grantedExplores,
+          turnAmmo: turnAmmoAfter,
+          turnGold: turnGoldAfter,
+          mustExplore: false,
+        });
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          removed: keep ? removedAfter : [...removedAfter, revealedInstanceId],
           mansionDeck,
           rngState: currentRng,
           prompts: state.prompts,
@@ -15045,6 +15407,39 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           seats: state.seats.map(x => (x.seat === ask.exploreSeat ? { ...x, b4mPendingGuess: guess } : x)),
         };
         return applyAction(s, ask.action);
+      }
+
+      if (kind === 'b4mEnvKill' && chosenId !== undefined) {
+        // MA-089 Environmental Kill: bottom the chosen Countdown Infected.
+        if (chosenId === 'Decline') {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        return { ...b4mBottomCountdownCard(state, chosenId), ...nextBase, prompts: newPrompts };
+      }
+
+      if (kind === 'b4mLightningRod' && chosenId !== undefined) {
+        // MA-096 Lightning Rod: either the turn buff or remove a Zombie.
+        if (chosenId === '+1 Explore and +20 Damage') {
+          return {
+            ...state,
+            ...nextBase,
+            prompts: newPrompts,
+            seats: state.seats.map(x => (x.seat === seat
+              ? {
+                  ...x,
+                  exploresLeft: x.exploresLeft + 1,
+                  weaponDamageBonusThisTurn: x.weaponDamageBonusThisTurn + 20,
+                }
+              : x)),
+          };
+        }
+        let s = b4mClearCountdown(state, [chosenId]);
+        s = { ...s, removed: [...s.removed, chosenId] };
+        const inst = s.cards[chosenId];
+        if (inst !== undefined) {
+          s = { ...s, cards: { ...s.cards, [chosenId]: { ...inst, location: { zone: 'removed', index: 0 } } } };
+        }
+        return { ...s, ...nextBase, prompts: newPrompts };
       }
 
       if (kind === 'b4mRevealDirection' && chosenId !== undefined) {
