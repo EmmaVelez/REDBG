@@ -22,6 +22,12 @@ import { gainAmmoCard, dealDamageToCharacter } from './mercenaries';
  * - COUNTDOWN: remove one Time Counter from every card in the Countdown Area.
  *   A seat whose Character is face down (downed or dead) skips this step.
  */
+
+/** Turn order for the current B4M Round (MA-006 may shuffle it). */
+export function b4mTurnOrder(state: GameState): readonly number[] | undefined {
+  return state.b4mRound?.order;
+}
+
 export function b4mTurnStart(state: GameState): GameState {
   const round = state.b4mRound;
   if (round === undefined) {
@@ -32,8 +38,30 @@ export function b4mTurnStart(state: GameState): GameState {
 
   const aliveSeats = state.seats.filter(isTurnEligible).map(s => s.seat);
   const firstAliveSeat = aliveSeats.length > 0 ? Math.min(...aliveSeats) : state.activeSeat;
-  const wrapped = state.activeSeat === firstAliveSeat && state.turnNumber > round.startTurnNumber;
+  const aliveSet = new Set(aliveSeats);
+  // The Round resets when play returns to the seat that started it. A
+  // shuffled Round (MA-006) starts wherever its order does.
+  const roundFirstSeat = round.order === undefined
+    ? firstAliveSeat
+    : (round.order.find(s => aliveSet.has(s)) ?? firstAliveSeat);
+  const wrapped = state.activeSeat === roundFirstSeat && state.turnNumber > round.startTurnNumber;
   if (wrapped) {
+    // MA-006 J'avo Militia (Rifle): the Round after its reveal shuffles the
+    // turn order. The seat that is starting this Round stays first so the
+    // Round boundary remains well defined; everyone else is shuffled after it.
+    let order: readonly number[];
+    if (next.b4mRandomTurnNextRound === true) {
+      const rest = shuffle(makeRng(next.rngState), aliveSeats.filter(s => s !== state.activeSeat));
+      order = [state.activeSeat, ...rest.value];
+      next = { ...next, rngState: rest.rng.s, b4mRandomTurnNextRound: undefined };
+    } else {
+      // Otherwise keep the same starting seat and go ascending from there.
+      // Storing the rotation keeps the wrap-around detection correct when a
+      // shuffled Round did not start on the lowest living seat.
+      const asc = [...aliveSeats].sort((a, b) => a - b);
+      const at = Math.max(asc.indexOf(state.activeSeat), 0);
+      order = [...asc.slice(at), ...asc.slice(0, at)];
+    }
     next = {
       ...next,
       b4mRound: {
@@ -41,6 +69,7 @@ export function b4mTurnStart(state: GameState): GameState {
         number: round.number + 1,
         exploredThisTurn: [],
         startTurnNumber: state.turnNumber,
+        order,
       },
       // The per-Round Explore count feeds MA-093 Siege's "must Explore at
       // least twice" Round; it resets with the Round.
@@ -162,21 +191,60 @@ export function b4mApplyCountdownExcess(
   const order = [...candidates].sort((a, b) => (hpOf(a) - hpOf(b)) || (a.index - b.index));
   let remaining = excessDamage;
   const defeatedIds: string[] = [];
+  const damaged = new Map<string, number>();
   for (const x of order) {
+    if (remaining <= 0) break;
     const hp = hpOf(x);
     if (hp <= remaining) {
       remaining -= hp;
       defeatedIds.push(x.entry.instanceId);
+    } else {
+      // B4M p.29: marked Damage persists in the Countdown Area, so a partial
+      // spill is kept even when it does not Defeat the card.
+      damaged.set(x.entry.instanceId, x.entry.damage + remaining);
+      remaining = 0;
     }
   }
-  if (defeatedIds.length === 0) return { state, defeatedIds };
+  if (defeatedIds.length === 0 && damaged.size === 0) return { state, defeatedIds };
   const gone = new Set(defeatedIds);
+  const nextList = list
+    .filter(entry => !gone.has(entry.instanceId))
+    .map(entry => {
+      const damage = damaged.get(entry.instanceId);
+      return damage === undefined ? entry : { ...entry, damage };
+    });
   return {
     state: b4mWithoutSupply(
-      { ...state, b4mCountdown: list.filter(entry => !gone.has(entry.instanceId)) },
+      { ...state, b4mCountdown: nextList },
       gone,
     ),
     defeatedIds,
+  };
+}
+
+/**
+ * MA-079 Derek Simmons (FINAL BATTLE): while it waits in the Countdown Area,
+ * every Infected with "Zombie" in its name that is Revealed from the Countdown
+ * Area Heals it by 20 (i.e. removes 20 marked Damage).
+ */
+export function b4mHealCountdownZombieReveal(
+  state: GameState,
+  revealed: readonly B4mCountdownEntry[],
+): GameState {
+  const zombies = revealed.filter(entry => {
+    const def = state.cardDefs[state.cards[entry.instanceId]?.cardId ?? ''];
+    return def?.type === 'infected' && def.name.toLowerCase().includes('zombie');
+  }).length;
+  if (zombies === 0) return state;
+  const list = state.b4mCountdown ?? [];
+  if (!list.some(entry => entry.cardId === 'b4m-ma-079')) return state;
+  return {
+    ...state,
+    b4mCountdown: list.map(entry => (
+      entry.cardId === 'b4m-ma-079'
+        ? { ...entry, damage: Math.max(0, entry.damage - 20 * zombies) }
+        : entry
+    )),
   };
 }
 

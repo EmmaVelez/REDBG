@@ -80,7 +80,9 @@ function seatCanUseWeapon(state: GameState, seat: number, def: CardDef): boolean
   if (player === undefined) return false;
   // MA-092 Enhanced C-Virus: the main Character cannot use Weapons, so a
   // Partner-less seat has no legal way to discharge a held Remote Bomb.
-  if (player.b4mCannotUseWeapons === true && player.partnerInstanceId === undefined) return false;
+  // MA-048 Ustanak (Cage): Weapon use is locked for the whole turn.
+  if ((player.b4mCannotUseWeapons === true || player.b4mNoWeaponCardsThisTurn === true)
+    && player.partnerInstanceId === undefined) return false;
   const leaders: readonly ('main' | 'partner')[] =
     player.partnerInstanceId !== undefined ? ['main', 'partner'] : ['main'];
   return leaders.some(leader => {
@@ -125,7 +127,7 @@ function validateExploreStyleWeaponSet(
     return { ok: false, reason: 'no partner' };
   }
   const leaderAbils = leaderAbilities(state, selection.seat, leader);
-  if (leaderAbils.some(a => a.kind === 'cannotUseWeapons') || player.b4mCannotUseWeapons === true) {
+  if (leaderAbils.some(a => a.kind === 'cannotUseWeapons') || player.b4mCannotUseWeapons === true || player.b4mNoWeaponCardsThisTurn === true) {
     return { ok: false, reason: 'cannot use weapons' };
   }
   if (selection.weapons.length > 1 && leaderAbils.some(a => a.kind === 'singleWeaponLimiter')) {
@@ -415,6 +417,10 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (player.isInfectedCharacter === true) {
         return { ok: false, reason: 'playWeapon: infected characters cannot play weapons' };
       }
+      // MA-048 Ustanak (Cage): the chosen Player cannot play Weapon cards.
+      if (player.b4mNoWeaponCardsThisTurn === true) {
+        return { ok: false, reason: 'playWeapon: cannot play Weapon cards this turn' };
+      }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'playWeapon: not your turn' };
       }
@@ -499,6 +505,10 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       // B4M-MA-092 Enhanced C-Virus: the attached Main Character may still Explore,
       // just without Weapons. A Partner-led Explore is unaffected.
       if (player.b4mCannotUseWeapons === true && leader === 'main' && action.weapons.length > 0) {
+        return { ok: false, reason: 'explore: cannot use weapons' };
+      }
+      // B4M-MA-048 Ustanak (Cage): the Player cannot use Weapons at all.
+      if (player.b4mNoWeaponCardsThisTurn === true && action.weapons.length > 0) {
         return { ok: false, reason: 'explore: cannot use weapons' };
       }
       // singleWeaponLimiter: cannot use >1 weapon in one explore.

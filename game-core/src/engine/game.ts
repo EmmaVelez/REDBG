@@ -20,7 +20,7 @@ import { helenaLowHpDrawAvailable } from './abilities';
 import { getCustomStartingInventory, usesMercenariesAmmoForCustomInventory } from '../data/customStartingInventories';
 import { b4mBasicInfectedCount, b4mMutationPool } from '../data/backForMoreScenarios';
 import type { B4mScenarioDef } from '../data/backForMoreScenarios';
-import { b4mTurnStart } from './backForMore';
+import { b4mTurnStart, b4mTurnOrder } from './backForMore';
 import { b4mMercenarySetup, b4mMercenaryCheckWin } from './b4mMercenary';
 
 /** Check if any active mansion attachment has the given effect kind. */
@@ -1509,6 +1509,7 @@ function startTurnInternal(state: GameState): GameState {
         activeSeat: downedState.activeSeat,
         turnNumber: downedState.turnNumber,
         aliveSeats,
+        order: b4mTurnOrder(downedState),
       });
       return {
         ...downedState,
@@ -1718,6 +1719,7 @@ function startTurnInternal(state: GameState): GameState {
         activeSeat: state.activeSeat,
         turnNumber: state.turnNumber,
         aliveSeats,
+        order: b4mTurnOrder(state),
       });
 
       // Unofficial Expansion: a Character who dies returns its counters to the
@@ -1992,6 +1994,9 @@ function startTurnInternal(state: GameState): GameState {
     // Action-card plays only now, and stays armed through the whole turn.
     b4mNoActionCardsThisTurn: player.b4mNoActionCardsNextTurn === true,
     b4mNoActionCardsNextTurn: undefined,
+    // MA-048 Ustanak (Cage): same promotion for the Weapon-card lock.
+    b4mNoWeaponCardsThisTurn: player.b4mNoWeaponCardsNextTurn === true,
+    b4mNoWeaponCardsNextTurn: undefined,
     actionsCapNextTurn: undefined,
     cannotAttackSeatNextTurn: undefined,
     playArea: [],

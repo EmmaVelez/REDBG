@@ -18,9 +18,13 @@ export interface B4mRevealResult {
   readonly selfDamage: number;
 }
 
-/** The first living seat of the Round (B4M turn order is ascending seat). */
+/** The first seat of the Round (MA-006 can shuffle the order; default is
+ *  ascending seat). */
 function firstLivingSeat(state: GameState): number | undefined {
   const alive = state.seats.filter(isTurnEligible).map(s => s.seat);
+  const aliveSet = new Set(alive);
+  const ordered = state.b4mRound?.order?.find(s => aliveSet.has(s));
+  if (ordered !== undefined) return ordered;
   return alive.length === 0 ? undefined : Math.min(...alive);
 }
 
@@ -70,6 +74,9 @@ export function applyB4mRevealEffects(
           if (!neg.negated) next = dealDamageToCharacter(next, target.seat, effect.amount);
         }
       }
+    } else if (effect.kind === 'onRevealRandomTurnOrderNextRound') {
+      // MA-006: armed here, consumed when the next Round wraps in `b4mTurnStart`.
+      next = { ...next, b4mRandomTurnNextRound: true };
     }
   }
   return { state: next, selfDamage };

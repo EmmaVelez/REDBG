@@ -2733,6 +2733,10 @@ const B4M_INFECTED_EFFECTS: Readonly<Record<string, CardDef['infectedEffects']>>
     // "Trash 1 Weapon in their Play Area" — the existing price-capped handler
     // with an effectively unlimited cap asks for any used Weapon.
     { kind: 'onNotDefeatedTrashUsedWeaponCostAtMost', maxCost: 9999 },
+    // "Then the top 3 cards of the Resource Pile it was placed in are removed
+    // from the game." The engine has no per-pile identity for the Mansion, so
+    // "its pile" is the live Mansion deck the card was drawn from.
+    { kind: 'onNotDefeatedTrashMansionTop', amount: 3 },
   ],
   'b4m-ma-055': [
     { kind: 'damageBonusFromTag', tag: 'knife', amount: 10 },
@@ -2748,8 +2752,11 @@ const B4M_INFECTED_EFFECTS: Readonly<Record<string, CardDef['infectedEffects']>>
   'b4m-ma-066': [{ kind: 'onRevealAllPlayersGainKnife', cardId: 'b4m-we-001' }],
   'b4m-ma-071': [{ kind: 'onRevealAllPlayersGainLowestCostWeapon' }],
   'b4m-ma-037cm': [{ kind: 'onRevealZeroDamageHighestDamageWeapon' }],
+  'b4m-ma-006': [{ kind: 'onRevealRandomTurnOrderNextRound' }],
+  'b4m-ma-048': [{ kind: 'onNotDefeatedRandomPlayerNoWeaponCards' }],
   'b4m-ma-020': [{ kind: 'onRevealRemoveRandomWeaponPileTop' }],
   'b4m-ma-079': [{ kind: 'onRevealDamageToAllCharacters', amount: 20 }],
+  'b4m-ma-082': [{ kind: 'onRevealRemoveCarlaSporesShuffleIntoMansion' }],
 };
 
 function withB4mInfectedEffects(card: BackForMoreCardDef): BackForMoreCardDef {

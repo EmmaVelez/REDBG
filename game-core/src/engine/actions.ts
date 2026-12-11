@@ -7,7 +7,7 @@ import type { MultiExploreTarget, ExploreParams, ExploreWeapon } from './explore
 import { isNemesisPursuit, withNemesisPursuitBuff, applyNemesisPursuit, nemesisPursuitBuff, NEMESIS_PURSUIT_ID } from './nemesisPursuit';
 import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDamage, applyDamageWithKevlar } from './outbreak';
 import { flipDown, levelForDecorations, abilitiesForLevel } from './characters';
-import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
+import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mHealCountdownZombieReveal, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, b4mTurnOrder, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
 import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx } from './b4mMercenary';
 import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
 import { b4mCampaignSkillActive, b4mCampaignExploreDamage, b4mCampaignEndOfTurnDraws, b4mCampaignDefeatGold, b4mCampaignInfectedDamageReduction, b4mCampaignMarkDefenseUsed, b4mCampaignCountdownBonus, b4mFieldMedicHeal } from './campaignSkills';
@@ -804,6 +804,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         activeSeat: seat,
         turnNumber: state.turnNumber,
         aliveSeats: state.seats.filter(isTurnEligible).map(s => s.seat),
+        order: b4mTurnOrder(state),
       });
 
       // Downed players skip their turn: flipDown already merged
@@ -822,6 +823,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           storageDrawPending: undefined,
           pendingStorageDrawCount: undefined,
           b4mNoActionCardsThisTurn: undefined,
+          b4mNoWeaponCardsThisTurn: undefined,
         };
         const downedState: GameState = {
           ...state,
@@ -897,6 +899,8 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         targetedBy: undefined,
         // MA-019/027: the Action-card lock covers exactly this turn.
         b4mNoActionCardsThisTurn: undefined,
+        // MA-048: the Weapon-card lock also covers exactly this turn.
+        b4mNoWeaponCardsThisTurn: undefined,
       };
 
       // Fan Location (Art Supply Room): "after this turn" opens the real
@@ -4197,7 +4201,8 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const discardAfterExplosives = toDiscardExplosives
             ? [...discardAfterKukri, ...explosiveIds]
             : discardAfterKukri;
-          const exploresLeft = player.exploresLeft - exploreCount;
+          // `let` so MA-025JM's on-reveal +1 Explore can join the final count.
+          let exploresLeft = player.exploresLeft - exploreCount;
           // grantExplores weapon effect: +explores when this weapon is used.
           // The player may spend those explores in THIS action (see validate)
           // or save them for a later, separate explore.
@@ -4639,8 +4644,16 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // Back For More: Countdown cards whose Time Counters have run out count
       // as Revealed by this Explore and join the same battle.
       const countdownBattle = b4mCountdownRevealable(state);
-      const countdownPreDamage = new Map(countdownBattle.map(entry => [entry.instanceId, entry.damage]));
-      const countdownBattleIds = countdownBattle.map(entry => entry.instanceId);
+      // MA-079 Derek Simmons (FINAL BATTLE): a Zombie Revealed from the
+      // Countdown Area Heals him by 20 while he waits there.
+      if (countdownBattle.length > 0) {
+        state = b4mHealCountdownZombieReveal(state, countdownBattle);
+      }
+      const effectiveCountdownBattle = countdownBattle.length > 0
+        ? b4mCountdownRevealable(state)
+        : countdownBattle;
+      const countdownPreDamage = new Map(effectiveCountdownBattle.map(entry => [entry.instanceId, entry.damage]));
+      const countdownBattleIds = effectiveCountdownBattle.map(entry => entry.instanceId);
       // The single reveal is the baseline; the Crow-chain / event-expansion
       // branches below replace it with the full list.
       recordExploreReveals([revealedInstanceId]);
@@ -4978,6 +4991,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // removed from the game. The auto-defeated Infected still counts as a
         // defeated trophy (Decorations included) but fires no reveal effects.
         const autoDefeatedEntries: Array<{ id: string; def: CardDef }> = [];
+        // MA-036CM Mesec: "If you are Exploring with an 'Explosive' Weapon,
+        // Defeat this Infected." Every copy in the batch leaves the battle but
+        // still joins the Defeat pool.
+        if (weapons.some(id => isExplosive(cardDef(state, id)))) {
+          for (const entry of [...infectedEntries]) {
+            if (entry.def.id === 'b4m-ma-036cm') {
+              infectedEntries.splice(infectedEntries.indexOf(entry), 1);
+              autoDefeatedEntries.push(entry);
+            }
+          }
+        }
         const rocketEntry = infectedEntries.find(({ def }) => specialRocketLauncherId(state, seat, def) !== undefined);
         if (rocketEntry !== undefined) {
           const launcherId = specialRocketLauncherId(state, seat, rocketEntry.def);
@@ -5053,6 +5077,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             revealPrompts.push(...r1.prompts);
             zeroDamageIds.push(...r1.zeroDamageWeaponIds);
             revealGains.push(...r1.gains);
+            // MA-082: shuffle any removed Carla Spores into the live Mansion
+            // pile (the explore rebuilds `mansionDeck` from `mDeck`).
+            for (const sid of r1.shuffledIntoMansion) {
+              const r = shuffle(makeRng(currentRng), [...mDeck, sid]);
+              currentRng = r.rng.s;
+              mDeck = [...r.value];
+            }
             // MA-020 / MA-049 remove Resource cards from the game on reveal.
             // `removedIds` below is rebuilt from the pre-reveal `removedAfter`,
             // so fold the newly removed cards in.
@@ -5247,6 +5278,16 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         let b4mEventGold = 0;
         let b4mEventBuys = 0;
         let b4mEventDamageBonus = 0;
+        // MA-025JM Telo-Eksplozija: 80+ Damage -> 30 to the exploring
+        // Character; 20-75 Damage -> +1 Explore and +30 Damage this turn.
+        if (infectedEntries.some(e => e.def.id === 'b4m-ma-025jm' && !negatedIds.has(e.id))) {
+          if (damage >= 80) {
+            eventSelfDamage += 30;
+          } else if (damage >= 20 && damage <= 75) {
+            eventExtraExplores += 1;
+            b4mEventDamageBonus += 30;
+          }
+        }
         const b4mEventPrompts: Prompt[] = [];
         if (b4mEnvKillIds.length > 0) {
           const countdownInfected = (state.b4mCountdown ?? [])
@@ -5488,8 +5529,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const eclipticPrompt = eclipticTrashPromptFor(state, seat);
           if (eclipticPrompt !== undefined) outcomePrompts.push(eclipticPrompt);
           // Decorations for every defeated Infected (Combo Pile aware), including
-          // any Barry-chain attachments revealed by the batch.
-          const allAttached = [...player.attached, ...defeatedIds, ...chainAttachedIds];
+          // any Barry-chain attachments revealed by the batch. The baseline is
+          // the LIVE attached list: a reveal effect (MA-082) may have stripped
+          // trophies off the exploring Character before this point.
+          const attachedAfterReveal = (state.seats[seat] as PlayerState).attached;
+          const allAttached = [...attachedAfterReveal, ...defeatedIds, ...chainAttachedIds];
           decorations = player.decorations
             + decorationDelta(state, player.attached, allAttached)
             // JM-001 Jake Muller L2: +amount for each high-Health Infected he
@@ -6039,6 +6083,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
         const newPlayer: PlayerState = applyNightmareGains({
           ...player,
+          // MA-048 can randomly target the exploring seat; the lock is armed on
+          // the live seat after the not-defeated effects, so carry it forward.
+          ...(liveSeat?.b4mNoWeaponCardsNextTurn === true ? { b4mNoWeaponCardsNextTurn: true } : {}),
           hand: handOut,
           playArea: playAreaAfter,
           discard: discardOut,
@@ -6215,7 +6262,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         characterXp: player.xp ?? 0,
       };
       const revealFx = (revealedDef === undefined || infectedEffectNegated)
-        ? { state, prompts: [] as Prompt[], zeroDamageWeaponIds: [] as string[], gains: [] as Array<{ readonly seat: number; readonly cardId: string }> }
+        ? { state, prompts: [] as Prompt[], zeroDamageWeaponIds: [] as string[], gains: [] as Array<{ readonly seat: number; readonly cardId: string }>, shuffledIntoMansion: [] as string[] }
         : applyMercenariesRevealEffects(state, mercCtx);
       state = revealFx.state;
       const revealGains = revealFx.gains;
@@ -6329,6 +6376,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       }
 
       let mansionDeck = rev.mansion.deck;
+      // MA-082: shuffle any Carla Spores stripped off the Players back in.
+      for (const sid of revealFx.shuffledIntoMansion) {
+        const r = shuffle(makeRng(currentRng), [...mansionDeck, sid]);
+        currentRng = r.rng.s;
+        mansionDeck = [...r.value];
+      }
       // MA-054o Kevlar Jacket: the reveal handlers may have moved an attached
       // jacket to the bottom of the deck; fold those into the local pile.
       for (const id of outbreakRevealFx.movedToBottom) {
@@ -6944,7 +6997,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       if (effectiveRevealed !== undefined) {
         revealedDef = effectiveRevealed;
       }
-      const autoDefeat = rocketAutoDefeat || crossbowAutoDefeat;
+      // MA-036CM Mesec: "If you are Exploring with an 'Explosive' Weapon,
+      // Defeat this Infected." The shortcut still counts as a Defeat (trophy
+      // and Decorations) and skips the battle math entirely.
+      const b4mMesecAutoDefeat = revealedDef?.id === 'b4m-ma-036cm'
+        && weapons.some(id => isExplosive(cardDef(state, id)));
+      const autoDefeat = rocketAutoDefeat || crossbowAutoDefeat || b4mMesecAutoDefeat;
 
       // Reactive trash window: if a Las Plagas infected is revealed, eligible
       // players (Jill L2 with Flash Grenade in hand) may react.
@@ -7290,6 +7348,36 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         ? { kind: 'defeated' as const, decorations: effectiveRevealed?.decorations ?? 0, damage: 0, hp: effectiveRevealed?.hp ?? 0 }
         : resolveExplore(exploreParams);
 
+      // MA-025JM Telo-Eksplozija: "if an Exploring Character is dealing 80 or
+      // more Damage, it deals 30 Damage to Exploring Characters. If an
+      // Exploring Character is dealing 20-75 Damage, you get +1 Explore and if
+      // you Explore again, Characters deal +30 Damage during this turn."
+      // The Damage threshold uses the previewed explore Damage (the exact
+      // battle bonus terms are duplicated by `exploreDamage`).
+      if (revealedDef?.id === 'b4m-ma-025jm' && !infectedEffectNegated) {
+        const ma025Damage = exploreDamage(state, seat, weapons, exploreLeader);
+        if (ma025Damage >= 80) {
+          const kevlarMa025 = applyDamageWithKevlar(state, seat, 30);
+          state = kevlarMa025.state;
+          for (const movedId of kevlarMa025.movedIds) {
+            if (!mansionDeck.includes(movedId)) mansionDeck = [...mansionDeck, movedId];
+          }
+          const ricMa025 = applyRicardoDamage(state, seat, player.hp, kevlarMa025.damage);
+          state = ricMa025.state;
+          state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ricMa025.hp } : x)) };
+          player = refreshPlayer();
+        } else if (ma025Damage >= 20 && ma025Damage <= 75) {
+          exploresLeft += 1;
+          state = {
+            ...state,
+            seats: state.seats.map(x => (x.seat === seat
+              ? { ...x, weaponDamageBonusThisTurn: x.weaponDamageBonusThisTurn + 30 }
+              : x)),
+          };
+          player = refreshPlayer();
+        }
+      }
+
       if (outcome.kind === 'insufficientAmmo') {
         throw new Error('applyAction: explore: insufficient ammo');
       }
@@ -7496,8 +7584,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
         }
         // The Decoration total is adjusted for the Combo Pile change so MA-077
-        // Chicken — worth 0 while in a Combo Pile by itself — is handled.
-        const newAttachedIds = [...player.attached, revealedInstanceId, ...chainAttachedIds];
+        // Chicken — worth 0 while in a Combo Pile by itself — is handled. The
+        // baseline is the LIVE attached list (a reveal effect may have removed
+        // trophies already, e.g. MA-082's Carla Spores).
+        const attachedAfterReveal = (state.seats[seat] as PlayerState).attached;
+        const newAttachedIds = [...attachedAfterReveal, revealedInstanceId, ...chainAttachedIds];
         const decorations = player.decorations
           + decorationDelta(state, player.attached, newAttachedIds)
           // JM-001 Jake Muller L2: +amount for each high-Health Infected he
@@ -7537,7 +7628,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   xp: (player.xp ?? 0) + 1 + maximizerXp + virusMutatesBonus(state).xpBonus,
                   pendingSkillEffects: undefined,
                   pendingBackstab: undefined,
-                  attached: defeatedToBottom ? player.attached : [...player.attached, revealedInstanceId, ...chainAttachedIds],
+                  attached: defeatedToBottom ? attachedAfterReveal : [...attachedAfterReveal, revealedInstanceId, ...chainAttachedIds],
                   partnerAttached: reaperPartnerAttached,
                   infectionCards: infectionBySeat.get(seat) ?? player.infectionCards ?? [],
                 });
@@ -13625,6 +13716,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           activeSeat: seat,
           turnNumber: state.turnNumber,
           aliveSeats: state.seats.filter(isTurnEligible).map(s => s.seat),
+          order: b4mTurnOrder(state),
         });
         return {
           ...state,
@@ -16758,6 +16850,55 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           removed: [...state.removed, chosen],
           prompts: newPrompts,
         };
+      }
+
+      if (kind === 'b4mUstanakCage') {
+        // MA-048 Ustanak (Cage): the first queued Player to Trash an ASSIST
+        // card cancels the Weapon lock for the randomly chosen target.
+        const chosen = prompt.options[option];
+        const targetSeat = Number(prompt.payload?.targetSeat ?? -1);
+        const queue = String(prompt.payload?.queue ?? '')
+          .split(',')
+          .map(n => Number(n))
+          .filter(n => Number.isFinite(n));
+        const isAssist = (id: string): boolean =>
+          state.cardDefs[state.cards[id]?.cardId ?? '']?.assist !== undefined;
+        if (chosen !== undefined && chosen !== 'Decline'
+          && player.hand.includes(chosen) && isAssist(chosen)) {
+          return {
+            ...state,
+            ...nextBase,
+            seats: state.seats.map(s => {
+              let nextSeat = s;
+              if (s.seat === seat) nextSeat = { ...nextSeat, hand: nextSeat.hand.filter(id => id !== chosen) };
+              if (s.seat === targetSeat) nextSeat = { ...nextSeat, b4mNoWeaponCardsNextTurn: undefined };
+              return nextSeat;
+            }),
+            removed: [...state.removed, chosen],
+            prompts: newPrompts,
+          };
+        }
+        // Declined: offer the next Player in the queue who still holds an
+        // ASSIST card. With nobody left the lock stands.
+        const rest = queue.filter(q => q !== seat);
+        for (const nextSeat of rest) {
+          const holder = state.seats[nextSeat];
+          if (holder === undefined || holder.dead) continue;
+          const assistIds = holder.hand.filter(isAssist);
+          if (assistIds.length === 0) continue;
+          return {
+            ...state,
+            ...nextBase,
+            prompts: [...newPrompts, {
+              id: `b4m-cage-${nextSeat}-v${state.version + 1}`,
+              seat: nextSeat,
+              text: 'Ustanak (Cage) was not Defeated: a random Player cannot play Weapon cards during their next turn. Trash a card with ASSIST to prevent this?',
+              options: [...assistIds, 'Decline'],
+              payload: { kind: 'b4mUstanakCage', targetSeat: String(targetSeat), queue: rest.join(',') },
+            }],
+          };
+        }
+        return { ...state, ...nextBase, prompts: newPrompts };
       }
 
       if (kind === 'chrisTrashDiscardOrHand') {

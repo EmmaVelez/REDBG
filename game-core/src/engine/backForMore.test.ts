@@ -4,7 +4,7 @@ import { applyAction } from './actions';
 import { SCENARIOS, cardsForScenario, pilesForScenario } from '../data/cards';
 import type { ScenarioId } from '../data/cards';
 import { b4mScenario } from '../data/backForMoreScenarios';
-import { b4mApplyCountdownExcess, b4mClearCountdown, b4mLocationDefeatEffects, b4mMustExplore, b4mResolveCountdownLeavers, b4mTurnStart, recordB4mExplore, revealB4mLocation } from './backForMore';
+import { b4mApplyCountdownExcess, b4mClearCountdown, b4mHealCountdownZombieReveal, b4mLocationDefeatEffects, b4mMustExplore, b4mResolveCountdownLeavers, b4mTurnStart, recordB4mExplore, revealB4mLocation } from './backForMore';
 import { resolveMultiExplore } from './explore';
 import { mustExploreNow } from './abilities';
 import type { GameState } from '../types';
@@ -53,6 +53,36 @@ describe('Back For More — Round tracking', () => {
     const next = nextTurn(s, 0);
     expect(next.b4mRound).toBeUndefined();
     expect(mustExploreNow(next, next.activeSeat)).toBe(false);
+  });
+
+  test('MA-006 shuffles the next Round order and keeps the Round boundary', () => {
+    let s = makeGame('b4mJake1', 3);
+    s = nextTurn(s, 0);
+    s = nextTurn(s, 1);
+    // Arm the flag just before the wrap into Round 2.
+    s = { ...s, b4mRandomTurnNextRound: true };
+    s = nextTurn(s, 2);
+
+    expect(s.b4mRound?.number).toBe(2);
+    expect(s.b4mRandomTurnNextRound).toBeUndefined();
+    const order = s.b4mRound?.order ?? [];
+    expect(order[0]).toBe(0);
+    expect([...order].sort()).toEqual([0, 1, 2]);
+
+    // Turn advancement follows the shuffled order.
+    const after = nextTurn(s, 0);
+    expect(after.activeSeat).toBe(order[1]);
+    expect(after.b4mRound?.number).toBe(2);
+
+    // Once the shuffled Round ends, the next Round starts on the same seat and
+    // goes back to ascending order from there.
+    let round3 = after;
+    for (const seat of order.slice(1)) {
+      round3 = nextTurn(round3, round3.activeSeat);
+    }
+    expect(round3.b4mRound?.number).toBe(3);
+    expect(round3.activeSeat).toBe(0);
+    expect(round3.b4mRound?.order).toEqual([0, 1, 2]);
   });
 });
 
@@ -198,9 +228,48 @@ describe('Back For More — Countdown Area', () => {
     const partial = b4mApplyCountdownExcess(withCountdown, 10);
     expect(partial.defeatedIds).toEqual([]);
     expect(partial.state.b4mCountdown).toHaveLength(1);
+    // Marked Damage persists (B4M p.29): a partial spill is kept.
+    expect(partial.state.b4mCountdown?.[0]?.damage).toBe(10);
     const lethal = b4mApplyCountdownExcess(withCountdown, 15);
     expect(lethal.defeatedIds).toEqual([instanceId!]);
     expect(lethal.state.b4mCountdown).toHaveLength(0);
+  });
+
+  test('MA-079 heals 20 per Zombie Revealed from the Countdown Area', () => {
+    const s = makeGame('b4mLeon3', 2);
+    const bossId = 'b4m-ma-079#heal1';
+    const zombieId = 'b4m-ma-057#heal1';
+    const withCards: GameState = {
+      ...s,
+      cards: {
+        ...s.cards,
+        [bossId]: { instanceId: bossId, cardId: 'b4m-ma-079', location: { zone: 'supply', index: 0 } },
+        [zombieId]: { instanceId: zombieId, cardId: 'b4m-ma-057', location: { zone: 'supply', index: 0 } },
+      },
+      b4mCountdown: [
+        { instanceId: bossId, cardId: 'b4m-ma-079', timeCounters: 4, damage: 50, revealed: false },
+        { instanceId: zombieId, cardId: 'b4m-ma-057', timeCounters: 0, damage: 0, revealed: false },
+      ],
+    };
+    const healed = b4mHealCountdownZombieReveal(withCards, withCards.b4mCountdown ?? []);
+    expect(healed.b4mCountdown?.find(e => e.instanceId === bossId)?.damage).toBe(30);
+  });
+
+  test('MA-079 does not heal when no Zombie is Revealed', () => {
+    const s = makeGame('b4mLeon3', 2);
+    const bossId = 'b4m-ma-079#heal2';
+    const withCards: GameState = {
+      ...s,
+      cards: {
+        ...s.cards,
+        [bossId]: { instanceId: bossId, cardId: 'b4m-ma-079', location: { zone: 'supply', index: 0 } },
+      },
+      b4mCountdown: [
+        { instanceId: bossId, cardId: 'b4m-ma-079', timeCounters: 4, damage: 50, revealed: false },
+      ],
+    };
+    const healed = b4mHealCountdownZombieReveal(withCards, withCards.b4mCountdown ?? []);
+    expect(healed.b4mCountdown?.[0]?.damage).toBe(50);
   });
 
   test('clearing a Countdown entry leaves the other entries alone', () => {

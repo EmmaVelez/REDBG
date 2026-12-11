@@ -188,8 +188,8 @@ export function explorableWeapons(state: GameState, seat: number): readonly stri
   const player = state.seats[seat];
   if (player === undefined) return [];
   // MA-092 Enhanced C-Virus: the attached Character still Explores, but can
-  // never select a Weapon.
-  if (player.b4mCannotUseWeapons === true) return [];
+  // never select a Weapon. MA-048 Ustanak (Cage) locks Weapon use for a turn.
+  if (player.b4mCannotUseWeapons === true || player.b4mNoWeaponCardsThisTurn === true) return [];
   const allowed = weaponSourcesAllowed(state, seat);
   const fromHand = allowed.shared
     ? player.hand.filter(id => weaponDef(state, id)?.type === 'weapon')

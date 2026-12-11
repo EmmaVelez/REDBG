@@ -6,7 +6,56 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, remaining Infected clauses)
+### Latest pass (2026-12-10, MA-006 random order + MA-050 top-3)
+
+- **MA-006 J'avo Militia (Rifle):** its reveal arms `b4mRandomTurnNextRound`.
+  `b4mTurnStart` consumes it when the Round wraps, shuffles the living seats
+  after the starting seat and stores the sequence as `B4mRoundState.order`;
+  `advanceTurn` (all four turn-advance sites) now follows that order. Normal
+  Rounds also store an ascending rotation from their starting seat so the
+  wrap-around stays correct after a shuffled Round, and MA-041's "first player"
+  check uses `order[0]`.
+- **MA-050 Ustanak (Melee):** the not-Defeated clause that removes "the top 3
+  cards of the Resource Pile it was placed in" now removes the top 3 cards of
+  the live Mansion deck to `removed` (the engine has no per-pile identity; this
+  is the documented reading).
+- **MA-037CM Napad (CM):** still deterministic — exactly one used Weapon (the
+  highest-Damage one) drops to 0, instead of every tied weapon; the printed
+  player choice remains a documented approximation.
+- `engine/b4mInfected.test.ts` is now 30 tests; `engine/backForMore.test.ts` is
+  36 (adds the shuffled-Round boundary test).
+
+### Previous pass — Countdown damage + MA-036CM/MA-048/MA-079/MA-082/MA-025JM
+
+- **Countdown Damage persists:** `b4mApplyCountdownExcess` now keeps a partial
+  spill on the waiting Infected (`entry.damage`) instead of dropping it, matching
+  the p.29 rule that marked Damage stays in the Countdown Area.
+- **MA-079 Derek Simmons (FINAL BATTLE):** while it waits in the Countdown Area,
+  each Infected with "Zombie" in its name Revealed from that Area removes 20
+  marked Damage from it (`b4mHealCountdownZombieReveal`, applied before the
+  Countdown batch is assembled).
+- **MA-036CM Mesec:** when the exploring Character uses any Explosive Weapon, it
+  is Defeated outright in both the single and multi-Explore paths (removed from
+  the battle, added to the Defeat/trophy pool), even though the printed campaign
+  Resource setups contain no Explosive Weapon.
+- **MA-048 Ustanak (Cage):** a random living Player is armed with
+  `b4mNoWeaponCardsNextTurn`; the start of their turn promotes it to
+  `b4mNoWeaponCardsThisTurn`, which blocks Weapon-card plays and Weapon use.
+  Queued **`b4mUstanakCage`** prompts let an ASSIST holder in seat order Trash a
+  card to cancel the lock. The exploring seat's lock is carried across the
+  multi-Explore seat rebuild.
+- **MA-082 Carla Radames (FINAL BATTLE):** on reveal, every "Carla Spore"
+  trophy is stripped from the Players (with the Decoration delta) and shuffled
+  back into the live Mansion pile through `shuffledIntoMansion` (the explore
+  rebuilds its deck from a snapshot, so the caller owns the shuffle).
+- **MA-025JM Telo-Eksplozija:** 80+ Damage deals 30 to the exploring Character
+  (through the Kevlar/Ricardo pipeline); 20-75 Damage grants +1 Explore and
+  +30 Damage for the turn. The multi-Explore path uses the pooled batch Damage.
+- `engine/b4mInfected.test.ts` is now 28 tests; `engine/backForMore.test.ts` is
+  35; game-core `tsc` is clean. Still text-only: MA-006's random turn order,
+  MA-050's top-3 clause, and MA-037CM's player choice.
+
+### Previous pass — remaining Infected clauses
 
 - **Attached-name scaling:** MA-016 (`+5 HP / +5 Damage` per attached
   "J'avo Mutation") and MA-070 (per two attached "Zombie" cards) now count the
@@ -35,7 +84,7 @@ summons; the remaining per-card and per-Location abilities land next.
   §8a.
 - `engine/b4mInfected.test.ts` is now 21 tests; game-core `tsc` is clean.
 
-### Previous pass — MA-092 Trash window + MA-093 Siege shuffle
+### Earlier pass — MA-092 Trash window + MA-093 Siege shuffle
 
 - **MA-093 Siege** now offers the printed optional "shuffle your Discard Pile
   into your Inventory" at the end of each Player's turn during the Siege Round

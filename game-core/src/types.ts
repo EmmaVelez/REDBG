@@ -409,6 +409,10 @@ export type InfectedEffect =
   | { readonly kind: "onRevealRemoveRandomWeaponPileTop" } // MA-020 / MA-049: remove the top card of a random Weapon Resource pile from the game
   | { readonly kind: "onNotDefeatedGainKnife"; readonly cardId: string } // MA-055: when not Defeated, Gain 1 Knife Weapon
   | { readonly kind: "onRevealZeroDamageHighestDamageWeapon" } // MA-037CM: lower the Damage of 1 used Weapon to 0 this turn
+  | { readonly kind: "onNotDefeatedRandomPlayerNoWeaponCards" } // MA-048 Ustanak (Cage): a random Player cannot play Weapon cards next turn; trashing an ASSIST card prevents it
+  | { readonly kind: "onRevealRemoveCarlaSporesShuffleIntoMansion" } // MA-082: remove every "Carla Spore" attached to a Character and shuffle them into the Mansion
+| { readonly kind: "onRevealRandomTurnOrderNextRound" } // MA-006: the next Round plays in a random seat order
+| { readonly kind: "onNotDefeatedTrashMansionTop"; readonly amount: number } // MA-050: remove the top N cards of the Mansion
 
 export type ItemEffect =
   | { readonly kind: "healFixed20OrTrashWithSecondFor60" }                   // Green Herb
@@ -1242,6 +1246,12 @@ export interface PlayerState {
   /** MA-019/027: Action-card plays are blocked for the whole current turn.
    *  Cleared when this seat's turn ends. */
   readonly b4mNoActionCardsThisTurn?: boolean;
+  /** MA-048 Ustanak (Cage): the chosen Player cannot play Weapon cards during
+   *  their next turn. Armed here, moved to `b4mNoWeaponCardsThisTurn` at that
+   *  turn's start. An ASSIST card trashed during the reveal window cancels it. */
+  readonly b4mNoWeaponCardsNextTurn?: boolean;
+  /** MA-048: Weapon-card plays/uses are blocked for the whole current turn. */
+  readonly b4mNoWeaponCardsThisTurn?: boolean;
   readonly extraTurnPending?: boolean;
   /** Wesker L2: this player must Explore on their current turn (grants +1
    *  Explore at turn start; blocks endTurn until at least one explore). */
@@ -1628,6 +1638,9 @@ export interface B4mRoundState {
   readonly exploredThisTurn: readonly number[];
   /** turnNumber that started this Round (used to detect the wrap-around). */
   readonly startTurnNumber: number;
+  /** Seat order for this Round. `undefined` = ascending seat order (the
+   *  default). MA-006 shuffles it for the Round after it is Revealed. */
+  readonly order?: readonly number[];
 }
 
 /** The split Mansion structure from B4M p.28. `mansionDeck` stays the flat,
@@ -2028,6 +2041,8 @@ export interface GameState {
   // -- Back For More: Co-Op campaign --------------------------------------
   /** Present only for Back For More scenarios. Round/safe-round tracking. */
   readonly b4mRound?: B4mRoundState;
+  /** MA-006 J'avo Militia (Rifle): the next Round shuffles its turn order. */
+  readonly b4mRandomTurnNextRound?: boolean;
   /** The split Mansion structure + Side pile. */
   readonly b4mMansion?: B4mMansionState;
   /** The Location card currently face up next to the Mansion. */

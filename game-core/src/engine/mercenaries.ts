@@ -250,6 +250,9 @@ export interface RevealResult extends MercenariesResult {
   /** Cards gained by players on reveal (MA-092). Applied by the caller AFTER
    *  the explore's own seat updates, so they are not overwritten. */
   readonly gains: ReadonlyArray<{ readonly seat: number; readonly cardId: string }>;
+  /** MA-082: Carla Spores pulled off Players that the caller must shuffle into
+   *  its own Mansion pile (the explore rebuilds the deck from a snapshot). */
+  readonly shuffledIntoMansion: readonly string[];
 }
 
 /**
@@ -258,12 +261,13 @@ export interface RevealResult extends MercenariesResult {
  */
 export function applyMercenariesRevealEffects(state: GameState, ctx: MercenariesContext): RevealResult {
   const def = ctx.revealedDef;
-  if (def.type !== 'infected') return { state, prompts: [], zeroDamageWeaponIds: [], gains: [] };
+  if (def.type !== 'infected') return { state, prompts: [], zeroDamageWeaponIds: [], gains: [], shuffledIntoMansion: [] };
 
   let s = state;
   let prompts: Prompt[] = [];
   let zeroDamageWeaponIds: readonly string[] = [];
   const gains: Array<{ readonly seat: number; readonly cardId: string }> = [];
+  const shuffledIntoMansion: string[] = [];
 
   for (const e of def.infectedEffects ?? []) {
     switch (e.kind) {
@@ -479,17 +483,52 @@ export function applyMercenariesRevealEffects(state: GameState, ctx: Mercenaries
       }
       case 'onRevealZeroDamageHighestDamageWeapon': {
         // MA-037CM: the player chooses 1 Weapon; the deterministic bot/preview
-        // default is the highest-Damage one (the worst case), applied here so
-        // the battle resolves with it at 0 this turn.
-        let best = -1;
+        // default is the highest-Damage one (the worst case). Exactly one
+        // Weapon is lowered to 0 for this turn.
+        let best: string | undefined;
+        let bestDamage = -1;
         for (const id of ctx.weapons) {
           const def = s.cardDefs[s.cards[id]?.cardId ?? ''];
-          best = Math.max(best, def?.damage ?? 0);
+          const dmg = def?.damage ?? 0;
+          if (dmg > bestDamage) {
+            bestDamage = dmg;
+            best = id;
+          }
         }
-        zeroDamageWeaponIds = ctx.weapons.filter(id => {
-          const def = s.cardDefs[s.cards[id]?.cardId ?? ''];
-          return (def?.damage ?? 0) === best;
-        });
+        zeroDamageWeaponIds = best === undefined ? [] : [best];
+        break;
+      }
+      case 'onRevealRemoveCarlaSporesShuffleIntoMansion': {
+        // MA-082 Carla Radames (FINAL BATTLE): remove every "Carla Spore"
+        // attached to a Player (their defeated trophies) and shuffle them back
+        // into the Mansion. Removing them lowers that Player's Decorations.
+        const isSpore = (id: string): boolean => {
+          const d = s.cardDefs[s.cards[id]?.cardId ?? ''];
+          return d?.name === 'Carla Spore';
+        };
+        const removedSpores: string[] = [];
+        s = {
+          ...s,
+          seats: s.seats.map(x => {
+            const spores = x.attached.filter(isSpore);
+            if (spores.length === 0) return x;
+            removedSpores.push(...spores);
+            const newAttached = x.attached.filter(id => !isSpore(id));
+            const delta = decorationDelta(s, x.attached, newAttached);
+            return { ...x, attached: newAttached, decorations: x.decorations + delta };
+          }),
+        };
+        if (removedSpores.length > 0) {
+          // The explore rebuilds the Mansion deck from a snapshot, so the
+          // caller shuffles these in (it owns the live pile + RNG cursor).
+          shuffledIntoMansion.push(...removedSpores);
+          const cards = { ...s.cards };
+          for (const id of removedSpores) {
+            const inst = cards[id];
+            if (inst !== undefined) cards[id] = { ...inst, location: { zone: 'mansionDeck', index: 0 } };
+          }
+          s = { ...s, cards };
+        }
         break;
       }
       default:
@@ -497,7 +536,7 @@ export function applyMercenariesRevealEffects(state: GameState, ctx: Mercenaries
     }
   }
 
-  return { state: s, prompts, zeroDamageWeaponIds, gains };
+  return { state: s, prompts, zeroDamageWeaponIds, gains, shuffledIntoMansion };
 }
 
 /** Ammo Requirement of a weapon instance for this seat (base + character perks). */
@@ -709,6 +748,41 @@ export function applyMercenariesNotDefeatedEffects(state: GameState, ctx: Mercen
         s = gainCopy(s, ctx.seat, e.cardId);
         break;
       }
+      case 'onNotDefeatedRandomPlayerNoWeaponCards': {
+        // MA-048 Ustanak (Cage): choose a Player at random; they cannot play
+        // Weapon cards during their next turn. Any Player may Trash a card
+        // with ASSIST to prevent it, so the lock is armed immediately and an
+        // accept at the queued prompt clears it.
+        const alive = s.seats.filter(x => !x.dead);
+        if (alive.length === 0) break;
+        const pick = nextInt(makeRng(s.rngState), alive.length);
+        s = { ...s, rngState: pick.rng.s };
+        const target = alive[pick.value];
+        if (target === undefined) break;
+        s = {
+          ...s,
+          seats: s.seats.map(x => (x.seat === target.seat
+            ? { ...x, b4mNoWeaponCardsNextTurn: true }
+            : x)),
+        };
+        const holderSeats = s.seats
+          .filter(x => !x.dead && x.hand.some(id => s.cardDefs[s.cards[id]?.cardId ?? '']?.assist !== undefined))
+          .map(x => x.seat)
+          .sort((a, b) => a - b);
+        const first = holderSeats[0];
+        if (first === undefined) break;
+        const holder = s.seats[first];
+        const assistIds = (holder?.hand ?? []).filter(id => s.cardDefs[s.cards[id]?.cardId ?? '']?.assist !== undefined);
+        if (assistIds.length === 0) break;
+        prompts = [...prompts, {
+          id: `b4m-cage-${first}-v${s.version}`,
+          seat: first,
+          text: 'Ustanak (Cage) was not Defeated: a random Player cannot play Weapon cards during their next turn. Trash a card with ASSIST to prevent this?',
+          options: [...assistIds, 'Decline'],
+          payload: { kind: 'b4mUstanakCage', targetSeat: String(target.seat), queue: holderSeats.join(',') },
+        }];
+        break;
+      }
       case 'onNotDefeatedDamageToNonExploring': {
         // Back For More MA-049 Ustanak (Rocket Launcher).
         for (const x of s.seats) {
@@ -745,6 +819,19 @@ export function applyMercenariesNotDefeatedEffects(state: GameState, ctx: Mercen
           options: [...candidates, 'Decline'],
           payload: { kind: 'ma090ChooseWeapon' },
         }];
+        break;
+      }
+      case 'onNotDefeatedTrashMansionTop': {
+        // MA-050 Ustanak (Melee): "the top 3 cards of the Resource Pile it was
+        // placed in are removed from the game." The engine keeps the Mansion
+        // as one flat deck, so the closest defensible reading is the top of the
+        // live Mansion pile the card was drawn from.
+        const take = Math.min(e.amount, mansionDeck.length);
+        if (take > 0) {
+          const trashed = mansionDeck.slice(0, take);
+          mansionDeck = mansionDeck.slice(take);
+          s = { ...s, removed: [...s.removed, ...trashed] };
+        }
         break;
       }
       default:

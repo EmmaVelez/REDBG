@@ -3,6 +3,8 @@ export interface TurnContext {
   readonly activeSeat: number;
   readonly turnNumber: number;
   readonly aliveSeats: readonly number[];
+  /** B4M MA-006: explicit cyclic seat order for the Round. Omitted = ascending. */
+  readonly order?: readonly number[];
 }
 
 export function nextAliveSeat(ctx: TurnContext, fromSeat: number): number {
@@ -17,6 +19,20 @@ export function nextAliveSeat(ctx: TurnContext, fromSeat: number): number {
   }
 
   const alive = new Set(ctx.aliveSeats);
+  // B4M MA-006: a shuffled Round order. `fromSeat` may sit anywhere in the
+  // sequence (or be absent, which starts the walk at order[0]).
+  if (ctx.order !== undefined && ctx.order.length > 0) {
+    const order = ctx.order;
+    const start = order.indexOf(fromSeat);
+    for (let step = 1; step <= order.length; step++) {
+      const candidate = order[(start + step) % order.length] as number;
+      if (alive.has(candidate)) {
+        return candidate;
+      }
+    }
+    throw new Error('nextAliveSeat: no alive seats in this Round order');
+  }
+
   for (let step = 1; step <= ctx.seatCount; step++) {
     const candidate = (fromSeat + step) % ctx.seatCount;
     if (alive.has(candidate)) {

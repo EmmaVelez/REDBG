@@ -376,4 +376,117 @@ describe('Back For More — attached-name scaling and seat clauses', () => {
     // Two seats: seat 0's right-hand neighbour is seat 1.
     expect(pass?.payload?.targetSeat).toBe('1');
   });
+
+  test('MA-036CM is Defeated outright when Exploring with an Explosive Weapon', () => {
+    let s = makeGame('b4mJake1');
+    const placed = putOnTop(s, 'b4m-ma-036cm');
+    s = placed.state;
+    // Hand Grenades deal 25, less than Mesec's 35 Health, so only the printed
+    // "Defeat this Infected" shortcut can win this battle.
+    const grenade = giveCard(s, 0, 'b4m-we-022', 'hand');
+    s = withExplores(grenade.state, 0, 1);
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [grenade.id], exploreCount: 1 });
+    expect(out.seats[0]?.attached).toContain(placed.id);
+    expect(out.removed).not.toContain(placed.id);
+  });
+
+  test('MA-048 locks a random Player out of Weapon cards next turn', () => {
+    let s = makeGame('b4mJake2');
+    s = putOnTop(s, 'b4m-ma-048').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const locked = out.seats.filter(x => x.b4mNoWeaponCardsNextTurn === true);
+    expect(locked).toHaveLength(1);
+    // No ASSIST cards in hand: nothing to prevent it.
+    expect(out.prompts.some(p => p.payload?.kind === 'b4mUstanakCage')).toBe(false);
+  });
+
+  test('MA-048 trashing an ASSIST card cancels the Weapon lock', () => {
+    let s = makeGame('b4mJake2');
+    const assist = giveCard(s, 0, 'b4m-ac-003', 'hand');
+    s = assist.state;
+    s = putOnTop(s, 'b4m-ma-048').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const prompt = out.prompts.find(p => p.payload?.kind === 'b4mUstanakCage');
+    expect(prompt).toBeDefined();
+    const cleared = applyAction(out, {
+      type: 'chooseOption',
+      seat: prompt!.seat,
+      promptId: prompt!.id,
+      option: prompt!.options.indexOf(assist.id),
+    });
+    expect(cleared.seats.filter(x => x.b4mNoWeaponCardsNextTurn === true)).toHaveLength(0);
+    expect(cleared.removed).toContain(assist.id);
+  });
+
+  test('MA-048 blocks Weapon-card plays and Weapon use on the locked turn', () => {
+    let s = makeGame('b4mJake2');
+    const weapon = giveCard(s, 0, 'b4m-we-003', 'hand');
+    s = weapon.state;
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, b4mNoWeaponCardsThisTurn: true } : x)) };
+    const check = validateAction(s, { type: 'playWeapon', seat: 0, instanceId: weapon.id });
+    expect(check.ok).toBe(false);
+    const explore = validateAction(s, { type: 'explore', seat: 0, weapons: [weapon.id], exploreCount: 1 });
+    expect(explore.ok).toBe(false);
+    // An unarmed Explore is still legal.
+    const unarmed = validateAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(unarmed.ok).toBe(true);
+  });
+
+  test('MA-082 removes attached Carla Spores and shuffles them into the Mansion', () => {
+    let s = makeGame('b4mAda3');
+    const spores = withAttached(s, 1, ['b4m-ma-081', 'b4m-ma-081']);
+    s = withAttached(spores, 0, ['b4m-ma-081']);
+    s = putOnTop(s, 'b4m-ma-082').state;
+    const sporeIds = s.seats[1]?.attached ?? [];
+    const explorerSporeIds = s.seats[0]?.attached ?? [];
+    expect(sporeIds).toHaveLength(2);
+    expect(explorerSporeIds).toHaveLength(1);
+    // Damage the boss so it is Defeated (220 HP needs a lot).
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 400 } : x)) };
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    // No Carla Spore remains attached to either Player.
+    expect(out.seats[1]?.attached.filter(id => sporeIds.includes(id))).toHaveLength(0);
+    expect(out.seats[0]?.attached.filter(id => explorerSporeIds.includes(id))).toHaveLength(0);
+    // They all rejoined the Mansion deck.
+    expect([...sporeIds, ...explorerSporeIds].every(id => out.mansionDeck.includes(id))).toBe(true);
+  });
+
+  test('MA-025JM deals 30 to the explorer at 80+ Damage', () => {
+    let s = makeGame('b4mJake2');
+    s = putOnTop(s, 'b4m-ma-025jm').state;
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 80 } : x)) };
+    const hpBefore = s.seats[0]?.hp ?? 0;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect((out.seats[0]?.hp ?? 0)).toBe(hpBefore - 30);
+  });
+
+  test('MA-025JM at 20-75 Damage grants +1 Explore and +30 Damage', () => {
+    let s = makeGame('b4mJake2');
+    s = putOnTop(s, 'b4m-ma-025jm').state;
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 50 } : x)) };
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    // Explore spent is refunded, and the +30 sticks for the next Explore.
+    expect(out.seats[0]?.weaponDamageBonusThisTurn).toBe(80);
+  });
+
+  test('MA-006 arms a random turn order for the next Round on reveal', () => {
+    let s = makeGame('b4mJake2');
+    s = withExplores(s, 0, 1);
+    s = putOnTop(s, 'b4m-ma-006').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(out.b4mRandomTurnNextRound).toBe(true);
+  });
+
+  test('MA-050 removes the top 3 Mansion cards when it is not Defeated', () => {
+    let s = makeGame('b4mJake2');
+    s = withExplores(s, 0, 1);
+    s = putOnTop(s, 'b4m-ma-050').state;
+    // putOnTop puts Ustanak (Melee) on top; the next three are the cards the
+    // printed clause removes.
+    const removedTop = s.mansionDeck.slice(1, 4);
+    expect(removedTop).toHaveLength(3);
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(removedTop.every(id => out.removed.includes(id))).toBe(true);
+    expect(removedTop.every(id => !out.mansionDeck.includes(id))).toBe(true);
+  });
 });
