@@ -380,6 +380,52 @@ describe('Back For More — Mansion Events', () => {
     expect(out.removed).not.toContain(top.id);
   });
 
+  test('MA-092 lets a human explorer attach it to another Character', () => {
+    let s = makeGame('b4mChris3');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, controller: 'human' as const } : x)) };
+    const targetMax = s.cardDefs[s.cards[s.seats[1]!.characterInstanceId ?? '']?.cardId ?? '']?.maxHp ?? 80;
+    s = {
+      ...s,
+      seats: s.seats.map(x => (x.seat === 1 ? { ...x, hp: 5, maxHp: 20, downed: false } : x)),
+    };
+    const top = putOnTop(s, 'b4m-ma-092');
+    s = top.state;
+
+    const parked = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const prompt = parked.prompts.find(p => p.payload?.kind === 'b4mCvirusTarget');
+    expect(prompt).toBeDefined();
+    expect(parked.b4mCvirusAsk?.seats).toContain(1);
+
+    const resolved = applyAction(parked, {
+      type: 'chooseOption', seat: 0, promptId: prompt!.id, option: prompt!.options.indexOf('1'),
+    });
+    const target = resolved.seats[1]!;
+    expect(target.hp).toBe(targetMax);
+    expect(target.maxHp).toBe(targetMax);
+    expect(target.b4mCannotUseWeapons).toBe(true);
+    expect(target.attached).toContain(top.id);
+    expect(seat0(resolved).attached).not.toContain(top.id);
+    expect(seat0(resolved).b4mCvirusTargetSeat).toBeUndefined();
+  });
+
+  test('MA-092 target choice also works in a multi-Explore', () => {
+    let s = makeGame('b4mChris3');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, controller: 'human' as const, exploresLeft: 2 } : x)) };
+    s = putOnTop(s, 'b4m-ma-090').state;
+    const top = putOnTop(s, 'b4m-ma-092');
+    s = top.state;
+    const parked = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 2 });
+    const prompt = parked.prompts.find(p => p.payload?.kind === 'b4mCvirusTarget');
+    expect(prompt).toBeDefined();
+    const resolved = applyAction(parked, {
+      type: 'chooseOption', seat: 0, promptId: prompt!.id, option: prompt!.options.indexOf('1'),
+    });
+    expect(resolved.seats[1]!.attached).toContain(top.id);
+    expect(resolved.seats[1]!.b4mCannotUseWeapons).toBe(true);
+    expect(seat0(resolved).attached).not.toContain(top.id);
+    expect(seat0(resolved).b4mCvirusTargetSeat).toBeUndefined();
+  });
+
   test('MA-097 Twisted Puzzles outside the Crypt: removed, shown cards keep order', () => {
     let s = makeGame('b4mJake2');
     const top = putOnTop(s, 'b4m-ma-097');

@@ -1525,6 +1525,9 @@ export interface PlayerState {
   /** MA-037CM Napad (CM): the used Weapon the exploring Player chose to lower
    *  to 0 Damage this turn (consumed by the re-dispatched Explore). */
   readonly b4mZeroWeaponChoice?: string;
+  /** MA-092 Enhanced C-Virus: the Character the exploring Player chose to
+   *  attach it to (consumed by the re-dispatched Explore). */
+  readonly b4mCvirusTargetSeat?: number;
   /** LOC-002 Arklay Laboratory: its "+10 damage per card gained this turn on
    *  the first explore" is armed once the ammo is actually gained. Cleared at
    *  turn start and after the explore that consumes it. */
@@ -1826,6 +1829,23 @@ export interface B4mZeroWeaponAsk {
 /** Transient result of the throwaway preview run that detects MA-037CM. */
 export interface B4mZeroWeaponPreview {
   readonly weapons: readonly string[];
+}
+
+/**
+ * MA-092 Enhanced C-Virus: "1 Player must attach it to their Character."
+ * The Explore is parked once the Reveal is known and re-dispatched with
+ * `PlayerState.b4mCvirusTargetSeat` set.
+ */
+export interface B4mCvirusAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+  /** Every seated Character, including Permanently Defeated ones. */
+  readonly seats: readonly number[];
+}
+
+/** Transient result of the throwaway preview run that detects MA-092. */
+export interface B4mCvirusPreview {
+  readonly seats: readonly number[];
 }
 
 export interface GameState {
@@ -2139,6 +2159,15 @@ export interface GameState {
   /** Transient: the preview run's weapon list, read and discarded by the
    *  caller. Never persisted. */
   readonly b4mZeroWeaponPreview?: B4mZeroWeaponPreview;
+  /** MA-092: the Explore is parked while the exploring Player chooses which
+   *  Character the Enhanced C-Virus attaches to. */
+  readonly b4mCvirusAsk?: B4mCvirusAsk;
+  /** Transient: set only on the throwaway preview run so it stops once MA-092
+   *  is known to be part of the Reveal. */
+  readonly b4mCvirusPreviewMode?: boolean;
+  /** Transient: the preview run's seat list, read and discarded by the caller.
+   *  Never persisted. */
+  readonly b4mCvirusPreview?: B4mCvirusPreview;
   /** Transient: set only on the throwaway state passed to the preview run of
    *  an Explore, so it stops at the allocation point instead of resolving. */
   readonly b4mAllocationPreviewMode?: boolean;

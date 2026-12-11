@@ -1093,6 +1093,19 @@ function endTurnWithRecallChoice(
  *  in one version (a resolved pending explore + the new explore) cannot
  *  collide — chooseOption removes every prompt carrying the same id. */
 /**
+ * A parked pre-battle Explore has spent nothing, so its log entry must not
+ * count its weapons as used: strip them before the prompt is shown so the
+ * re-dispatched Explore passes the once-per-turn check.
+ */
+function stripParkedExploreWeapons(log: GameState['log'], priorLength: number): GameState['log'] {
+  return log.map(entry => (
+    entry.seq === priorLength + 1 && entry.action.type === 'explore'
+      ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+      : entry
+  ));
+}
+
+/**
  * FCH-007 Jill Valentine (S.T.A.R.S.) L2: "When Jill Explores, you can look at
  * one player's top Inventory card. If it is a Weapon you may take it." Raised
  * after an explore action resolves; the player-target peek and the optional
@@ -1105,6 +1118,7 @@ function applyJillStarsPeekHook(next: GameState, action: Action): GameState {
   // the peek is offered only by the re-dispatched Explore.
   if (next.b4mAllocationAsk !== undefined) return next;
   if (next.b4mZeroWeaponAsk !== undefined) return next;
+  if (next.b4mCvirusAsk !== undefined) return next;
   const seat = action.seat;
   const player = next.seats[seat];
   if (player === undefined || player.dead || player.downed) return next;
@@ -1383,6 +1397,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     const parked = internal.b4mAssistAsk !== undefined
       || internal.b4mAllocationAsk !== undefined
       || internal.b4mZeroWeaponAsk !== undefined
+      || internal.b4mCvirusAsk !== undefined
       || internal.b4mRevealDirectionAsk !== undefined
       || internal.b4mGuessAsk !== undefined
       || internal.b4mExplosiveAsk !== undefined
@@ -1603,6 +1618,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     && final.b4mAssistAsk === undefined
     && final.b4mAllocationAsk === undefined
     && final.b4mZeroWeaponAsk === undefined
+    && final.b4mCvirusAsk === undefined
     && final.b4mExplosiveAsk === undefined
     && final.b4mGuessAsk === undefined
     && final.b4mFlashGrenadeAsk === undefined
@@ -1752,6 +1768,7 @@ function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Actio
     || next.b4mAssistAsk !== undefined
     || next.b4mAllocationAsk !== undefined
     || next.b4mZeroWeaponAsk !== undefined
+    || next.b4mCvirusAsk !== undefined
     || next.b4mExplosiveAsk !== undefined
     || next.b4mGuessAsk !== undefined
     || next.b4mFlashGrenadeAsk !== undefined
@@ -3627,6 +3644,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // Back For More Co-Op allocation: the Player's chosen Defeat set for
           // this parked Explore (captured before any seat rebuilds drop it).
           const b4mAllocationChoiceForSeat = (state.seats[seat] as PlayerState | undefined)?.b4mAllocationChoice;
+          // MA-092 Enhanced C-Virus: the Character chosen for the attach (falls
+          // back to the exploring seat for bots/previews).
+          const b4mCvirusTargetSeat = (state.seats[seat] as PlayerState | undefined)?.b4mCvirusTargetSeat ?? seat;
           // LOC-002: the armed bonus applies to the FIRST explore only. Every
           // return of this case is wrapped below so the flag is always cleared.
           const arklayWasArmed = (state.seats[seat] as PlayerState | undefined)?.arklayArmed === true;
@@ -3642,6 +3662,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (
             (state.b4mRound !== undefined || state.b4mMercenary !== undefined)
             && state.b4mZeroWeaponPreviewMode !== true
+            && state.b4mCvirusPreviewMode !== true
             && state.b4mZeroWeaponAsk === undefined
             && state.seats[seat]?.b4mZeroWeaponChoice === undefined
             && state.seats[seat]?.controller !== 'bot'
@@ -3650,17 +3671,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             const previewState = applyActionInternal({ ...state, b4mZeroWeaponPreviewMode: true }, action);
             const preview = previewState.b4mZeroWeaponPreview;
             if (preview !== undefined) {
-              // The parked Explore has spent nothing: strip its weapons from the
-              // log entry so the re-dispatch passes the once-per-turn check.
-              const parkedLog = nextBase.log.map(entry => (
-                entry.seq === state.log.length + 1 && entry.action.type === 'explore'
-                  ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
-                  : entry
-              ));
               return {
                 ...state,
                 ...nextBase,
-                log: parkedLog,
+                log: stripParkedExploreWeapons(nextBase.log, state.log.length),
                 b4mZeroWeaponAsk: { exploreSeat: seat, action, weapons: preview.weapons },
                 prompts: [...state.prompts, {
                   id: `b4m-zeroweapon-${seat}-v${state.version}`,
@@ -3668,6 +3682,37 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   text: 'Napad: choose 1 Weapon the Exploring Character is using to lower to 0 Damage this turn.',
                   options: [...preview.weapons],
                   payload: { kind: 'b4mZeroWeapon' },
+                }],
+              };
+            }
+          }
+          // MA-092 Enhanced C-Virus: "1 Player must attach it to their
+          // Character." A human explorer picks which seated Character takes it
+          // (including a Permanently Defeated one, who is turned face up).
+          // Bots and previews keep the exploring seat.
+          if (
+            (state.b4mRound !== undefined || state.b4mMercenary !== undefined)
+            && state.b4mCvirusPreviewMode !== true
+            && state.b4mZeroWeaponPreviewMode !== true
+            && state.b4mCvirusAsk === undefined
+            && state.seats[seat]?.b4mCvirusTargetSeat === undefined
+            && state.seats[seat]?.controller !== 'bot'
+            && state.seats.length > 1
+          ) {
+            const previewState = applyActionInternal({ ...state, b4mCvirusPreviewMode: true }, action);
+            const preview = previewState.b4mCvirusPreview;
+            if (preview !== undefined) {
+              return {
+                ...state,
+                ...nextBase,
+                log: stripParkedExploreWeapons(nextBase.log, state.log.length),
+                b4mCvirusAsk: { exploreSeat: seat, action, seats: preview.seats },
+                prompts: [...state.prompts, {
+                  id: `b4m-cvirus-${seat}-v${state.version}`,
+                  seat,
+                  text: 'Enhanced C-Virus: choose the Character it attaches to (it is turned face up and healed to full).',
+                  options: preview.seats.map(s => String(s)),
+                  payload: { kind: 'b4mCvirusTarget' },
                 }],
               };
             }
@@ -5002,6 +5047,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           && infectedEntries.some(e => e.def.id === 'b4m-ma-037cm')) {
           return { ...state, b4mZeroWeaponPreview: { weapons: [...weapons] } };
         }
+        // MA-092 preview: stop once the Event is known to be in this Reveal.
+        if (state.b4mCvirusPreviewMode === true && b4mCvirusIds.length > 0) {
+          return { ...state, b4mCvirusPreview: { seats: state.seats.map(s => s.seat) } };
+        }
 
         // Process attachment events revealed in multi-explore
         if (attachmentIds.length > 0) {
@@ -5379,31 +5428,33 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (b4mSiegeRevealed) {
           state = b4mApplySiege(state);
         }
-        // MA-092 Enhanced C-Virus: attach to the exploring seat's Character and turn
-        // it face up with its printed Maximum Health BEFORE this battle resolves
-        // (the card heals on Reveal, so the fight can still hurt them).
+        // MA-092 Enhanced C-Virus: attach to the chosen Character and turn it face
+        // up with its printed Maximum Health BEFORE this battle resolves (the
+        // card heals on Reveal, so the fight can still hurt them).
         if (b4mCvirusIds.length > 0) {
-          const characterDef = state.cardDefs[state.cards[player.characterInstanceId]?.cardId ?? ''];
-          const baseMax = characterDef?.maxHp ?? player.maxHp;
+          const cvirusTarget = state.seats[b4mCvirusTargetSeat] as PlayerState;
+          const characterDef = state.cardDefs[state.cards[cvirusTarget.characterInstanceId]?.cardId ?? ''];
+          const baseMax = characterDef?.maxHp ?? cvirusTarget.maxHp;
           const ccards = { ...state.cards };
           for (const cid of b4mCvirusIds) {
             if (ccards[cid] !== undefined) {
-              ccards[cid] = { ...ccards[cid]!, location: { zone: 'attached', index: player.attached.length, seat } };
+              ccards[cid] = { ...ccards[cid]!, location: { zone: 'attached', index: cvirusTarget.attached.length, seat: b4mCvirusTargetSeat } };
             }
           }
-          player = {
-            ...player,
-            attached: [...player.attached, ...b4mCvirusIds],
+          const cvirusPlayer: PlayerState = {
+            ...cvirusTarget,
+            attached: [...cvirusTarget.attached, ...b4mCvirusIds],
             hp: baseMax,
             maxHp: baseMax,
             downed: false,
             dead: false,
             b4mCannotUseWeapons: true,
           };
+          if (b4mCvirusTargetSeat === seat) player = cvirusPlayer;
           state = {
             ...state,
             cards: ccards,
-            seats: state.seats.map(x => (x.seat === seat ? player : x)),
+            seats: state.seats.map(x => (x.seat === b4mCvirusTargetSeat ? cvirusPlayer : x)),
           };
         }
 
@@ -6233,6 +6284,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const exploreStillParked = out.b4mAssistAsk !== undefined
           || out.b4mAllocationAsk !== undefined
           || out.b4mZeroWeaponAsk !== undefined
+          || out.b4mCvirusAsk !== undefined
           || out.b4mExplosiveAsk !== undefined
           || out.b4mGuessAsk !== undefined
           || out.b4mFlashGrenadeAsk !== undefined
@@ -6249,6 +6301,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
           if (out.seats[seat]?.b4mZeroWeaponChoice !== undefined) {
             out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mZeroWeaponChoice: undefined } : s)) };
+          }
+          if (out.seats[seat]?.b4mCvirusTargetSeat !== undefined) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mCvirusTargetSeat: undefined } : s)) };
           }
         }
         // B4M-CH-007 Chris L1's once-per-round -10 / Ammo x10 is a CHOICE now:
@@ -6331,6 +6386,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         && weapons.length > 1
         && revealedDef?.id === 'b4m-ma-037cm') {
         return { ...state, b4mZeroWeaponPreview: { weapons: [...weapons] } };
+      }
+      // MA-092 preview: stop before the Event's attach/heal branch.
+      if (state.b4mCvirusPreviewMode === true && revealedDef?.id === 'b4m-ma-092') {
+        return { ...state, b4mCvirusPreview: { seats: state.seats.map(s => s.seat) } };
       }
 
       // Mercenaries: on-reveal infected effects (MA-076/080/081/083/084/085/086/
@@ -6830,15 +6889,16 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       }
 
       if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-092') {
-        // Enhanced C-Virus: attach it to the exploring Character, turn them face
+        // Enhanced C-Virus: attach it to the chosen Character, turn them face
         // up (even from Permanently Defeated) and heal Health/Maximum Health to
-        // the printed value. The Character cannot use Weapons from now on.
-        // (The printed "trash cards for +10 Damage" clause remains a documented
-        // approximation — there is no per-Explore trash prompt yet.)
-        const characterDef = state.cardDefs[state.cards[player.characterInstanceId]?.cardId ?? ''];
-        const baseMax = characterDef?.maxHp ?? player.maxHp;
+        // the printed value. That Character cannot use Weapons from now on.
+        const cvirusTarget = state.seats[b4mCvirusTargetSeat] as PlayerState;
+        const characterDef = state.cardDefs[state.cards[cvirusTarget.characterInstanceId]?.cardId ?? ''];
+        const baseMax = characterDef?.maxHp ?? cvirusTarget.maxHp;
         const cvirusInstance = state.cards[revealedInstanceId];
-        const newPlayer: PlayerState = applyNightmareGains({
+        // The exploring seat still completes the Explore normally (the Event
+        // itself is not taken), so rebuild it with this Explore's bookkeeping.
+        const explorerAfterExplore: PlayerState = applyNightmareGains({
           ...player,
           hand: handAfter,
           playArea: playAreaAfter,
@@ -6847,23 +6907,31 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           turnAmmo: turnAmmoAfter,
           turnGold: turnGoldAfter,
           mustExplore: false,
+        });
+        const targetBase = b4mCvirusTargetSeat === seat ? explorerAfterExplore : cvirusTarget;
+        const cvirusPlayer: PlayerState = {
+          ...targetBase,
           hp: baseMax,
           maxHp: baseMax,
           downed: false,
           dead: false,
-          attached: [...player.attached.filter(id => id !== revealedInstanceId), revealedInstanceId],
+          attached: [...targetBase.attached.filter(id => id !== revealedInstanceId), revealedInstanceId],
           b4mCannotUseWeapons: true,
-        });
+        };
         return {
           ...state,
           ...nextBase,
           ...(cvirusInstance === undefined ? {} : {
             cards: {
               ...state.cards,
-              [revealedInstanceId]: { ...cvirusInstance, location: { zone: 'attached', index: player.attached.length, seat } },
+              [revealedInstanceId]: { ...cvirusInstance, location: { zone: 'attached', index: targetBase.attached.length, seat: b4mCvirusTargetSeat } },
             },
           }),
-          seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
+          seats: state.seats.map(s => {
+            if (s.seat === b4mCvirusTargetSeat) return cvirusPlayer;
+            if (s.seat === seat) return explorerAfterExplore;
+            return s;
+          }),
           removed: removedAfter,
           mansionDeck,
           rngState: currentRng,
@@ -8348,6 +8416,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // MA-037CM: the chosen zeroed Weapon lasts for exactly one Explore.
           if (clockFinal.b4mZeroWeaponAsk === undefined && clockFinal.seats[seat]?.b4mZeroWeaponChoice !== undefined) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mZeroWeaponChoice: undefined } : s)) };
+          }
+          // MA-092: the chosen Character lasts for exactly one Explore.
+          if (clockFinal.b4mCvirusAsk === undefined && clockFinal.seats[seat]?.b4mCvirusTargetSeat !== undefined) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mCvirusTargetSeat: undefined } : s)) };
           }
           if (clockFinal.b4mAllocationAsk === undefined && clockFinal.seats[seat]?.b4mAllocationPending === true) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mAllocationPending: undefined } : s)) };
@@ -15947,6 +16019,25 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           b4mZeroWeaponAsk: undefined,
           seats: state.seats.map(x => (x.seat === ask.exploreSeat
             ? { ...x, b4mZeroWeaponChoice: chosenId }
+            : x)),
+        };
+        return applyAction(s, ask.action);
+      }
+
+      if (kind === 'b4mCvirusTarget' && chosenId !== undefined) {
+        // MA-092: record the chosen Character and re-dispatch the parked Explore.
+        const ask = state.b4mCvirusAsk;
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        const targetSeat = Number(chosenId);
+        if (ask === undefined || ask.exploreSeat !== seat || !ask.seats.includes(targetSeat)) {
+          return cleared;
+        }
+        const s: GameState = {
+          ...cleared,
+          prompts: newPrompts.filter(p => p.payload?.kind !== 'b4mCvirusTarget'),
+          b4mCvirusAsk: undefined,
+          seats: state.seats.map(x => (x.seat === ask.exploreSeat
+            ? { ...x, b4mCvirusTargetSeat: targetSeat }
             : x)),
         };
         return applyAction(s, ask.action);

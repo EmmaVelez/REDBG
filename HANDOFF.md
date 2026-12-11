@@ -26,9 +26,16 @@ summons; the remaining per-card and per-Location abilities land next.
   `PlayerState.b4mZeroWeaponChoice`. Bots and previews keep the highest-Damage
   default. The answer is cleared once the Explore resolves (single, multi and
   Mercenary paths).
+- **MA-092 Enhanced C-Virus:** the exploring Player now chooses the Character
+  it attaches to (any seated Character, including a Permanently Defeated one,
+  who is turned face up and healed to the printed maximum). A throwaway preview
+  detects the Event, parks the Explore (`b4mCvirusAsk`) and re-dispatches with
+  `PlayerState.b4mCvirusTargetSeat`; bots keep the exploring seat. Works in
+  both single- and multi-Explore paths.
 - `engine/b4mInfected.test.ts` is now 32 tests (adds single- and multi-Explore
   MA-037CM choice coverage); `engine/backForMore.test.ts` is 36 (shuffled-Round
-  boundary).
+  boundary); `engine/b4mEvents.test.ts` is 22 (adds both MA-092 target-choice
+  paths).
 
 ### Previous pass — Countdown damage + MA-036CM/MA-048/MA-079/MA-082/MA-025JM
 
