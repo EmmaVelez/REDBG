@@ -2487,12 +2487,17 @@ export function recordTargeted(
 
 /**
  * Home market pile for a card: the first market pile that still contains a
- * copy, or the `custom-<id>` pile for costed custom cards. Undefined means
- * the card has no home pile and should be removed instead of orphaned.
+ * copy, or — when that pile has been depleted (no copy anywhere) — the pile
+ * whose setup spec lists the card (`marketPileCardIds`), or the
+ * `custom-<id>` pile for costed custom cards. Undefined means the card has
+ * no home pile and should be removed instead of orphaned.
  */
 function marketPileIdFor(state: GameState, cardId: string): string | undefined {
   for (const pile of Object.values(state.marketPiles)) {
     if (pile.cards.some(id => state.cards[id]?.cardId === cardId)) return pile.pileId;
+  }
+  for (const [pileId, cardIds] of Object.entries(state.marketPileCardIds ?? {})) {
+    if (cardIds.includes(cardId) && state.marketPiles[pileId] !== undefined) return pileId;
   }
   const custom = state.marketPiles[`custom-${cardId}`];
   return custom !== undefined ? custom.pileId : undefined;

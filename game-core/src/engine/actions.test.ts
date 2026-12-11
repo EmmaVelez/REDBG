@@ -1,7 +1,8 @@
 import { applyAction } from './actions';
 import { validateAction } from './validate';
 import { exploreDamage } from './explore';
-import { startTurn } from './game';
+import { setup, startTurn } from './game';
+import { PREMIER_CARDS, FIRST_TIMER_PILES, STANDARD_MANSION_DECK } from '../data/cards';
 import { enumerateLegalActions } from '../ai/enumerate';
 import type { GameState, CardInstance, CardDef, PlayerState } from '../types';
 
@@ -179,6 +180,34 @@ test('Green Herb heal 60', () => {
   // Both the played herb AND the second herb from hand are trashed.
   expect(p0(s2).hand).not.toContain('i2');
   expect(s2.removed).toEqual(['i1', 'i2']);
+});
+
+test('Green Herb returns to the herb pile even when that pile is depleted', () => {
+  const s0 = setup(
+    {
+      seed: 11,
+      players: [
+        { name: 'P', controller: 'human', characterCardId: 'ch-002' },
+        { name: 'Foe', controller: 'human', characterCardId: 'ch-003' },
+      ],
+    },
+    PREMIER_CARDS,
+    FIRST_TIMER_PILES,
+    STANDARD_MANSION_DECK,
+  );
+  // Adopt one pile copy into hand, then deplete every other copy from the
+  // pile list: no pile anywhere still contains a Green Herb.
+  const herbId = s0.marketPiles['herb']!.cards[0]!;
+  const s: GameState = {
+    ...s0,
+    marketPiles: { ...s0.marketPiles, herb: { pileId: 'herb', cards: [] } },
+    seats: s0.seats.map((p, i) => (i === 0 ? { ...p, hand: [...p.hand, herbId], hp: 50 } : p)),
+  };
+  const next = applyAction(s, { type: 'playItem', seat: 0, instanceId: herbId });
+  // The played herb returns to its (empty) home pile instead of being removed.
+  expect(next.marketPiles['herb']!.cards).toEqual([herbId]);
+  expect(next.removed).not.toContain(herbId);
+  expect(next.cards[herbId]?.location).toMatchObject({ zone: 'marketPile', pileId: 'herb' });
 });
 
 test('First Aid Spray', () => {

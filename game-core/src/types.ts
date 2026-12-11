@@ -1914,6 +1914,12 @@ export interface GameState {
   /** Resource Area: fixed piles keyed by pileId (18 in First Timer). */
   readonly marketPiles: Readonly<Record<string, MarketPile>>;
 
+  /** Pile membership recorded at setup (pileId -> card ids in its spec).
+   *  Lets a trashed/played card find its home pile even when that pile is
+   *  currently empty — a contents scan alone loses it. Optional so
+   *  hand-built states keep working via the contents scan alone. */
+  readonly marketPileCardIds?: Readonly<Record<string, readonly string[]>>;
+
   /** Mansion deck, top = index 0 (Infected + tokens + Yellow Herbs). Cards
    *  sent to the bottom are appended to the END of this same list. */
   readonly mansionDeck: readonly string[];

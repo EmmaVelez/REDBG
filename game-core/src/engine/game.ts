@@ -1314,6 +1314,9 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     turnNumber: 1,
     seats: drawnHands,
     marketPiles,
+    // Recorded pile membership so a card whose home pile has been depleted
+    // can still find its way back (see marketPileIdFor).
+    marketPileCardIds: Object.fromEntries(piles.map(p => [p.pileId, [...p.cardIds]])),
     mansionDeck,
     ...(shuffledLocations.length > 0 ? { locationDeck: shuffledLocations } : {}),
     ...(shuffledLocations.length > 0 || usherLocations.length > 0 ? { locations: usherLocations } : {}),
