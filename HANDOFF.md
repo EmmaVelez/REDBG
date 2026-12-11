@@ -18,7 +18,8 @@ summons; the remaining per-card and per-Location abilities land next.
   the picker, bots and server agree.
 - `engine/b4mEvents.test.ts` grew to 31 tests (Reveal → Play Area, X/X use,
   cross-turn retention, removal after use, downed-turn removal, multi-Explore
-  batch). Full game-core **145 files / 2138 tests**, client 22 / **352**, server 9 / **134**,
+  batch). Rebasing over `1abf852` (Green Herb pile return) brings the count to
+  game-core **145 files / 2139 tests**, client 22 / **352**, server 9 / **134**;
   `tsc --noEmit` clean in all three workspaces. The client picker now prices
   the Play-Area Event from its printed profile (`ui.test.tsx` covers the
   X-ammo allocation), so the UI and the engine agree.
