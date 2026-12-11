@@ -39,6 +39,11 @@ function makeGame(id: ScenarioId, players = 2): GameState {
   );
 }
 
+/** Advance past the current seat's turn. */
+function nextTurn(state: GameState, seat: number): GameState {
+  return startTurn(applyAction(state, { type: 'endTurn', seat }));
+}
+
 let seq = 0;
 
 /** Register a fresh card instance and put it on top of the Mansion. */
@@ -284,16 +289,55 @@ describe('Back For More — Mansion Events', () => {
 
     const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
 
-    // The engine's Rounds are anchored to the first seat, so the event marks
-    // the next natural Round rather than bumping mid-cycle.
+    // The event does not bump the Round immediately; it arms the turn whose
+    // start opens the Siege Round.
     expect(out.b4mRound?.number).toBe(round);
     expect(out.b4mSiege).toEqual({
       noMandatoryRound: round + 1,
       buyRound: round + 1,
       exploreRound: round + 2,
       doubleMandatoryRound: round + 2,
+      startRoundTurn: s.turnNumber + 1,
     });
     expect(out.removed).toContain(top.id);
+  });
+
+  test('MA-093 Siege opens the new Round right after the revealing turn', () => {
+    let s = makeGame('b4mLeon1', 2);
+    const round = s.b4mRound?.number ?? 1;
+    const top = putOnTop(s, 'b4m-ma-093');
+    s = top.state;
+    // Reveal on the FIRST seat of the Round: the natural wrap would not fire
+    // until seat 0 comes around again, but the card starts a new Round now.
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const next = startTurn(applyAction(out, { type: 'endTurn', seat: 0 }));
+
+    expect(next.activeSeat).toBe(1);
+    expect(next.b4mRound?.number).toBe(round + 1);
+    expect(next.b4mRound?.startTurnNumber).toBe(next.turnNumber);
+    expect(next.b4mRound?.order?.[0]).toBe(1);
+    expect(next.b4mSiege?.startRoundTurn).toBeUndefined();
+    expect(next.b4mSiege?.buyRound).toBe(round + 1);
+    // The new Round follows the seat that opened it, not the old first seat.
+    const back = startTurn(applyAction(next, { type: 'endTurn', seat: 1 }));
+    expect(back.activeSeat).toBe(0);
+    expect(back.b4mRound?.number).toBe(round + 1);
+  });
+
+  test('MA-093 Siege does not skip a Round when revealed on the last seat', () => {
+    let s = nextTurn(makeGame('b4mLeon1', 2), 0);
+    expect(s.activeSeat).toBe(1);
+    const round = s.b4mRound?.number ?? 1;
+    const top = putOnTop(s, 'b4m-ma-093');
+    s = top.state;
+    const out = applyAction(s, { type: 'explore', seat: 1, weapons: [], exploreCount: 1 });
+    const next = startTurn(applyAction(out, { type: 'endTurn', seat: 1 }));
+
+    // The natural wrap and the forced Siege start coincide: exactly one bump.
+    expect(next.activeSeat).toBe(0);
+    expect(next.b4mRound?.number).toBe(round + 1);
+    expect(next.b4mSiege?.buyRound).toBe(round + 1);
+    expect(next.b4mSiege?.startRoundTurn).toBeUndefined();
   });
 
   test('MA-093 Siege Round grants +1 Buy and waives the mandatory Explore', () => {

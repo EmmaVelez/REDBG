@@ -6,7 +6,24 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-11, final rules refinements)
+### Latest pass (2026-12-11, exact Siege Round start)
+
+- **MA-093 Siege:** the card is printed "At the end of this turn, start a new
+  Round." `b4mApplySiege` now records `startRoundTurn = turnNumber + 1`, and
+  `b4mTurnStart` forces the Round to roll over on that turn even when the
+  reveal happened mid-cycle (the natural wrap only fires on the first seat).
+  The new Round's order is rotated to start at the seat that follows the
+  revealing turn, so every Player still gets exactly one Siege-Round turn and
+  one double-Explore turn. A reveal on the last seat still advances the Round
+  exactly once (natural wrap + forced start coincide).
+- `engine/b4mEvents.test.ts` grew to 25 tests (mid-cycle and last-seat cases).
+  Full game-core **145 files / 2132 tests**, client 22 / **351**, server
+  9 / **134**, `tsc --noEmit` clean in all three.
+- Only **MA-086 Mounted Turret** remains documented-only: its printed Weapon
+  profile is literally `X / X` with no X definition anywhere in the fan set,
+  so it cannot be used as a play-area Weapon without inventing a value.
+
+### Previous pass (2026-12-11, final rules refinements)
 
 - **MA-082 Carla Radames (FINAL BATTLE):** a not-Defeated Final Battle BOSS
   now heals 10 per Corrupted Counter (`-10 x corrupted`, floored at 0) when it

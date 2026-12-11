@@ -2164,13 +2164,16 @@ export interface GameState {
   readonly b4mZombieAttackBonusUntilTurn?: number;
   /** B4M-MA-093 Siege: the Round numbers it modifies. That Round grants +1
    *  Buy and waives the mandatory Explore; the following Round grants +1
-   *  Explore and requires two. (The engine starts it at the next natural
-   *  Round boundary; see b4mApplySiege.) */
+   *  Explore and requires two. `startRoundTurn` is the turn whose start
+   *  begins the Siege Round ("at the end of this turn, start a new Round"),
+   *  so the Round rolls over even when the reveal did not happen on the last
+   *  seat of the current Round. See b4mApplySiege / b4mTurnStart. */
   readonly b4mSiege?: {
     readonly noMandatoryRound: number;
     readonly buyRound: number;
     readonly exploreRound: number;
     readonly doubleMandatoryRound: number;
+    readonly startRoundTurn?: number;
   };
   /** Back For More ASSIST window: an Explore parked awaiting another
    *  Player's `when: 'infectedRevealed'` Assist (B4M p.27). */

@@ -45,7 +45,11 @@ export function b4mTurnStart(state: GameState): GameState {
     ? firstAliveSeat
     : (round.order.find(s => aliveSet.has(s)) ?? firstAliveSeat);
   const wrapped = state.activeSeat === roundFirstSeat && state.turnNumber > round.startTurnNumber;
-  if (wrapped) {
+  // MA-093 Siege is printed "at the end of this turn, start a new Round", so
+  // the turn right after the reveal must open a fresh Round even when the
+  // reveal happened mid-cycle (the natural wrap only fires on the first seat).
+  const forcedSiegeRound = state.b4mSiege?.startRoundTurn === state.turnNumber;
+  if (wrapped || forcedSiegeRound) {
     // MA-006 J'avo Militia (Rifle): the Round after its reveal shuffles the
     // turn order. The seat that is starting this Round stays first so the
     // Round boundary remains well defined; everyone else is shuffled after it.
@@ -75,6 +79,10 @@ export function b4mTurnStart(state: GameState): GameState {
       // least twice" Round; it resets with the Round.
       seats: next.seats.map(s => (s.dead ? s : { ...s, b4mExploredThisRound: 0 })),
     };
+    // A forced Siege Round has now opened; the marker must not fire again.
+    if (forcedSiegeRound && state.b4mSiege !== undefined) {
+      next = { ...next, b4mSiege: { ...state.b4mSiege, startRoundTurn: undefined } };
+    }
     // LO-016 Flooded Caves: one Flood Counter at the start of every Round.
     if (next.b4mActiveLocation?.cardId === 'b4m-lo-016') {
       const loc = next.b4mActiveLocation;
@@ -656,11 +664,12 @@ export function b4mMustExplore(state: GameState, seat: number): boolean {
  *  +1 Buy and waives the mandatory Explore) and the Round after it as the
  *  double-Explore Round.
  *
- *  Approximation: the printed card starts the new Round at the end of the
- *  current turn. The engine's Rounds are anchored to the first living seat,
- *  so the Siege Round begins at the next natural Round boundary instead —
- *  every Player still gets exactly one Siege-Round turn and one double-Explore
- *  turn, without a partial Round freezing some seats out of the effect. */
+ *  The printed card starts the new Round "at the end of this turn", so the
+ *  turn immediately after the reveal is recorded in `startRoundTurn`;
+ *  `b4mTurnStart` uses it to roll the Round over even when the reveal did not
+ *  land on the last seat of the current Round. If the reveal DID land on the
+ *  last seat, the natural wrap and the forced start coincide and the Round
+ *  still advances exactly once. */
 export function b4mApplySiege(state: GameState): GameState {
   const round = state.b4mRound;
   if (round === undefined) return state;
@@ -672,6 +681,7 @@ export function b4mApplySiege(state: GameState): GameState {
       buyRound: siegeRound,
       exploreRound: siegeRound + 1,
       doubleMandatoryRound: siegeRound + 1,
+      startRoundTurn: state.turnNumber + 1,
     },
   };
 }
