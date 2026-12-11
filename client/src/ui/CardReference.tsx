@@ -92,7 +92,7 @@ export function CardReference(): JSX.Element {
               </summary>
               <div className="card-reference-grid">
                 {cards
-                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
                   .map(card => (
                     <div
                       key={card.id}

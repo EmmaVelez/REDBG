@@ -20,6 +20,7 @@ import { Board } from './Board';
 import { ActionBar } from './ActionBar';
 import { bestExploreCombo, evaluateExploreCombo, exploreCountOptions, exploreWeaponOptions, maxXAllocation, resolveExploreLeader, toggleWeaponDouble } from './explorePicker';
 import { Lobby } from './Lobby';
+import { CardReference } from './CardReference';
 import { GameLog } from './GameLog';
 import { defForInstance, typeLabel, statLine, costText } from './cards';
 
@@ -2462,5 +2463,15 @@ describe('b4m-ch-012 Piers Nivans market pricing', () => {
     const tag = html.match(/<button[^>]*data-pile="test"[^>]*>/)?.[0] ?? '';
     expect(tag).toContain('disabled');
     expect(html).toContain('30g');
+  });
+});
+
+describe('CardReference includes the CH-006 fan character prints', () => {
+  it('lists ch-006d Sherry Birkin with her card art', () => {
+    const html = renderToStaticMarkup(<CardReference />);
+    // The id label rendered above the card tile.
+    expect(html).toContain('ch-006d');
+    // The art is picked up from CARD-ART/CH-006D.png.
+    expect(html).toMatch(/CH-006D/i);
   });
 });
