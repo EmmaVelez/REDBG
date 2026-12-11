@@ -122,7 +122,7 @@ import { MERCENARIES_CARDS } from '../data/mercenaries';
 import { CUSTOM_CARDS } from '../data/custom';
 import { PREMIER_CARDS } from '../data/cards';
 import { ammoX10CountInDiscard, saddlerAmmoGrantPerPlayer, shuffleCopyIntoMansion, trashHighestDamageUsedWeapons, tyrantUltimateAbyssRoll } from './customInfected';
-import { attachCounterToSeat, returnCountersToSupply } from './counters';
+import { attachCounterToSeat, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { hasFreePistolTrashAtEnd, mansionAmmoBonusReduction, hasMansionAttachmentEffect, infectedHordeBonus, finalActionBonus, virusMutatesBonus, hasShotgunTwicePerTurn, mazeDamagePenalty, hasSurvivalHorror, hasShortSupplys, applyShortSupplysHeal, rebeccaDiscardGoldBonus, checkWinBase } from './game';
 import { storeroomInvestors, suspendedCeilingInvested, gardenInvested, greenhouseInvested, helipadInvested, exhibitionInPlay, cardXp, addCardXp, removeCardXp, locationInstanceId, gainInfections, diningHallInPlay, entranceHallInvested, elevatorInvested, pileXpCount, removePileXp } from './locations';
 
@@ -1648,6 +1648,10 @@ export function applyAction(state: GameState, action: Action): GameState {
   // LO-019 Tall Oaks - Crypt: resolve the pre-reveal guess once the Explore has
   // actually Revealed its cards.
   if (b4mExploreResolved) final = b4mApplyGuessResult(final, action.seat, b4mRevealedIds);
+  // EX-009 Poison: a Character who dies (flips face-down at 0 Health) returns
+  // its counters to the shared supply. Diffed here, at the wrapper choke
+  // point, so every damage source is covered exactly once.
+  final = returnCountersForNewlyDowned(state, final);
   return final;
 }
 

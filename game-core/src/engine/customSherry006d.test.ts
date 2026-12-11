@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { CUSTOM_CARDS } from '../data/custom';
 import { ALL_CARDS, PREMIER_CARDS, FIRST_TIMER_PILES, STANDARD_MANSION_DECK, cardsForScenario } from '../data/cards';
-import { setup } from './game';
+import { setup, startTurn } from './game';
 import { levelForDecorations } from './characters';
 import { applyAction } from './actions';
 import { validateAction } from './validate';
@@ -233,5 +233,37 @@ describe('ch-006d L2 — gain 1 ammo or item card from the Resource Area', () =>
     expect(Object.keys(weaponPiles).length).toBeGreaterThan(0);
     const s = { ...s0, marketPiles: weaponPiles };
     expect(validateAction(s, { type: 'useCharacterAbility', seat: 0, abilityIndex: ABILITY_INDEX }).ok).toBe(false);
+  });
+});
+
+describe('ch-006d poison (EX-009)', () => {
+  it('lethal poison downs Sherry and returns the counter to the supply', () => {
+    const s0 = seat0(base(), { hp: 5, counters: ['ex-009#1'] });
+    const s: GameState = {
+      ...s0,
+      supply: (s0.supply ?? []).filter(id => id !== 'ex-009#1'),
+    };
+    const next = startTurn(s);
+    expect(next.seats[0]?.hp).toBe(0);
+    expect(next.seats[0]?.downed).toBe(true);
+    // "If the Character dies, return this card": the counter leaves Sherry
+    // when she flips face-down — it must not ride through the revive.
+    expect(next.seats[0]?.counters ?? []).not.toContain('ex-009#1');
+    expect(next.supply).toContain('ex-009#1');
+    // Her turn was consumed by the flip: play has passed to the other seat.
+    expect(next.activeSeat).toBe(1);
+  });
+
+  it('non-lethal poison just deals its 5 Damage and keeps the counter', () => {
+    const s0 = seat0(base(), { hp: 40, counters: ['ex-009#1'] });
+    const s: GameState = {
+      ...s0,
+      supply: (s0.supply ?? []).filter(id => id !== 'ex-009#1'),
+    };
+    const next = startTurn(s);
+    expect(next.seats[0]?.hp).toBe(35);
+    expect(next.seats[0]?.downed).toBe(false);
+    expect(next.seats[0]?.counters).toContain('ex-009#1');
+    expect(next.supply).not.toContain('ex-009#1');
   });
 });

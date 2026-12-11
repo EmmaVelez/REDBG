@@ -389,6 +389,26 @@ describe('EX-009 Poison', () => {
     const next = startTurn(withCounter);
     expect(next.seats[0]?.downed).toBe(true);
     expect(next.seats[0]?.hp).toBe(0);
+    // "If the Character dies, return this card": flipping face-down at 0
+    // Health returns the counter to the shared supply immediately — it does
+    // not ride through the down/revive cycle.
+    expect(next.seats[0]?.counters ?? []).not.toContain('ex-009#1');
+    expect(next.supply).toContain('ex-009#1');
+  });
+
+  it('returns the counter when explore damage downs the Character', () => {
+    const s = game({ hp: 10, maxHp: 80, turnAmmo: 0 });
+    const withCounter: GameState = {
+      ...s,
+      seats: s.seats.map((p, i) => (i === 0 ? { ...p, counters: ['ex-009#1'] } : p)),
+      supply: (s.supply ?? []).filter(id => id !== 'ex-009#1'),
+    };
+    const { state } = setMansionTop(withCounter, ['ma-006']); // Licker: 30 Damage
+    const { state: armed, id: knife } = addCard(state, 0, 'we-004');
+    const next = exploreWith(armed, knife);
+    expect(next.seats[0]?.downed).toBe(true);
+    expect(next.seats[0]?.counters ?? []).not.toContain('ex-009#1');
+    expect(next.supply).toContain('ex-009#1');
   });
 
   it('returns to the shared supply when the Character dies', () => {

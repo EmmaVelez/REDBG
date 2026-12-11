@@ -9,7 +9,7 @@ import { healAtTurnStart, applyInfectionDecreaseDraws, plusBuyBonus, seatAbiliti
 import { b4mCampaignSkillCleanup } from './campaignSkills';
 
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
-import { poisonDamageAtTurnStart, returnCountersToSupply } from './counters';
+import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
@@ -1408,7 +1408,10 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
 export function startTurn(state: GameState): GameState {
   // B4M-CH-004 L2: record the Characters healed by the turn-start recovery
   // (most heals land here), on top of whatever the actions tracked.
-  return applyHealTracking(state, dropEmptyPrompts(startTurnInternal(state)));
+  // EX-009: a lethal poison tick flips the active Character face-down here —
+  // its counters return to the shared supply on that transition.
+  const turned = returnCountersForNewlyDowned(state, startTurnInternal(state));
+  return applyHealTracking(state, dropEmptyPrompts(turned));
 }
 
 function startTurnInternal(state: GameState): GameState {

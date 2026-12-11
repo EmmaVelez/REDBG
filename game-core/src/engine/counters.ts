@@ -61,3 +61,26 @@ export function returnCountersToSupply(state: GameState, seat: number): GameStat
     seats: state.seats.map(s => (s.seat === seat ? { ...s, counters: [] } : s)),
   };
 }
+
+/**
+ * EX-009's printed rider — "If the Character dies, return this card to the
+ * Resource Area" — dies meaning the Character flips face-down at 0 Health
+ * (not only permanent death). Applied as a before/after diff at the
+ * `applyAction` / `startTurn` choke points so EVERY damage source (explore
+ * hits, poison ticks, traps, held windows) returns the counters exactly
+ * once, on the transition itself. A seat already downed has none left, and
+ * a same-action resurrection leaves the diff clean, so both are no-ops.
+ */
+export function returnCountersForNewlyDowned(before: GameState, after: GameState): GameState {
+  let out = after;
+  for (let i = 0; i < after.seats.length; i++) {
+    const b = before.seats[i];
+    const a = after.seats[i];
+    if (b === undefined || a === undefined) continue;
+    const flipped = (!b.downed && a.downed) || (!b.dead && a.dead);
+    if (flipped && (a.counters?.length ?? 0) > 0) {
+      out = returnCountersToSupply(out, a.seat);
+    }
+  }
+  return out;
+}
