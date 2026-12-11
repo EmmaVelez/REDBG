@@ -1528,6 +1528,19 @@ export interface PlayerState {
   /** MA-092 Enhanced C-Virus: the Character the exploring Player chose to
    *  attach it to (consumed by the re-dispatched Explore). */
   readonly b4mCvirusTargetSeat?: number;
+  /** MA-092 Enhanced C-Virus: true while its pre-Explore Trash window is open
+   *  (or its answer is re-dispatching the parked Explore). */
+  readonly b4mCvirusTrashPending?: boolean;
+  /** b4m-ch-001 Jake L1: true while his pre-Explore Gold-discard window is
+   *  open (or its answer is re-dispatching the Explore). */
+  readonly b4mJakeGoldPending?: boolean;
+  /** b4m-ch-023 Carla L1: the Character that takes 10 Damage when the pre-
+   *  defeat removal is accepted. Undefined = not answered yet; -1 = the Player
+   *  chose to leave the normal defeat (so the window does not re-open). */
+  readonly b4mCarlaRemoveTargetSeat?: number;
+  /** b4m-ch-019 Ada L2: true while her pre-Reveal Mansion peek is open (or its
+   *  answer is re-dispatching the parked Explore). */
+  readonly b4mAdaPeekPending?: boolean;
   /** LOC-002 Arklay Laboratory: its "+10 damage per card gained this turn on
    *  the first explore" is armed once the ammo is actually gained. Cleared at
    *  turn start and after the explore that consumes it. */
@@ -1757,6 +1770,14 @@ export interface B4mRevealDirectionAsk {
   readonly action: Extract<Action, { type: 'explore' }>;
 }
 
+/** b4m-ch-019 Ada L2: at full Health, exploring with a Bow parks the Explore
+ *  so she can look at the Mansion's top card and leave it or move it one card
+ *  down before the Reveal. */
+export interface B4mAdaPeekAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+}
+
 export interface B4mAssistAsk {
   /** The seat whose turn / Explore this is (the Assist user must be another). */
   readonly exploreSeat: number;
@@ -1846,6 +1867,35 @@ export interface B4mCvirusAsk {
 /** Transient result of the throwaway preview run that detects MA-092. */
 export interface B4mCvirusPreview {
   readonly seats: readonly number[];
+}
+
+/** MA-092 Enhanced C-Virus: the carrier's pre-Explore Trash window parks the
+ *  Explore until the Trash choice is made (the bonus applies to this Explore). */
+export interface B4mCvirusTrashAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+}
+
+/** b4m-ch-001 Jake L1: before Jake Explores, another Player may discard a
+ *  Gold-icon card for +10 Damage this turn. The Explore parks until the second
+ *  Player answers; the choice repeats on every Jake Explore. */
+export interface B4mJakeGoldAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+}
+
+/** b4m-ch-023 Carla L1: before a defeated Infected resolves its on-defeat
+ *  abilities, Carla chooses to remove it from the game (then deal 10 Damage to
+ *  a Character) or leave the normal defeat. */
+export interface B4mCarlaAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+}
+
+/** Transient result of the throwaway preview run that detects a defeat Carla
+ *  could turn into a removal. Never persisted. */
+export interface B4mCarlaPreview {
+  readonly defeatedIds: readonly string[];
 }
 
 export interface GameState {
@@ -2168,6 +2218,20 @@ export interface GameState {
   /** Transient: the preview run's seat list, read and discarded by the caller.
    *  Never persisted. */
   readonly b4mCvirusPreview?: B4mCvirusPreview;
+  /** MA-092: the carrier's pre-Explore Trash window parks the Explore. */
+  readonly b4mCvirusTrashAsk?: B4mCvirusTrashAsk;
+  /** b4m-ch-001 Jake L1: the pre-Explore Gold-discard window parks the Explore. */
+  readonly b4mJakeGoldAsk?: B4mJakeGoldAsk;
+  /** b4m-ch-019 Ada L2: the pre-Reveal Bow peek parks the Explore. */
+  readonly b4mAdaPeekAsk?: B4mAdaPeekAsk;
+  /** b4m-ch-023 Carla L1: the pre-defeat removal choice parks the Explore. */
+  readonly b4mCarlaAsk?: B4mCarlaAsk;
+  /** Transient: set only on the throwaway preview run so it stops once the
+   *  Explore is known to Defeat an Infected Carla could remove. */
+  readonly b4mCarlaPreviewMode?: boolean;
+  /** Transient: the preview run's defeated ids, read and discarded by the
+   *  caller. Never persisted. */
+  readonly b4mCarlaPreview?: B4mCarlaPreview;
   /** Transient: set only on the throwaway state passed to the preview run of
    *  an Explore, so it stops at the allocation point instead of resolving. */
   readonly b4mAllocationPreviewMode?: boolean;

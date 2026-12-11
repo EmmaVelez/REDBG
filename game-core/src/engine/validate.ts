@@ -900,7 +900,6 @@ export function validateAction(state: GameState, action: Action): ValidationResu
         case 'gainMarketWeaponWithTagDuringTurn':
         case 'gainAmmoOrItemFromResourceArea':
         case 'peekHandDiscardChosenCard':
-        case 'jakeGoldDiscardForDamage':
         case 'fullHpBowBuffAndMansionPeek':
         case 'peekAnyInventoryTopDiscard':
         case 'nameTypeRevealInventoryTopBuy': {
@@ -1088,14 +1087,6 @@ export function validateAction(state: GameState, action: Action): ValidationResu
             const targets = state.seats.filter(s => s.seat !== action.seat && !s.dead && !s.downed && s.hand.length > 0);
             if (targets.length === 0) {
               return { ok: false, reason: 'useCharacterAbility: no other player with cards in hand' };
-            }
-          }
-          if (ability.kind === 'jakeGoldDiscardForDamage') {
-            // b4m-ch-001 Jake L1: another living Player must hold a Gold-icon card.
-            const targets = state.seats.filter(s => s.seat !== action.seat && !s.dead && !s.downed
-              && s.hand.some(id => (state.cardDefs[state.cards[id]?.cardId ?? '']?.bonuses?.gold ?? 0) > 0));
-            if (targets.length === 0) {
-              return { ok: false, reason: 'useCharacterAbility: no other player with a Gold-icon card' };
             }
           }
           if (ability.kind === 'fullHpBowBuffAndMansionPeek' && player.hp < player.maxHp) {

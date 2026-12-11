@@ -100,24 +100,39 @@ const MAGNUM = 'b4m-we-005';
 const JAVO = 'b4m-ma-001';
 
 describe('b4m-ch-001 Jake Muller', () => {
-  it('L1: another Player discards a Gold-icon card so Jake gets +10 Damage', () => {
-    const { state, id: goldId } = addTo(gameFor(['b4m-ch-001', 'b4m-ch-013'], [{ level: 1 }]), 1, 'b4m-am-001', 'hand');
-    expect(validateAction(state, { type: 'useCharacterAbility', seat: 0, abilityIndex: 0 })).toEqual({ ok: true });
-    const chosen = applyAction(state, { type: 'useCharacterAbility', seat: 0, abilityIndex: 0 });
-    const choosePlayer = promptOf(chosen, 'b4mJakeGoldChoosePlayer');
+  it('L1: every Jake Explore offers another Player a Gold-icon discard for +10 Damage', () => {
+    const withGold = addTo(
+      gameFor(['b4m-ch-001', 'b4m-ch-013'], [{ level: 1, turnAmmo: 60, exploresLeft: 2 }]),
+      1,
+      'b4m-am-001',
+      'hand',
+    );
+    const mansion = prependMansion(withGold.state, JAVO);
+    const parked = applyAction(mansion.state, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const choosePlayer = promptOf(parked, 'b4mJakeGoldChoosePlayer');
     expect(choosePlayer).toBeDefined();
     if (choosePlayer === undefined) return;
-    const pickCard = applyAction(chosen, {
+    const pickCard = applyAction(parked, {
       type: 'chooseOption', seat: 0, promptId: choosePlayer.id, option: choosePlayer.options.indexOf('1'),
     });
     const discard = promptOf(pickCard, 'b4mJakeGoldDiscard');
     expect(discard).toBeDefined();
     if (discard === undefined) return;
     const after = applyAction(pickCard, {
-      type: 'chooseOption', seat: 1, promptId: discard.id, option: discard.options.indexOf(goldId),
+      type: 'chooseOption', seat: 1, promptId: discard.id, option: discard.options.indexOf(withGold.id),
     });
-    expect(after.seats[1]?.discard).toContain(goldId);
+    expect(after.seats[1]?.discard).toContain(withGold.id);
     expect(after.seats[0]?.weaponDamageBonusThisTurn).toBe(10);
+
+    // The window repeats on the next Jake Explore.
+    const another = addTo(after, 1, 'b4m-am-001', 'hand');
+    const refreshed: GameState = {
+      ...another.state,
+      seats: another.state.seats.map(p => (p.seat === 0 ? { ...p, exploresLeft: 2 } : p)),
+    };
+    const secondMansion = prependMansion(refreshed, JAVO);
+    const second = applyAction(secondMansion.state, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(promptOf(second, 'b4mJakeGoldChoosePlayer')).toBeDefined();
   });
 
   it('L2: a 0-Ammo Requirement Weapon adds +10 Damage', () => {
@@ -201,15 +216,19 @@ describe('b4m-ch-019 Ada Wong', () => {
     expect(base.maxHp).toBe(60);
   });
 
-  it('L2: at full Health gives Bow Weapons +10 and peeks the Mansion', () => {
-    const base = gameFor(['b4m-ch-019', 'b4m-ch-001'], [{ level: 2, hp: 70, maxHp: 70 }]);
+  it('L2: at full Health gives Bow Weapons +10 and peeks before a Bow Explore reveals', () => {
+    const base = gameFor(['b4m-ch-019', 'b4m-ch-001'], [{ level: 2, hp: 70, maxHp: 70, turnAmmo: 60, exploresLeft: 2 }]);
     const bow = addTo(base, 0, CROSSBOW, 'hand');
     const mansion = prependMansion(bow.state, JAVO);
     expect(validateAction(mansion.state, { type: 'useCharacterAbility', seat: 0, abilityIndex: 1 })).toEqual({ ok: true });
     const after = applyAction(mansion.state, { type: 'useCharacterAbility', seat: 0, abilityIndex: 1 });
     expect(after.seats[0]?.weaponDamageBonusById?.[bow.id]).toBe(10);
-    const peek = promptOf(after, 'b4mAdaMansionReorder');
-    expect(peek).toBeDefined();
+    // The manual ability only adds the damage buff; the peek happens during a
+    // Bow Explore, before the Reveal.
+    expect(promptOf(after, 'b4mAdaMansionReorder')).toBeUndefined();
+    const exploring = applyAction(after, { type: 'explore', seat: 0, weapons: [bow.id], exploreCount: 1 });
+    expect(exploring.b4mAdaPeekAsk).toBeDefined();
+    expect(promptOf(exploring, 'b4mAdaMansionReorder')).toBeDefined();
   });
 
   it('L2 is not usable below full Health', () => {
@@ -284,6 +303,26 @@ describe('b4m-ch-022 Agent', () => {
       .toBe(baseCost);
   });
 
+  it('L1: reaching Level 1 from an Explore prompts the card type immediately', () => {
+    let base = gameFor(['b4m-ch-022', 'b4m-ch-001'], [{ level: 0, decorations: 0, turnAmmo: 60, exploresLeft: 2 }]);
+    const weapon = addTo(base, 0, MAGNUM, 'hand');
+    base = weapon.state;
+    const mansion = prependMansion(base, JAVO);
+    const after = applyAction(mansion.state, { type: 'explore', seat: 0, weapons: [weapon.id], exploreCount: 1 });
+    expect(after.seats[0]?.level).toBe(1);
+    expect(promptOf(after, 'agentChooseCardType')).toBeDefined();
+  });
+
+  it('L2: reaching Level 2 from an Explore prompts the Weapon type immediately', () => {
+    let base = gameFor(['b4m-ch-022', 'b4m-ch-001'], [{ level: 1, decorations: 1, turnAmmo: 60, exploresLeft: 2 }]);
+    const weapon = addTo(base, 0, MAGNUM, 'hand');
+    base = weapon.state;
+    const mansion = prependMansion(base, JAVO);
+    const after = applyAction(mansion.state, { type: 'explore', seat: 0, weapons: [weapon.id], exploreCount: 1 });
+    expect(after.seats[0]?.level).toBe(2);
+    expect(promptOf(after, 'agentChooseWeaponType')).toBeDefined();
+  });
+
   it('L2: a Knife plus the chosen Weapon type adds +10 Damage', () => {
     const base = gameFor(['b4m-ch-022', 'b4m-ch-001'], [{ level: 2, agentWeaponType: 'handgun' }]);
     const knife = addTo(base, 0, KNIFE, 'hand');
@@ -308,5 +347,22 @@ describe('b4m-ch-023 Carla Radames', () => {
     });
     expect(removed.removed).toContain(mansion.id);
     expect(removed.seats[1]?.hp).toBe(hpBefore - 10);
+  });
+
+  it('L1: choosing Leave it keeps the normal defeat and does not ask twice', () => {
+    let base = gameFor(['b4m-ch-023', 'b4m-ch-001'], [{ level: 1, turnAmmo: 60, exploresLeft: 2 }]);
+    const weapon = addTo(base, 0, MAGNUM, 'hand');
+    base = weapon.state;
+    const mansion = prependMansion(base, JAVO);
+    const parked = applyAction(mansion.state, { type: 'explore', seat: 0, weapons: [weapon.id], exploreCount: 1 });
+    const prompt = promptOf(parked, 'b4mCarlaRemove');
+    expect(prompt).toBeDefined();
+    if (prompt === undefined) return;
+    const after = applyAction(parked, {
+      type: 'chooseOption', seat: 0, promptId: prompt.id, option: prompt.options.indexOf('Leave it'),
+    });
+    expect(after.removed).not.toContain(mansion.id);
+    expect(after.seats[0]?.attached).toContain(mansion.id);
+    expect(after.prompts.some(p => p.payload?.kind === 'b4mCarlaRemove')).toBe(false);
   });
 });

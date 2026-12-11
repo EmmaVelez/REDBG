@@ -125,16 +125,8 @@ export function b4mTurnStart(state: GameState): GameState {
     };
   }
 
-  // MA-092 Enhanced C-Virus: the Character carrying the Event may Trash cards
-  // from Hand or Play Area for +10 Damage each this turn. Raised at the start
-  // of that Player's turn (timing approximation: the printed trigger is the
-  // Character's Explore, and the bonus is "during this turn"). Any unanswered
-  // offer from the previous turn is dropped first so the option list is fresh.
-  if (next.prompts.some(p => p.payload?.kind === 'b4mCvirusTrash')) {
-    next = { ...next, prompts: next.prompts.filter(p => p.payload?.kind !== 'b4mCvirusTrash') };
-  }
-  const cvirus = b4mCvirusTrashPrompt(next, next.activeSeat);
-  if (cvirus !== undefined) next = { ...next, prompts: [...next.prompts, cvirus] };
+  // MA-092 Enhanced C-Virus is offered by the Explore flow itself, right
+  // before the carrier battles (carrier-only, once per Explore).
 
   return next;
 }
@@ -943,7 +935,8 @@ export function b4mCountdownReturnCounters(entry: B4mCountdownEntry): number | u
 /**
  * Resolve the Countdown cards that joined a battle. Defeated entries are
  * removed; a not-Defeated Final Battle BOSS goes back into the Countdown Area
- * instead of the Mansion with its printed Time Counters.
+ * instead of the Mansion with its printed Time Counters and its marked Damage
+ * (MA-082 additionally Heals its Corrupted-Counter amount).
  */
 export function b4mResolveCountdownLeavers(
   state: GameState,
@@ -960,11 +953,20 @@ export function b4mResolveCountdownLeavers(
     const counters = b4mCountdownReturnCounters(entry);
     if (counters === undefined) continue;
     keep.add(entry.instanceId);
+    // Marked Damage persists on a BOSS that was not Defeated. MA-082 Carla
+    // Radames then Heals 10 for each Corrupted Counter on LO-024, which removes
+    // that much marked Damage (only relevant now that damage persists).
+    const corrupted = next.b4mActiveLocation?.cardId === 'b4m-lo-024'
+      ? (next.b4mActiveLocation.counters.corrupted ?? 0)
+      : 0;
+    const damage = entry.cardId === 'b4m-ma-082'
+      ? Math.max(0, entry.damage - 10 * corrupted)
+      : entry.damage;
     next = {
       ...next,
       b4mCountdown: (next.b4mCountdown ?? []).map(e => (
         e.instanceId === entry.instanceId
-          ? { ...e, timeCounters: counters, damage: 0, revealed: false, returnCounters: counters }
+          ? { ...e, timeCounters: counters, damage, revealed: false, returnCounters: counters }
           : e
       )),
     };

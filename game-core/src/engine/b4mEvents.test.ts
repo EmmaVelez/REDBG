@@ -556,26 +556,28 @@ describe('Back For More — Mansion Events', () => {
     expect(after.activeSeat).not.toBe(0);
   });
 
-  test('MA-092 Enhanced C-Virus offers a start-of-turn Trash-for-Damage window', () => {
-    let s = makeGame('b4mLeon1');
+  test('MA-092 Enhanced C-Virus opens a Trash-for-Damage window before the carrier Explores', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
     seq += 1;
     const evId = `b4m-ma-092#cv${seq}`;
     s = {
       ...s,
       cards: { ...s.cards, [evId]: { instanceId: evId, cardId: 'b4m-ma-092', location: { zone: 'attached', index: 0, seat: 0 } } },
       seats: s.seats.map(x => (x.seat === 0
-        ? { ...x, attached: [...x.attached, evId], b4mCannotUseWeapons: true }
-        : x)),
+        ? { ...x, attached: [...x.attached, evId], b4mCannotUseWeapons: true, exploresLeft: 2 }
+        // Clear other hands so Jake L1's separate pre-Explore window stays shut.
+        : { ...x, hand: [] })),
     };
-    const started = startTurn({ ...s, activeSeat: 0 });
-    const prompt = started.prompts.find(p => p.payload?.kind === 'b4mCvirusTrash');
+    const before = s.seats[0]!.weaponDamageBonusThisTurn;
+    const parked = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(parked.b4mCvirusTrashAsk).toBeDefined();
+    const prompt = parked.prompts.find(p => p.payload?.kind === 'b4mCvirusTrash');
     expect(prompt).toBeDefined();
     expect(prompt!.options[0]).toBe('Skip');
     expect(prompt!.options.length).toBeGreaterThan(1);
 
     const card = prompt!.options[1]!;
-    const before = started.seats[0]!.weaponDamageBonusThisTurn;
-    const after = applyAction(started, {
+    const after = applyAction(parked, {
       type: 'chooseOption',
       seat: 0,
       promptId: prompt!.id,
@@ -596,5 +598,25 @@ describe('Back For More — Mansion Events', () => {
       expect(skipped.prompts.some(p => p.payload?.kind === 'b4mCvirusTrash')).toBe(false);
       expect(skipped.removed).toEqual(after.removed);
     }
+  });
+
+  test('MA-092 Enhanced C-Virus window is carrier-only', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
+    seq += 1;
+    const evId = `b4m-ma-092#cvo${seq}`;
+    s = {
+      ...s,
+      cards: { ...s.cards, [evId]: { instanceId: evId, cardId: 'b4m-ma-092', location: { zone: 'attached', index: 0, seat: 0 } } },
+      activeSeat: 1,
+      seats: s.seats.map(x => (x.seat === 0
+        ? { ...x, attached: [...x.attached, evId], b4mCannotUseWeapons: true }
+        : x.seat === 1
+          ? { ...x, exploresLeft: 2, hand: [] }
+          : { ...x, hand: [] })),
+    };
+    // Seat 1 explores; the Event is attached to seat 0, so no window.
+    const after = applyAction(s, { type: 'explore', seat: 1, weapons: [], exploreCount: 1 });
+    expect(after.b4mCvirusTrashAsk).toBeUndefined();
+    expect(after.prompts.some(p => p.payload?.kind === 'b4mCvirusTrash')).toBe(false);
   });
 });

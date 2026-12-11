@@ -1398,6 +1398,10 @@ export function applyAction(state: GameState, action: Action): GameState {
       || internal.b4mAllocationAsk !== undefined
       || internal.b4mZeroWeaponAsk !== undefined
       || internal.b4mCvirusAsk !== undefined
+      || internal.b4mCvirusTrashAsk !== undefined
+      || internal.b4mJakeGoldAsk !== undefined
+      || internal.b4mAdaPeekAsk !== undefined
+      || internal.b4mCarlaAsk !== undefined
       || internal.b4mRevealDirectionAsk !== undefined
       || internal.b4mGuessAsk !== undefined
       || internal.b4mExplosiveAsk !== undefined
@@ -1619,6 +1623,10 @@ export function applyAction(state: GameState, action: Action): GameState {
     && final.b4mAllocationAsk === undefined
     && final.b4mZeroWeaponAsk === undefined
     && final.b4mCvirusAsk === undefined
+    && final.b4mCvirusTrashAsk === undefined
+    && final.b4mJakeGoldAsk === undefined
+    && final.b4mAdaPeekAsk === undefined
+    && final.b4mCarlaAsk === undefined
     && final.b4mExplosiveAsk === undefined
     && final.b4mGuessAsk === undefined
     && final.b4mFlashGrenadeAsk === undefined
@@ -1773,6 +1781,10 @@ function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Actio
     || next.b4mAllocationAsk !== undefined
     || next.b4mZeroWeaponAsk !== undefined
     || next.b4mCvirusAsk !== undefined
+    || next.b4mCvirusTrashAsk !== undefined
+    || next.b4mJakeGoldAsk !== undefined
+    || next.b4mAdaPeekAsk !== undefined
+    || next.b4mCarlaAsk !== undefined
     || next.b4mExplosiveAsk !== undefined
     || next.b4mGuessAsk !== undefined
     || next.b4mFlashGrenadeAsk !== undefined
@@ -3657,6 +3669,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // Clock mode: Locations that enter play during this Explore; their
           // On Reveal effects are applied to the FINAL state below.
           const clockRevealed: string[] = [];
+          // Throwaway preview runs exist to detect one specific reveal; they
+          // must never park the Explore on an interactive pre-battle window.
+          const b4mPreviewRun = state.b4mZeroWeaponPreviewMode === true
+            || state.b4mCvirusPreviewMode === true
+            || state.b4mAllocationPreviewMode === true
+            || state.b4mCarlaPreviewMode === true;
           // MA-037CM Napad (CM): "lower the Damage of 1 Weapon the Exploring Character
           // is using to 0 during this turn." A human with 2+ used Weapons gets a
           // real choice: a throwaway preview run detects the Reveal, and the
@@ -3718,6 +3736,33 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   options: preview.seats.map(s => String(s)),
                   payload: { kind: 'b4mCvirusTarget' },
                 }],
+              };
+            }
+          }
+          // MA-092 Enhanced C-Virus: the Character carrying the Event may Trash
+          // cards from Hand or Play Area for +10 Damage each when it Explores.
+          // The Explore is parked before anything is spent; the answer handler
+          // re-offers while cards remain and then re-dispatches the Explore with
+          // the accumulated bonus. Carrier-only: another seat exploring does not
+          // open the window.
+          if (
+            (state.b4mRound !== undefined || state.b4mMercenary !== undefined)
+            && !b4mPreviewRun
+            && state.b4mCvirusTrashAsk === undefined
+            && state.seats[seat]?.b4mCvirusTrashPending !== true
+            && state.seats[seat]?.attached.some(id => state.cards[id]?.cardId === 'b4m-ma-092')
+          ) {
+            const cvirusTrash = b4mCvirusTrashPrompt(state, seat);
+            if (cvirusTrash !== undefined) {
+              nextBase.log = nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+                ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+                : entry);
+              return {
+                ...state,
+                ...nextBase,
+                b4mCvirusTrashAsk: { exploreSeat: seat, action },
+                seats: state.seats.map(x => (x.seat === seat ? { ...x, b4mCvirusTrashPending: true } : x)),
+                prompts: [...state.prompts, cvirusTrash],
               };
             }
           }
@@ -4070,6 +4115,76 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // a partner-led explore uses the Partner's (level derived from the
           // Main character's Decorations), not the Main character's.
           const abilities = leaderAbilities(state, seat, exploreLeader);
+          // b4m-ch-001 Jake L1: "Before you Explore, 1 other Player can Discard
+          // a card in their hand with a Gold Bonus Icon. In that case, Jake does
+          // +10 Damage this turn." The window repeats on EVERY Jake Explore and
+          // is optional; the chosen Player answers with their own prompt (hidden
+          // hands stay hidden) and a re-dispatch then runs the battle with the
+          // accumulated bonus.
+          if (
+            state.b4mJakeGoldAsk === undefined
+            && !b4mPreviewRun
+            && player.b4mJakeGoldPending !== true
+            && abilities.some(a => a.kind === 'jakeGoldDiscardForDamage')
+          ) {
+            const goldIcon = (id: string): boolean => (cardDef(state, id)?.bonuses?.gold ?? 0) > 0;
+            const seatsWithGold = state.seats.filter(s => s.seat !== seat && !s.dead && !s.downed
+              && s.hand.some(goldIcon));
+            if (seatsWithGold.length > 0) {
+              const jakeAbility = abilities.find(a => a.kind === 'jakeGoldDiscardForDamage');
+              nextBase.log = nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+                ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+                : entry);
+              return {
+                ...state,
+                ...nextBase,
+                b4mJakeGoldAsk: { exploreSeat: seat, action },
+                seats: state.seats.map(x => (x.seat === seat ? { ...x, b4mJakeGoldPending: true } : x)),
+                prompts: [...state.prompts, {
+                  id: `jake-gold-choose-${seat}-v${state.version}`,
+                  seat,
+                  text: 'Jake: choose a Player who may discard a Gold-icon card for +10 Damage this turn.',
+                  options: [...seatsWithGold.map(s => String(s.seat)), 'Decline'],
+                  payload: { kind: 'b4mJakeGoldChoosePlayer', amount: String(jakeAbility?.kind === 'jakeGoldDiscardForDamage' ? jakeAbility.amount : 10) },
+                }],
+              };
+            }
+          }
+          // b4m-ch-019 Ada L2: "During your turn, if Ada is at full Health, you
+          // can give Bow Weapons +10 Damage and 'When you Explore, look at the
+          // top card of the Mansion, then put it back or 1 card from the top'."
+          // The peek fires before the Reveal, only when Ada is the leader, is at
+          // full Health and is using a Bow.
+          if (
+            state.b4mAdaPeekAsk === undefined
+            && !b4mPreviewRun
+            && player.b4mAdaPeekPending !== true
+            && exploreLeader === 'main'
+            && player.hp >= player.maxHp
+            && abilities.some(a => a.kind === 'fullHpBowBuffAndMansionPeek')
+            && weapons.some(id => cardDef(state, id)?.weaponType === 'bow')
+            && state.mansionDeck.length > 0
+          ) {
+            const topId = state.mansionDeck[0];
+            const topDef = topId === undefined ? undefined : cardDef(state, topId);
+            recordCardReveals(topId === undefined ? [] : [{ instanceId: topId, pile: 'mansion' }]);
+            nextBase.log = nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+              ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+              : entry);
+            return {
+              ...state,
+              ...nextBase,
+              b4mAdaPeekAsk: { exploreSeat: seat, action },
+              seats: state.seats.map(x => (x.seat === seat ? { ...x, b4mAdaPeekPending: true } : x)),
+              prompts: [...state.prompts, {
+                id: `ada-peek-${seat}-v${state.version}`,
+                seat,
+                text: `Ada peeks at the Mansion: ${topDef?.name ?? 'an unknown card'} (${topDef?.hp ?? '?'} HP). Put it back or move it one card down?`,
+                options: state.mansionDeck.length > 1 ? ['Put it back', 'Move it one card down'] : ['Put it back'],
+                payload: { kind: 'b4mAdaMansionReorder' },
+              }],
+            };
+          }
           // cu-004 Ashley Graham L1: "If Ashley explores during this turn,
           // reveal one card from the Mansion deck. If it is an Infected, she
           // may receive 10 damage and put that Infected at the bottom of the
@@ -4185,6 +4300,42 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   text: `Jim Chapman: flip a coin? Heads — this weapon deals double Damage this turn. Tails — Jim takes ${jim.amount} Damage.`,
                   options: ['Flip the coin', 'Decline'],
                   payload: { kind: 'exploreChoice', choice: 'jimCoinFlip', instanceId: soleWeapon, amount: String(jim.amount) },
+                }],
+              };
+            }
+          }
+          // b4m-ch-023 Carla L1: "when Carla would Defeat an Infected, you can remove
+          // it from the game instead (none of its Abilities activate). In that
+          // case, deal 10 Damage to any Character." A throwaway preview run
+          // detects whether this Explore would actually Defeat an Infected; the
+          // real Explore then parks BEFORE the defeat resolves so the choice is
+          // known when the on-defeat effects would fire.
+          if (
+            (state.b4mRound !== undefined || state.b4mMercenary !== undefined)
+            && state.b4mCarlaAsk === undefined
+            && !b4mPreviewRun
+            && state.seats[seat]?.b4mCarlaRemoveTargetSeat === undefined
+            && state.seats[seat]?.controller !== 'bot'
+            && abilities.some(a => a.kind === 'removeDefeatedInfectedFromGameForDamage')
+          ) {
+            const previewState = applyActionInternal({ ...state, b4mCarlaPreviewMode: true }, action);
+            const preview = previewState.b4mCarlaPreview;
+            if (preview !== undefined) {
+              const carlaAbility = abilities.find(a => a.kind === 'removeDefeatedInfectedFromGameForDamage');
+              const amount = carlaAbility?.kind === 'removeDefeatedInfectedFromGameForDamage' ? carlaAbility.amount : 10;
+              nextBase.log = nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+                ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+                : entry);
+              return {
+                ...state,
+                ...nextBase,
+                b4mCarlaAsk: { exploreSeat: seat, action },
+                prompts: [...state.prompts, {
+                  id: `b4m-carla-${seat}-v${state.version}`,
+                  seat,
+                  text: `Carla: remove the defeated Infected from the game instead (none of its Abilities activate) and deal ${amount} Damage to a Character?`,
+                  options: ['Leave it', ...state.seats.filter(s => !s.dead).map(s => String(s.seat))],
+                  payload: { kind: 'b4mCarlaRemove', amount: String(amount) },
                 }],
               };
             }
@@ -5586,9 +5737,15 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // b4m-ch-014 Leon L2: once-per-round Infected Damage reduction paid with
         // 10 self-Damage. Also a CHOICE (queued below).
         const leonL2Reduction = leaderInfectedSelfDamageReduction(state, seat, abilities);
+        // b4m-ch-023 Carla L1: a pre-defeat choice may remove the defeated
+        // Infected from the game instead; none of its Abilities then activate.
+        // Declared out here because the removal is applied to the final result.
+        const carlaAbilityMulti = abilities.find(a => a.kind === 'removeDefeatedInfectedFromGameForDamage');
+        const carlaRemoveSeatMulti = (state.seats[seat] as PlayerState)?.b4mCarlaRemoveTargetSeat;
+        const carlaRemoveMulti = carlaAbilityMulti !== undefined && carlaRemoveSeatMulti !== undefined && carlaRemoveSeatMulti >= 0;
         if (defeated || defeatedEntries.length > 0) {
           for (const { id, def } of defeatedEntries) {
-            if (!negatedIds.has(id)) {
+            if (!carlaRemoveMulti && !negatedIds.has(id)) {
               for (const e of def.infectedEffects ?? []) {
                 if (e.kind === 'onDefeatInfectionIncrease') {
                   drawInfectionsFor(infectedEffectSeat(), e.amount);
@@ -5598,7 +5755,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             }
             // Barry Burton: chain-defeat lower-HP Infected from the Mansion top.
             const barryAbility = abilities.find(a => a.kind === 'onDefeatChainLowerHp');
-            if (barryAbility !== undefined && barryAbility.kind === 'onDefeatChainLowerHp' &&
+            if (!carlaRemoveMulti && barryAbility !== undefined && barryAbility.kind === 'onDefeatChainLowerHp' &&
                 (def.hp ?? 0) <= barryAbility.hpThreshold) {
               let lastHp = def.hp ?? 0;
               while (mDeck.length > 0) {
@@ -5614,7 +5771,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             }
             // MA-036 Reaper: trash the highest-cost card attached to the partner
             // unless this Infected was defeated with exact damage.
-            if (def.infectedEffects?.some(e => e.kind === 'trashHighestCostAttachedOnPartnerIfNotExactDefeat')) {
+            if (!carlaRemoveMulti && def.infectedEffects?.some(e => e.kind === 'trashHighestCostAttachedOnPartnerIfNotExactDefeat')) {
               const exactDefeat = multi.effectiveDamage === multi.combinedHp;
               if (!exactDefeat) {
                 const attached = [...partnerAttached];
@@ -5639,7 +5796,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // the LIVE attached list: a reveal effect (MA-082) may have stripped
           // trophies off the exploring Character before this point.
           const attachedAfterReveal = (state.seats[seat] as PlayerState).attached;
-          const allAttached = [...attachedAfterReveal, ...defeatedIds, ...chainAttachedIds];
+          const allAttached = carlaRemoveMulti
+            ? [...attachedAfterReveal]
+            : [...attachedAfterReveal, ...defeatedIds, ...chainAttachedIds];
           decorations = player.decorations
             + decorationDelta(state, player.attached, allAttached)
             // JM-001 Jake Muller L2: +amount for each high-Health Infected he
@@ -5667,8 +5826,8 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           xp = (player.xp ?? 0) + 1 + maximizerXp + virusXpBonus;
           // On-defeat "may" prompts, one set per defeated Infected.
           for (const { id } of defeatedEntries) {
-            const hasSkip = !negatedIds.has(id) && (cardDef(state, id)?.infectedEffects?.some(e => e.kind === 'skipNextTurnOfAPlayerOnDefeat') ?? false);
-            const hasNoActions = !negatedIds.has(id) && (cardDef(state, id)?.infectedEffects?.some(e => e.kind === 'noActionsNextTurnOfAPlayerOnDefeat') ?? false);
+            const hasSkip = !carlaRemoveMulti && !negatedIds.has(id) && (cardDef(state, id)?.infectedEffects?.some(e => e.kind === 'skipNextTurnOfAPlayerOnDefeat') ?? false);
+            const hasNoActions = !carlaRemoveMulti && !negatedIds.has(id) && (cardDef(state, id)?.infectedEffects?.some(e => e.kind === 'noActionsNextTurnOfAPlayerOnDefeat') ?? false);
             if (hasSkip || hasNoActions) {
               outcomePrompts.push({
                 id: `p${state.prompts.length + outcomePrompts.length + 1}`,
@@ -5719,24 +5878,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               payload: { kind: 'leonTrashForGain' },
             });
           }
-          // b4m-ch-023 Carla L1: remove the defeated Infected from the game
-          // instead of taking trophies, then deal 10 Damage to a Character.
-          const carlaAbility = abilities.find(a => a.kind === 'removeDefeatedInfectedFromGameForDamage');
-          if (carlaAbility !== undefined && carlaAbility.kind === 'removeDefeatedInfectedFromGameForDamage'
-              && defeatedIds.length + chainAttachedIds.length > 0) {
-            outcomePrompts.push({
-              id: `p${state.prompts.length + outcomePrompts.length + 1}`,
-              seat,
-              text: `Carla: remove the defeated Infected from the game instead and deal ${carlaAbility.amount} Damage to a Character?`,
-              options: ['Leave it', ...state.seats.filter(s => !s.dead).map(s => String(s.seat))],
-              payload: {
-                kind: 'b4mCarlaRemove',
-                instanceIds: [...defeatedIds, ...chainAttachedIds].join(','),
-                amount: String(carlaAbility.amount),
-              },
-            });
-          }
-          if (defeatedEntries.some(({ id, def }) => !negatedIds.has(id) && def.infectedEffects?.some(e => e.kind === 'mustExploreNextTurnOnDefeat'))) {
+          // b4m-ch-023 Carla L1 resolves through the pre-defeat pause
+          // (`b4mCarlaAsk`) before the on-defeat prompts; no post-defeat Carla
+          // prompt is queued.
+          if (!carlaRemoveMulti && defeatedEntries.some(({ id, def }) => !negatedIds.has(id) && def.infectedEffects?.some(e => e.kind === 'mustExploreNextTurnOnDefeat'))) {
             outcomePrompts.push({
               id: `p${state.prompts.length + outcomePrompts.length + 1}`,
               seat,
@@ -5745,6 +5890,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               payload: { kind: 'cephaloChoosePlayer' },
             });
           }
+        }
+        // Carla preview: the defeat is known now, before any on-defeat state
+        // landed. The caller parks the real Explore for her removal choice.
+        if (state.b4mCarlaPreviewMode === true
+          && defeatedIds.length + chainAttachedIds.length > 0
+          && abilities.some(a => a.kind === 'removeDefeatedInfectedFromGameForDamage')) {
+          return { ...state, b4mCarlaPreview: { defeatedIds: [...defeatedIds, ...chainAttachedIds] } };
         }
         let b4mDamageLanded = false;
         if (undefeatedEntries.length > 0) {
@@ -6046,6 +6198,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           mansionDeck: mDeck,
         };
         const defeatFxPrompts: Prompt[] = [];
+        // b4m-ch-023 Carla L1: removed Infected never resolve their on-defeat
+        // effects (none of their Abilities activate).
+        const carlaRemovedSet = carlaRemoveMulti
+          ? new Set<string>([...defeatedIds, ...chainAttachedIds])
+          : new Set<string>();
         // B4M-CH-008 Chris L2: offer the "put it on top" choice for the recorded
         // survivor (only if it actually reached the Mansion deck).
         if (chrisL2Candidate !== undefined && mDeck.includes(chrisL2Candidate)) {
@@ -6059,7 +6216,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         }
         for (const { id, def } of infectedEntries) {
           const ctx = { seat, revealedInstanceId: id, revealedDef: def, weapons, handAfter, attachedInfectedCount: player.attached.length, characterXp: player.xp ?? 0 };
-          if (defeated) {
+          if (defeated && !carlaRemovedSet.has(id)) {
             // B4M-WE-008 Assault Rifle FST: the first time this seat Defeats
             // an Infected this turn while using it, +amount Gold this turn.
             const goldFx = weapons.reduce((sum, wid) => {
@@ -6086,7 +6243,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             defeatFxPrompts.push(...rn.prompts);
             // Custom card line: CI-009 shuffles a fresh copy of the named Ooze
             // into the Mansion when it is defeated.
-            if (!negatedIds.has(id)) {
+            if (!carlaRemovedSet.has(id) && !negatedIds.has(id)) {
               for (const e of def.infectedEffects ?? []) {
                 if (e.kind === 'onDefeatShuffleCardIntoMansion') {
                   fxState = shuffleCopyIntoMansion(fxState, e.cardId);
@@ -6289,6 +6446,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           || out.b4mAllocationAsk !== undefined
           || out.b4mZeroWeaponAsk !== undefined
           || out.b4mCvirusAsk !== undefined
+          || out.b4mCvirusTrashAsk !== undefined
+          || out.b4mJakeGoldAsk !== undefined
+          || out.b4mAdaPeekAsk !== undefined
+          || out.b4mCarlaAsk !== undefined
           || out.b4mExplosiveAsk !== undefined
           || out.b4mGuessAsk !== undefined
           || out.b4mFlashGrenadeAsk !== undefined
@@ -6309,10 +6470,44 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (out.seats[seat]?.b4mCvirusTargetSeat !== undefined) {
             out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mCvirusTargetSeat: undefined } : s)) };
           }
+          if (out.seats[seat]?.b4mCvirusTrashPending === true) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mCvirusTrashPending: undefined } : s)) };
+          }
+          if (out.seats[seat]?.b4mJakeGoldPending === true) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mJakeGoldPending: undefined } : s)) };
+          }
+          if (out.seats[seat]?.b4mAdaPeekPending === true) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mAdaPeekPending: undefined } : s)) };
+          }
+          if (out.seats[seat]?.b4mCarlaRemoveTargetSeat !== undefined) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mCarlaRemoveTargetSeat: undefined } : s)) };
+          }
         }
         // B4M-CH-007 Chris L1's once-per-round -10 / Ammo x10 is a CHOICE now:
         // offered at the damage site and settled by the `chrisL1DamageReduction`
         // resolver (which consumes the round latch and pays the Ammo).
+        // b4m-ch-023 Carla L1: remove every Infected the pre-defeat choice covered
+        // from the game (never attached as trophies) and deal her Damage.
+        if (carlaRemoveMulti && carlaRemoveSeatMulti !== undefined && carlaAbilityMulti !== undefined) {
+          const ids = [...defeatedIds, ...chainAttachedIds];
+          const cards = { ...out.cards };
+          for (const id of ids) {
+            if (cards[id] !== undefined) {
+              cards[id] = { ...cards[id]!, location: { zone: 'removed', index: 0, seat } };
+            }
+          }
+          out = {
+            ...out,
+            cards,
+            removed: [...out.removed.filter(id => !ids.includes(id)), ...ids],
+          };
+          out = settleHeldDamageLoss(
+            out,
+            carlaRemoveSeatMulti,
+            carlaAbilityMulti.kind === 'removeDefeatedInfectedFromGameForDamage' ? carlaAbilityMulti.amount : 10,
+            false,
+          );
+        }
         return out;
       }
 
@@ -7629,6 +7824,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         };
       }
 
+      // Carla preview: this Explore will Defeat the Infected. Stop before any
+      // on-defeat ability resolves so the caller can offer the removal choice.
+      if (state.b4mCarlaPreviewMode === true
+        && outcome.kind === 'defeated'
+        && abilities.some(a => a.kind === 'removeDefeatedInfectedFromGameForDamage')) {
+        return { ...state, b4mCarlaPreview: { defeatedIds: [revealedInstanceId] } };
+      }
+
       // Outbreak: infected-card effects. Reveal effects fire as soon as the
       // Infected is revealed; the rest depend on the combat outcome.
       const infectionBySeat = new Map<number, string[]>();
@@ -7703,11 +7906,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         }
       }
       if (outcome.kind === 'defeated') {
+        // b4m-ch-023 Carla L1: a pre-defeat choice may have opted to remove the
+        // Infected from the game instead. In that case none of its on-defeat
+        // Abilities activate and it never becomes a trophy.
+        const carlaAbility = abilities.find(a => a.kind === 'removeDefeatedInfectedFromGameForDamage');
+        const carlaRemoveSeat = (state.seats[seat] as PlayerState)?.b4mCarlaRemoveTargetSeat;
+        const carlaRemove = carlaAbility !== undefined && carlaRemoveSeat !== undefined && carlaRemoveSeat >= 0;
+        const carlaRemovedIds = carlaRemove ? [revealedInstanceId] : [];
         // Outbreak: on-defeat infection effects. MA-053 Lisa Trevor is not
         // attached - it goes to the bottom of the Mansion instead.
         let defeatedInfectionInc = 0;
         let defeatedToBottom = false;
-        if (revealedDef?.type === 'infected' && !infectedEffectNegated) {
+        if (revealedDef?.type === 'infected' && !infectedEffectNegated && !carlaRemove) {
           for (const e of revealedDef.infectedEffects ?? []) {
             if (e.kind === 'onDefeatInfectionIncrease') {
               defeatedInfectionInc += e.amount;
@@ -7715,7 +7925,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             }
           }
         }
-        if (!infectedEffectNegated) {
+        if (!infectedEffectNegated && !carlaRemove) {
           drawInfectionsFor(infectedEffectSeat(), defeatedInfectionInc);
           if (defeatedInfectionInc > 0) zombieBAffected.push(infectedEffectSeat());
         }
@@ -7725,7 +7935,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // automatically defeat it (the chain continues downward).
         const chainAttachedIds: string[] = [];
         const barryAbility = abilities.find(a => a.kind === 'onDefeatChainLowerHp');
-        if (barryAbility !== undefined && barryAbility.kind === 'onDefeatChainLowerHp' &&
+        if (!carlaRemove && barryAbility !== undefined && barryAbility.kind === 'onDefeatChainLowerHp' &&
             (revealedDef.hp ?? 0) <= barryAbility.hpThreshold) {
           let lastHp = revealedDef.hp ?? 0;
           while (mansionDeck.length > 0) {
@@ -7744,7 +7954,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // baseline is the LIVE attached list (a reveal effect may have removed
         // trophies already, e.g. MA-082's Carla Spores).
         const attachedAfterReveal = (state.seats[seat] as PlayerState).attached;
-        const newAttachedIds = [...attachedAfterReveal, revealedInstanceId, ...chainAttachedIds];
+        const newAttachedIds = carlaRemove
+          ? [...attachedAfterReveal]
+          : [...attachedAfterReveal, revealedInstanceId, ...chainAttachedIds];
         const decorations = player.decorations
           + decorationDelta(state, player.attached, newAttachedIds)
           // JM-001 Jake Muller L2: +amount for each high-Health Infected he
@@ -7784,12 +7996,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   xp: (player.xp ?? 0) + 1 + maximizerXp + virusMutatesBonus(state).xpBonus,
                   pendingSkillEffects: undefined,
                   pendingBackstab: undefined,
-                  attached: defeatedToBottom ? attachedAfterReveal : [...attachedAfterReveal, revealedInstanceId, ...chainAttachedIds],
+                  attached: carlaRemove || defeatedToBottom ? attachedAfterReveal : [...attachedAfterReveal, revealedInstanceId, ...chainAttachedIds],
                   partnerAttached: reaperPartnerAttached,
                   infectionCards: infectionBySeat.get(seat) ?? player.infectionCards ?? [],
                 });
-        const hasSkip = !infectedEffectNegated && (revealedDef?.infectedEffects?.some(e => e.kind === 'skipNextTurnOfAPlayerOnDefeat') ?? false);
-        const hasNoActions = !infectedEffectNegated && (revealedDef?.infectedEffects?.some(e => e.kind === 'noActionsNextTurnOfAPlayerOnDefeat') ?? false);
+        const hasSkip = !carlaRemove && !infectedEffectNegated && (revealedDef?.infectedEffects?.some(e => e.kind === 'skipNextTurnOfAPlayerOnDefeat') ?? false);
+        const hasNoActions = !carlaRemove && !infectedEffectNegated && (revealedDef?.infectedEffects?.some(e => e.kind === 'noActionsNextTurnOfAPlayerOnDefeat') ?? false);
         const defeatPrompts = (hasSkip || hasNoActions)
           ? [...state.prompts, {
               id: 'p' + (state.prompts.length + 1),
@@ -7853,26 +8065,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               payload: { kind: 'leonTrashForGain' },
             }]
           : maskPrompts;
-        // b4m-ch-023 Carla L1: remove the defeated Infected from the game
-        // instead of taking it as a trophy, then deal 10 Damage to a Character.
-        const carlaAbility = abilities.find(a => a.kind === 'removeDefeatedInfectedFromGameForDamage');
-        const carlaPrompts = !defeatedToBottom
-          && carlaAbility !== undefined && carlaAbility.kind === 'removeDefeatedInfectedFromGameForDamage'
-          ? [...leonPrompts, {
-              id: 'p' + (leonPrompts.length + 1),
-              seat,
-              text: `Carla: remove the defeated Infected from the game instead and deal ${carlaAbility.amount} Damage to a Character?`,
-              options: ['Leave it', ...state.seats.filter(s => !s.dead).map(s => String(s.seat))],
-              payload: {
-                kind: 'b4mCarlaRemove',
-                instanceIds: [revealedInstanceId, ...chainAttachedIds].join(','),
-                amount: String(carlaAbility.amount),
-              },
-            } as Prompt]
-          : leonPrompts;
+        // b4m-ch-023 Carla L1 resolves through the pre-defeat pause
+        // (`b4mCarlaAsk`); no post-defeat Carla prompt is queued.
+        const carlaPrompts = leonPrompts;
         // MA-030 Cephalo (Las Plagas): on defeat, choose a player who must
         // Explore on their next turn.
-        const cephaloPrompt: Prompt | undefined = revealedDef?.infectedEffects?.some(
+        const cephaloPrompt: Prompt | undefined = !carlaRemove && revealedDef?.infectedEffects?.some(
           e => e.kind === 'mustExploreNextTurnOnDefeat') && !infectedEffectNegated
           ? {
               id: 'p' + (carlaPrompts.length + 1),
@@ -7893,16 +8091,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           seats: state.seats.map(s => (s.seat === seat ? newPlayer : s)),
         };
         const defeatFxPrompts: Prompt[] = [];
-        for (const cid of [revealedInstanceId, ...chainAttachedIds]) {
-          const cdef = cardDef(state, cid);
-          if (cdef === undefined) continue;
-          const r = applyMercenariesDefeatEffects(defeatFxState, { ...mercCtx, revealedInstanceId: cid, revealedDef: cdef });
-          defeatFxState = r.state;
-          defeatFxPrompts.push(...r.prompts);
+        if (!carlaRemove) {
+          for (const cid of [revealedInstanceId, ...chainAttachedIds]) {
+            const cdef = cardDef(state, cid);
+            if (cdef === undefined) continue;
+            const r = applyMercenariesDefeatEffects(defeatFxState, { ...mercCtx, revealedInstanceId: cid, revealedDef: cdef });
+            defeatFxState = r.state;
+            defeatFxPrompts.push(...r.prompts);
+          }
+          const onDefeatFx = applyMercenariesOnDefeatAbilities(defeatFxState, mercCtx);
+          defeatFxState = onDefeatFx.state;
+          defeatFxPrompts.push(...onDefeatFx.prompts);
         }
-        const onDefeatFx = applyMercenariesOnDefeatAbilities(defeatFxState, mercCtx);
-        defeatFxState = onDefeatFx.state;
-        defeatFxPrompts.push(...onDefeatFx.prompts);
         // AM-006 Ammo x20: raised ONCE per explore (the prompt id keys on the
         // Ammunition instance, so one per defeated Infected would collide).
         const am006Prompt = ammoUpgradePrompt(state, seat);
@@ -7910,16 +8110,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
         // Nightmare: on-defeat infected effects (MA-055 Bitores Mendez,
         // MA-057 Jack Krauser, MA-063 Zombie Security Guard, MA-066 Ivy).
-        const nightmareDefeatFx = applyNightmareDefeatEffects(defeatFxState, { seat, revealedInstanceId, revealedDef: revealedDef as CardDef, weapons });
-        defeatFxState = nightmareDefeatFx.state;
-        defeatFxPrompts.push(...nightmareDefeatFx.prompts);
+        if (!carlaRemove) {
+          const nightmareDefeatFx = applyNightmareDefeatEffects(defeatFxState, { seat, revealedInstanceId, revealedDef: revealedDef as CardDef, weapons });
+          defeatFxState = nightmareDefeatFx.state;
+          defeatFxPrompts.push(...nightmareDefeatFx.prompts);
+        }
         // Custom card line: CI-009 shuffles a fresh copy of the named Ooze into
         // the Mansion when it is defeated; MA-000 (ooze) is shuffled straight
         // back when the defeat damage was 80 or less. `defeatFxState` still
         // carries the PRE-reveal deck here, so hand it the local post-reveal
         // `mansionDeck` before the helpers read it.
         defeatFxState = { ...defeatFxState, mansionDeck };
-        if (!infectedEffectNegated && revealedDef?.type === 'infected') {
+        if (!carlaRemove && !infectedEffectNegated && revealedDef?.type === 'infected') {
           for (const e of revealedDef.infectedEffects ?? []) {
             if (e.kind === 'onDefeatShuffleCardIntoMansion') {
               defeatFxState = shuffleCopyIntoMansion(defeatFxState, e.cardId);
@@ -7939,7 +8141,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // offered it since batch 1; the single path was missing it, so the
         // common case never prompted. Read the FINAL seat (post-explore discard).
         const eclipticPrompt = eclipticTrashPromptFor(defeatFxState, seat);
-        return {
+        const baseResult: GameState = {
           ...defeatFxState,
           ...nextBase,
           seats: defeatFxState.seats.map(s => (
@@ -7952,6 +8154,28 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           prompts: [...cephaloPrompts, ...defeatFxPrompts, ...zombieBDefeatedPrompts, ...(eclipticPrompt !== undefined ? [eclipticPrompt] : [])],
           ...(state.infectionDeck !== undefined ? { infectionDeck: outbreakDeck } : {}),
         };
+        if (!carlaRemove || carlaRemoveSeat === undefined || carlaAbility === undefined) {
+          return baseResult;
+        }
+        // Remove the Infected from the game (it was never attached above) and
+        // then deal Carla's Damage to the chosen Character.
+        const carlaCards = { ...baseResult.cards };
+        for (const id of carlaRemovedIds) {
+          if (carlaCards[id] !== undefined) {
+            carlaCards[id] = { ...carlaCards[id]!, location: { zone: 'removed', index: 0, seat } };
+          }
+        }
+        const removedState: GameState = {
+          ...baseResult,
+          removed: [...baseResult.removed.filter(id => !carlaRemovedIds.includes(id)), ...carlaRemovedIds],
+          cards: carlaCards,
+        };
+        return settleHeldDamageLoss(
+          removedState,
+          carlaRemoveSeat,
+          carlaAbility.kind === 'removeDefeatedInfectedFromGameForDamage' ? carlaAbility.amount : 10,
+          false,
+        );
       }
 
       // outcome.kind === 'notDefeated' here (nonInfected can't reach this
@@ -8425,14 +8649,73 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (clockFinal.b4mCvirusAsk === undefined && clockFinal.seats[seat]?.b4mCvirusTargetSeat !== undefined) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mCvirusTargetSeat: undefined } : s)) };
           }
+          // MA-092 / Jake / Ada / Carla one-Explore windows.
+          if (clockFinal.b4mCvirusTrashAsk === undefined && clockFinal.seats[seat]?.b4mCvirusTrashPending === true) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mCvirusTrashPending: undefined } : s)) };
+          }
+          if (clockFinal.b4mJakeGoldAsk === undefined && clockFinal.seats[seat]?.b4mJakeGoldPending === true) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mJakeGoldPending: undefined } : s)) };
+          }
+          if (clockFinal.b4mAdaPeekAsk === undefined && clockFinal.seats[seat]?.b4mAdaPeekPending === true) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mAdaPeekPending: undefined } : s)) };
+          }
+          if (clockFinal.b4mCarlaAsk === undefined && clockFinal.seats[seat]?.b4mCarlaRemoveTargetSeat !== undefined) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mCarlaRemoveTargetSeat: undefined } : s)) };
+          }
           if (clockFinal.b4mAllocationAsk === undefined && clockFinal.seats[seat]?.b4mAllocationPending === true) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mAllocationPending: undefined } : s)) };
           }
-          return arklayWasArmed
+          let leveled = arklayWasArmed
             ? { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, arklayArmed: undefined } : s)) }
             : (clockFinal.seats.some(s => s.seat === seat && s.firstExploreDamageBonus !== undefined)
               ? { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, firstExploreDamageBonus: undefined } : s)) }
               : clockFinal);
+          // b4m-ch-022 Agent: "When Agent becomes Level 1/2, choose ..." — the
+          // choice is offered immediately after the Explore that reaches the
+          // level, so the discount / bonus is usable for the rest of that turn.
+          const beforeLevel = state.seats[seat]?.level ?? 0;
+          const agentSeat = leveled.seats[seat];
+          const afterLevel = agentSeat?.level ?? beforeLevel;
+          if (agentSeat !== undefined && afterLevel > beforeLevel) {
+            const agentCharDef = leveled.cardDefs[leveled.cards[agentSeat.characterInstanceId]?.cardId ?? ''];
+            const unlocked = abilitiesForLevel(agentCharDef?.abilities, afterLevel);
+            const newPrompts: Prompt[] = [];
+            if (beforeLevel < 1 && afterLevel >= 1
+              && agentSeat.agentCardType === undefined
+              && unlocked.some(a => a.kind === 'chosenCardTypeBuyDiscount')
+              && !leveled.prompts.some(p => p.payload?.kind === 'agentChooseCardType')) {
+              newPrompts.push({
+                id: `ability-${seat}-agent-card-v${leveled.version}`,
+                seat,
+                text: 'Agent: choose a card type. Cards of that type cost 10 less to buy.',
+                options: ['weapon', 'ammunition', 'item', 'action', 'infected', 'character', 'Decline'],
+                payload: { kind: 'agentChooseCardType' },
+              });
+            }
+            if (beforeLevel < 2 && afterLevel >= 2
+              && agentSeat.agentWeaponType === undefined
+              && unlocked.some(a => a.kind === 'knifeAndChosenWeaponTypeBonus')
+              && !leveled.prompts.some(p => p.payload?.kind === 'agentChooseWeaponType')) {
+              const weaponTypes = [...new Set(
+                Object.values(leveled.cardDefs)
+                  .filter(d => d.type === 'weapon' && d.weaponType !== undefined)
+                  .map(d => d.weaponType as string),
+              )].sort();
+              if (weaponTypes.length > 0) {
+                newPrompts.push({
+                  id: `ability-${seat}-agent-weapon-v${leveled.version}`,
+                  seat,
+                  text: 'Agent: choose a Weapon type. With a Knife and that type he deals +10 Damage.',
+                  options: [...weaponTypes, 'Decline'],
+                  payload: { kind: 'agentChooseWeaponType' },
+                });
+              }
+            }
+            if (newPrompts.length > 0) {
+              leveled = { ...leveled, prompts: [...leveled.prompts, ...newPrompts] };
+            }
+          }
+          return leveled;
         }
 
     case 'removeAttachedItem': {
@@ -8856,35 +9139,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 ],
               };
             }
-            case 'jakeGoldDiscardForDamage': {
-              // b4m-ch-001 Jake L1: before exploring, one other Player may
-              // discard a card with a Gold Bonus icon; then Jake gets +amount
-              // Damage this turn. The other Player picks the card.
-              const goldIcon = (id: string): boolean => (cardDef(state, id)?.bonuses?.gold ?? 0) > 0;
-              const seatsWithGold = state.seats.filter(s => s.seat !== seat && !s.dead && !s.downed
-                && s.hand.some(goldIcon));
-              if (seatsWithGold.length === 0) return { ...state, ...nextBase };
-              return {
-                ...state,
-                ...nextBase,
-                prompts: [
-                  ...state.prompts,
-                  {
-                    id: promptId,
-                    seat,
-                    text: 'Jake: choose a Player who may discard a Gold-icon card for +10 Damage this turn.',
-                    options: [...seatsWithGold.map(s => String(s.seat)), 'Decline'],
-                    payload: { kind: 'b4mJakeGoldChoosePlayer', amount: String(ability.amount) },
-                  },
-                ],
-              };
-            }
             case 'fullHpBowBuffAndMansionPeek': {
               // b4m-ch-019 Ada L2: at full Health, give Bow Weapons +amount
-              // Damage this turn and peek the Mansion top. The peek is offered
-              // immediately (timing approximation: the printed trigger is the
-              // next Explore, which would reveal the same card anyway).
-              let s: GameState = {
+              // Damage this turn. The printed "when you Explore, look at the top
+              // card of the Mansion" half is handled by the pre-Reveal window in
+              // the `explore` case (it fires whenever Ada explores with a Bow).
+              return {
                 ...state,
                 ...nextBase,
                 seats: state.seats.map(x => {
@@ -8896,22 +9156,6 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   return { ...x, weaponDamageBonusById };
                 }),
               };
-              if (s.mansionDeck.length > 0) {
-                const topId = s.mansionDeck[0];
-                const topDef = cardDef(s, topId);
-                recordCardReveals(topId === undefined ? [] : [{ instanceId: topId, pile: 'mansion' }]);
-                s = {
-                  ...s,
-                  prompts: [...s.prompts, {
-                    id: `ada-bow-peek-${seat}-v${s.version}`,
-                    seat,
-                    text: `Ada peeks at the Mansion: ${topDef?.name ?? 'an unknown card'} (${topDef?.hp ?? '?'} HP). Put it back or move it one card down?`,
-                    options: s.mansionDeck.length > 1 ? ['Put it back', 'Move it one card down'] : ['Put it back'],
-                    payload: { kind: 'b4mAdaMansionReorder' },
-                  }],
-                };
-              }
-              return s;
             }
             case 'peekAnyInventoryTopDiscard': {
               // b4m-ch-020 Ada L1: look at the top card of any Player's
@@ -11379,32 +11623,48 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // MA-092 Enhanced C-Virus: Trash a card from Hand or Play Area for +10
       // Damage this turn, then re-offer while eligible cards remain.
       if (kind === 'b4mCvirusTrash' && chosenId !== undefined) {
-        if (chosenId === 'Skip') return { ...state, ...nextBase, prompts: newPrompts };
-        const p = state.seats[seat];
-        const inst = state.cards[chosenId];
-        if (p === undefined || inst === undefined) {
+        // MA-092 Enhanced C-Virus: trash a card from Hand or Play Area for +10
+        // Damage this turn. The carrier's Explore is parked while the window is
+        // open; re-offer while eligible cards remain, then re-dispatch it.
+        const ask = state.b4mCvirusTrashAsk;
+        if (ask === undefined || ask.exploreSeat !== seat) {
           return { ...state, ...nextBase, prompts: newPrompts };
         }
-        const fromHand = p.hand.includes(chosenId);
-        const fromPlay = p.playArea.includes(chosenId);
-        if (!fromHand && !fromPlay) return { ...state, ...nextBase, prompts: newPrompts };
-        const base: GameState = {
+        const filtered = newPrompts.filter(p => p.payload?.kind !== 'b4mCvirusTrash');
+        let s: GameState = {
           ...state,
           ...nextBase,
-          cards: { ...state.cards, [chosenId]: { ...inst, location: { zone: 'removed', index: 0 } } },
-          removed: [...state.removed, chosenId],
-          seats: state.seats.map(s => (s.seat === seat
-            ? {
-                ...s,
-                hand: fromHand ? s.hand.filter(id => id !== chosenId) : s.hand,
-                playArea: fromPlay ? s.playArea.filter(id => id !== chosenId) : s.playArea,
-                weaponDamageBonusThisTurn: s.weaponDamageBonusThisTurn + 10,
-              }
-            : s)),
-          prompts: newPrompts,
+          prompts: filtered,
+          b4mCvirusTrashAsk: undefined,
         };
-        const again = b4mCvirusTrashPrompt(base, seat);
-        return again === undefined ? base : { ...base, prompts: [...newPrompts, again] };
+        if (chosenId !== 'Skip') {
+          const p = state.seats[seat];
+          const inst = state.cards[chosenId];
+          if (p !== undefined && inst !== undefined) {
+            const fromHand = p.hand.includes(chosenId);
+            const fromPlay = p.playArea.includes(chosenId);
+            if (fromHand || fromPlay) {
+              s = {
+                ...s,
+                cards: { ...s.cards, [chosenId]: { ...inst, location: { zone: 'removed', index: 0 } } },
+                removed: [...s.removed, chosenId],
+                seats: s.seats.map(x => (x.seat === seat
+                  ? {
+                      ...x,
+                      hand: fromHand ? x.hand.filter(id => id !== chosenId) : x.hand,
+                      playArea: fromPlay ? x.playArea.filter(id => id !== chosenId) : x.playArea,
+                      weaponDamageBonusThisTurn: x.weaponDamageBonusThisTurn + 10,
+                    }
+                  : x)),
+              };
+              const again = b4mCvirusTrashPrompt(s, seat);
+              if (again !== undefined) {
+                return { ...s, b4mCvirusTrashAsk: ask, prompts: [...filtered, again] };
+              }
+            }
+          }
+        }
+        return applyAction(s, ask.action);
       }
 
       // CS-022 Quick Reload: take the chosen Ammunition from the Discard Pile.
@@ -13544,8 +13804,15 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       if (kind === 'b4mJakeGoldChoosePlayer') {
         // b4m-ch-001 Jake L1 step 1: the chosen Player picks the card to
         // discard (their own prompt, so hidden hands stay hidden from Jake).
+        const ask = state.b4mJakeGoldAsk;
         if (chosenId === undefined || chosenId === 'Decline') {
-          return { ...state, ...nextBase, prompts: newPrompts };
+          if (ask === undefined) return { ...state, ...nextBase, prompts: newPrompts };
+          return applyAction({
+            ...state,
+            ...nextBase,
+            prompts: newPrompts.filter(p => p.payload?.kind !== 'b4mJakeGoldChoosePlayer'),
+            b4mJakeGoldAsk: undefined,
+          }, ask.action);
         }
         const targetSeat = Number(chosenId);
         const target = state.seats[targetSeat];
@@ -13553,7 +13820,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           id => (cardDef(state, id)?.bonuses?.gold ?? 0) > 0,
         );
         if (target === undefined || goldIds.length === 0) {
-          return { ...state, ...nextBase, prompts: newPrompts };
+          if (ask === undefined) return { ...state, ...nextBase, prompts: newPrompts };
+          return applyAction({
+            ...state,
+            ...nextBase,
+            prompts: newPrompts.filter(p => p.payload?.kind !== 'b4mJakeGoldChoosePlayer'),
+            b4mJakeGoldAsk: undefined,
+          }, ask.action);
         }
         return {
           ...state,
@@ -13573,14 +13846,24 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       }
       if (kind === 'b4mJakeGoldDiscard') {
         // b4m-ch-001 Jake L1 step 2: the target discards; Jake gets +amount.
-        if (chosenId === undefined || chosenId === 'Decline') {
-          return { ...state, ...nextBase, prompts: newPrompts };
-        }
+        const ask = state.b4mJakeGoldAsk;
         const jakeSeat = Number(prompt.payload?.jakeSeat ?? seat);
         const amount = Number(prompt.payload?.amount ?? '10');
-        return {
+        const filtered = newPrompts.filter(p => p.payload?.kind !== 'b4mJakeGoldDiscard');
+        if (chosenId === undefined || chosenId === 'Decline') {
+          if (ask === undefined) return { ...state, ...nextBase, prompts: filtered };
+          return applyAction({
+            ...state,
+            ...nextBase,
+            prompts: filtered.filter(p => p.payload?.kind !== 'b4mJakeGoldChoosePlayer'),
+            b4mJakeGoldAsk: undefined,
+          }, ask.action);
+        }
+        const s: GameState = {
           ...state,
           ...nextBase,
+          prompts: filtered.filter(p => p.payload?.kind !== 'b4mJakeGoldChoosePlayer'),
+          b4mJakeGoldAsk: undefined,
           seats: state.seats.map(x => {
             if (x.seat === seat) {
               return {
@@ -13594,22 +13877,21 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             }
             return x;
           }),
-          prompts: newPrompts,
         };
+        return ask === undefined ? s : applyAction(s, ask.action);
       }
 
       if (kind === 'b4mAdaMansionReorder') {
-        // b4m-ch-019 Ada L2: the peeked top card may stay or move one card down.
-        if (chosenId !== 'Move it one card down' || state.mansionDeck.length < 2) {
-          return { ...state, ...nextBase, prompts: newPrompts };
+        // b4m-ch-019 Ada L2: the peeked top card may stay or move one card down
+        // before the parked Explore Reveals it.
+        const ask = state.b4mAdaPeekAsk;
+        const filtered = newPrompts.filter(p => p.payload?.kind !== 'b4mAdaMansionReorder');
+        let s: GameState = { ...state, ...nextBase, prompts: filtered, b4mAdaPeekAsk: undefined };
+        if (chosenId === 'Move it one card down' && state.mansionDeck.length >= 2) {
+          const deck = state.mansionDeck;
+          s = { ...s, mansionDeck: [deck[1] as string, deck[0] as string, ...deck.slice(2)] };
         }
-        const deck = state.mansionDeck;
-        return {
-          ...state,
-          ...nextBase,
-          mansionDeck: [deck[1] as string, deck[0] as string, ...deck.slice(2)],
-          prompts: newPrompts,
-        };
+        return ask === undefined ? s : applyAction(s, ask.action);
       }
 
       if (kind === 'b4mPeekInventoryPlayer') {
@@ -13738,10 +14020,31 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       }
 
       if (kind === 'b4mCarlaRemove') {
-        // b4m-ch-023 Carla L1: remove the defeated Infected from the game
-        // instead of taking it as a trophy, then deal 10 Damage to a Character.
-        // (Documented approximation: on-defeat ability prompts have already
-        // been queued by the normal defeat path.)
+        // b4m-ch-023 Carla L1: the pre-defeat pause answers the remove/keep
+        // choice before the Infected's abilities resolve; the parked Explore is
+        // re-dispatched with the target (or with none for the normal defeat).
+        const ask = state.b4mCarlaAsk;
+        if (ask !== undefined) {
+          const filtered = newPrompts.filter(p => p.payload?.kind !== 'b4mCarlaRemove');
+          if (chosenId === undefined) {
+            return { ...state, ...nextBase, prompts: filtered };
+          }
+          const remove = chosenId !== 'Leave it';
+          const targetSeat = remove ? Number(chosenId) : -1;
+          if (remove && (Number.isNaN(targetSeat) || state.seats[targetSeat] === undefined)) {
+            return { ...state, ...nextBase, prompts: filtered };
+          }
+          return applyAction({
+            ...state,
+            ...nextBase,
+            prompts: filtered,
+            b4mCarlaAsk: undefined,
+            seats: state.seats.map(x => (x.seat === ask.exploreSeat
+              ? { ...x, b4mCarlaRemoveTargetSeat: targetSeat }
+              : x)),
+          }, ask.action);
+        }
+        // Legacy post-defeat path (a saved game that answered the old prompt).
         if (chosenId === undefined || chosenId === 'Leave it') {
           return { ...state, ...nextBase, prompts: newPrompts };
         }

@@ -484,13 +484,32 @@ describe('Back For More — Chapter 3 Location BOSS summons', () => {
     expect(out.b4mCountdown?.map(e => e.cardId)).toEqual(['b4m-ma-082']);
   });
 
-  test('b4mResolveCountdownLeavers returns an undefeated Final Battle BOSS', () => {
+  test('b4mResolveCountdownLeavers returns an undefeated Final Battle BOSS with its Damage', () => {
     const s = makeGame('b4mLeon3', 2);
     const bossEntry = { instanceId: 'boss#1', cardId: 'b4m-ma-079', timeCounters: 0, damage: 40, revealed: true };
     const withBoss: GameState = { ...s, b4mCountdown: [bossEntry] };
     const out = b4mResolveCountdownLeavers(withBoss, ['boss#1'], []);
     expect(out.b4mCountdown).toHaveLength(1);
-    expect(out.b4mCountdown?.[0]).toMatchObject({ timeCounters: 4, damage: 0, revealed: false });
+    expect(out.b4mCountdown?.[0]).toMatchObject({ timeCounters: 4, damage: 40, revealed: false });
+  });
+
+  test('MA-082 heals its Corrupted-Counter amount when it is not Defeated', () => {
+    let s = makeGame('b4mAda3', 2);
+    s = withLocation(s, 'b4m-lo-024', { corrupted: 3 });
+    const bossEntry = { instanceId: 'boss#1', cardId: 'b4m-ma-082', timeCounters: 0, damage: 90, revealed: true };
+    const withBoss: GameState = { ...s, b4mCountdown: [bossEntry] };
+    const out = b4mResolveCountdownLeavers(withBoss, ['boss#1'], []);
+    // 90 marked Damage - 10 per Corrupted Counter (3) = 60.
+    expect(out.b4mCountdown?.[0]).toMatchObject({ timeCounters: 4, damage: 60, revealed: false });
+  });
+
+  test('MA-082 does not heal below 0 marked Damage', () => {
+    let s = makeGame('b4mAda3', 2);
+    s = withLocation(s, 'b4m-lo-024', { corrupted: 8 });
+    const bossEntry = { instanceId: 'boss#1', cardId: 'b4m-ma-082', timeCounters: 0, damage: 20, revealed: true };
+    const withBoss: GameState = { ...s, b4mCountdown: [bossEntry] };
+    const out = b4mResolveCountdownLeavers(withBoss, ['boss#1'], []);
+    expect(out.b4mCountdown?.[0]).toMatchObject({ damage: 0 });
   });
 
   test('LO-006 returns Ustanak with one fewer Time Counter each time', () => {

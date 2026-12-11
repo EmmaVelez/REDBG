@@ -805,7 +805,7 @@ Approximations / still pending:
   CH-021 Ada (`nameTypeRevealInventoryTopBuy` L1/L2); CH-022 Agent
   (`chosenCardTypeBuyDiscount` L1, `knifeAndChosenWeaponTypeBonus` L2); CH-023
   Carla (`removeDefeatedInfectedFromGameForDamage`). CH-024/025 Civilians have
-  no abilities. Covered by `engine/b4mCharacters.test.ts` (15 tests).
+  no abilities. Covered by `engine/b4mCharacters.test.ts` (18 tests).
 - **Campaign Skills (30):** all stat/level/cost data present; purchase/gating
   framework live; all 30 effects wired (see §2.3) and covered by
   `engine/campaignSkillEffects.test.ts` (22). CS-030 Time Bonus + is verified in
@@ -813,23 +813,26 @@ Approximations / still pending:
 
 Character approximations:
 
-- **CH-001 L1** is a manual pre-Explore trigger (once per turn) rather than
-  being folded into the Explore action; the chosen Player discards from their
-  own hidden hand, so hands stay secret.
+- **CH-001 L1** runs inside the Explore flow: before EVERY Jake Explore, the
+  chosen other Player may Discard a Gold-icon card from their own hidden hand
+  for +10 Damage. The Explore is parked while they answer and then re-dispatched;
+  it no longer exists as a manual pre-Explore button.
 - **CH-014 L2** holds the whole Infected hit and on acceptance applies
   `max(loss - 20, 0) + 10` to the leading Character (so the self-damage can
   itself down Leon).
-- **CH-019 L2** offers the Mansion peek immediately when activated; the printed
-  trigger is the next Explore, which would reveal the same top card.
+- **CH-019 L2** gives Bow Weapons +10 when activated. When Ada (at full Health)
+  next Explores with a Bow, a pre-Reveal window shows the Mansion's top card so
+  it can stay or move one card down, exactly as printed.
 - **CH-021** reuses one manual ability for both levels; at L2 a match draws the
   card and grants +1 Buy.
-- **CH-022** asks for its card type / Weapon type at the first turn start after
-  the level is reached (the engine recomputes level inline after each Explore),
-  and stores the answers on the seat for the rest of the game.
-- **CH-023** resolves the defeated Infected's own on-defeat prompts before the
-  removal choice (documented approximation); the remove path moves the card and
-  any Barry-chain trophies to `removed`, backs out their Decorations, then deals
-  10 Damage to the chosen Character.
+- **CH-022** now prompts for its card type / Weapon type immediately when the
+  resolving Explore reaches the level (the engine recomputes level inline), and
+  stores the answers on the seat for the rest of the game.
+- **CH-023** pauses BEFORE the defeated Infected's on-defeat abilities resolve:
+  Carla chooses "leave it" or a Character to take the removal damage, and only
+  then does the chosen branch run. Removing the Infected suppresses its
+  on-defeat abilities, skips the trophy/Decoration gain, moves it to `removed`,
+  and deals 10 Damage to the chosen Character.
 
 ### Mansion Events & Infected coverage (2026-12-10)
 
@@ -842,7 +845,7 @@ Character approximations:
 | MA-089 Environmental Kill | remove; if the Countdown Area has Infected, may bottom one, otherwise +30 Gold and +1 Buy this turn | wired (prompt + fallback) |
 | MA-090 Tank Blockade | Countdown Area, 5 Time Counters; on reveal from Countdown every Character takes 10. | wired (countdown entry + reveal) |
 | MA-091 Aerial Assault | Countdown Area, 6 Time Counters; on reveal one random Character takes 20. | wired (countdown entry + reveal) |
-| MA-092 Enhanced C-Virus | attach to a Character, turn face up, heal Health/Maximum Health to full, that Character cannot use Weapons; may Trash cards when Exploring for +10 Damage each | wired (a human explorer picks any seated Character, including a Permanently Defeated one; start-of-turn Trash window for the bonus) |
+| MA-092 Enhanced C-Virus | attach to a Character, turn face up, heal Health/Maximum Health to full, that Character cannot use Weapons; may Trash cards when Exploring for +10 Damage each | wired (a human explorer picks any seated Character, including a Permanently Defeated one; a carrier-only Trash window opens immediately before that Character Explores) |
 | MA-093 Siege | remove; next Round +1 Buy, no mandatory Explore, optional end-of-turn Discard→Inventory shuffle; following Round +1 Explore and two mandatory Explores | wired (shuffle offered; Siege Round begins at the next boundary) |
 | MA-094 Viral Gas Cloud | explorer takes 10 per Action in their Play Area; removed. | wired (same branch as `bfmm-003`) |
 | MA-095 Rapid Mutation | remove when 3 attached "Simmons"; otherwise search like Run! with 6 Time Counters | wired (same branch as MA-087) |
@@ -852,13 +855,11 @@ Character approximations:
 Approximated / text-only this pass: **MA-086 Mounted Turret** — the print has no
 numeric Weapon stats block in the data (`Ammo Requirement X / Damage X`), so it
 cannot be picked up as a play-area Weapon. Every other Mansion Event has its
-reveal and ongoing text wired. Remaining clause-level approximations:
-**MA-092** raises its Trash-for-Damage window at the start of the carrier's turn
-rather than at that Character's Explore (the +10-per-card bonus still lasts the
-turn, and the offer is repeated while cards remain);
-**MA-093** starts the Siege Round at the next natural Round boundary rather than
-mid-cycle (every Player still gets one Siege-Round turn and one double-Explore
-turn). MA-099/100/101 Time Bonus are handled by the Mercenary mode.
+reveal and ongoing text wired. The only remaining clause-level approximation is
+**MA-093**, which starts the Siege Round at the next natural Round boundary
+rather than mid-cycle (every Player still gets one Siege-Round turn and one
+double-Explore turn). MA-099/100/101 Time Bonus are handled by the Mercenary
+mode.
 
 **Infected.** `infectedEffects` now covers the tag-modifier cluster plus the
 on-Reveal / on-Not-Defeated clauses below (32 cards); the rest of the B4M
@@ -912,7 +913,7 @@ piles. This is expected, not a wiring gap.
 | M2 | Countdown Area + Location reveal/replacement + Co-Op rounds/mandatory explore + win/lose | engine tests | done: rounds + mandatory explore + countdown tick + Location B reveal + zero-counter Countdown battle/excess spill + Co-Op allocation + BOSS/team win-lose (`coopBossDefeated`/`coopPermanentDefeat`, LO-012 override) |
 | M3 | Assist + multiple-Infected allocation + Location counters/civilians | engine tests | done: Chapter 3 BOSS summon/return + LO-024 Corrupted Counters + Assist window (`engine/assist.test.ts`) + player-facing multiple-Infected allocation prompt (`engine/allocation.test.ts`) + Location battle triggers LO-001/005/007/008/010/011/013/015/016/017/020/021/022/023 (`engine/b4mLocationTriggers.test.ts`) + Civilians LO-009/014 (`engine/b4mCivilians.test.ts`) + LO-002/003/017/019 Key Items & guessing/Secret Room + LO-002 pile shuffle (`engine/b4mKeyItems.test.ts`) + LO-004 Crash Site (`engine/b4mCrashSite.test.ts`) |
 | M4 | Campaign Skills framework + 10 new characters | engine tests | done: Skills plumbing (setup carries bought Skills/points, `campaignSkills.ts` gates on owned + Decorations, points x players, no-prerequisite purchase); all 10 new Character cards' printed abilities wired (`engine/b4mCharacters.test.ts`); all 30 Skill effects wired (`engine/campaignSkillEffects.test.ts`, 22 tests) |
-| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations and all Mansion Events live; every reachable Infected clause is wired; only MA-086's missing printed Weapon profile, the MA-093 boundary timing, and the documented MA-082 heal no-op in §8a remain |
+| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations and all Mansion Events live; every reachable Infected clause is wired; only MA-086's missing printed Weapon profile and the MA-093 boundary timing remain |
 | M6 | Campaign persistence + skill shop + client/server wiring | end-to-end | done 2026-12-10: room carries `campaignSkills`/`campaignPoints`/`campaign`/`easyMode`; host-only `setCampaignPoints`/`resetCampaign`/`returnToLobby`/`setEasyMode`/`nextChapter`, any seated player may `buyCampaignSkill`; points banked (`decorations x occupied seats`) on return/next Chapter and on pass-and-play quit; `CampaignShop` in the lobby for B4M rooms and Pass & Play; game-over Continue returns the host to the lobby. `server/src/b4mCampaign.test.ts` (12) + `ws.test.ts` nextChapter + client store/prompt-label tests. |
 | M7 | Mercenary B4M (Combo Pile, turns, Time Bonus) | bot soak | done 2026-12-10: derived `*Merc` scenarios reuse the Classic Mansions + 2 Combo Bonus + Time Bonus; `engine/b4mMercenary.ts` (teams, shared turn pool, Combo scoring/break, MA-098/099/100/101 effects, CS-030); win/tiebreak via `mercenaryScore`; `engine/b4mMercenary.test.ts` (15) + `ai/b4mMercenarySoak.test.ts` (3). |
 | M8 | B4M board UI (public table state) | component tests | done 2026-12-10: `ui/B4mStatus.tsx` renders Round / safe-Round / Explore-required, Mansion phase + Side count, Countdown Area (Time Counters, damage, fighting badge), active Location + counters, face-down Location B, Civilians, LO-002 free pile shuffle, and Mercenary turn pool / Team Combo Piles + scores; wired into `Board`; `ui/B4mStatus.test.tsx` (6). |

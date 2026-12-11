@@ -6,7 +6,39 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, MA-006 random order + MA-050 top-3)
+### Latest pass (2026-12-11, final rules refinements)
+
+- **MA-082 Carla Radames (FINAL BATTLE):** a not-Defeated Final Battle BOSS
+  now heals 10 per Corrupted Counter (`-10 x corrupted`, floored at 0) when it
+  returns to the Countdown Area, courtesy of the Countdown leaver keeping the
+  BOSS's marked Damage instead of resetting it to 0.
+- **CH-022 Agent:** its card-type / Weapon-type choice now prompts immediately
+  when the resolving Explore reaches Level 1 / Level 2 (checked against the
+  before/after level), instead of waiting for the next turn start.
+- **MA-092 Enhanced C-Virus:** the Trash-for-Damage window moved from turn
+  start to the carrier's own Explore, opening only for the seat the Event is
+  attached to. The Explore is parked, each accepted card gives +10 for that
+  Explore/turn, and the answer re-dispatches. Another seat exploring no longer
+  opens it.
+- **CH-001 Jake L1:** runs on EVERY Jake Explore (pre-Explore window), removing
+  the old manual once-per-turn trigger. The chosen Player still answers from
+  their own hidden hand.
+- **CH-019 Ada L2:** the manual ability keeps the +10 Bow buff, but the Mansion
+  peek is now an automatic pre-Reveal window whenever Ada (at full Health)
+  Explores with a Bow, so the top card can stay or move one card down before the
+  Reveal.
+- **CH-023 Carla L1:** added the pre-defeat pause. A throwaway preview detects
+  whether the Explore will Defeat an Infected; the real Explore parks for the
+  remove/keep choice before any on-defeat ability resolves. Removing suppresses
+  those abilities, skips the trophy/Decoration gain, moves the card(s) to
+  `removed`, and deals 10 Damage to the chosen Character.
+- New pre-battle asks (`b4mCvirusTrashAsk`, `b4mJakeGoldAsk`, `b4mAdaPeekAsk`,
+  `b4mCarlaAsk` + the Carla preview) are included in every parked-Explore check
+  and one-shot cleanup. Focused B4M suites pass; full game-core 145 files /
+  **2127 tests**, client 22 / **351**, server 9 / **134**, and `tsc --noEmit`
+  clean in all three.
+
+### Previous pass — MA-006 random order + MA-050 top-3
 
 - **MA-006 J'avo Militia (Rifle):** its reveal arms `b4mRandomTurnNextRound`.
   `b4mTurnStart` consumes it when the Round wraps, shuffles the living seats
