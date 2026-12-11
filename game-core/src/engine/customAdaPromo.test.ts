@@ -150,7 +150,9 @@ describe('CH-006C L2 — other players trash their Inventory top', () => {
       const seat = next.seats[i + 1]!;
       expect(seat.inventory).not.toContain(others[i]!.top);
       expect(seat.inventory).toHaveLength(others[i]!.length - 1);
-      expect(next.removed).toContain(others[i]!.top);
+      // Trash ruling: the trashed card returns to its Resource pile.
+      expect(next.removed).not.toContain(others[i]!.top);
+      expect(Object.values(next.marketPiles).some(p => p.cards.includes(others[i]!.top))).toBe(true);
     }
     // Ada keeps her own top card.
     expect(next.seats[0]!.inventory[0]).toBe(ownTop);

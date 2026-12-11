@@ -157,7 +157,8 @@ describe('b4m-ch-013 Leon Kennedy', () => {
     const trashed = applyAction(after, {
       type: 'chooseOption', seat: 0, promptId: prompt.id, option: prompt.options.indexOf(spare.id),
     });
-    expect(trashed.removed).toContain(spare.id);
+    expect(trashed.removed).not.toContain(spare.id);
+    expect(Object.values(trashed.marketPiles).some(p => p.cards.includes(spare.id))).toBe(true);
     expect(trashed.seats[0]?.discard).not.toContain(spare.id);
   });
 

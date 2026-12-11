@@ -156,7 +156,8 @@ describe('Mercenaries characters', () => {
     const trashed = choose(next, 0, promptId, 0);
     const removedId = next.prompts.find(p => p.id === promptId)?.options[0];
     expect(removedId).toBeDefined();
-    expect(trashed.removed).toContain(removedId);
+    expect(trashed.removed).not.toContain(removedId);
+    expect(Object.values(trashed.marketPiles).some(p => p.cards.includes(removedId!))).toBe(true);
   });
 
   it('CH-048 Jill: choose a player; their weapons cost +10 Ammo next turn', () => {
@@ -286,7 +287,8 @@ describe('Mercenaries weapons', () => {
     expect(next.seats[0]?.weaponDamageBonusById?.[weapon]).toBe(10);
     expect(next.seats[0]?.trashAtEndOfTurn).toContain(weapon);
     const ended = applyAction(next, { type: 'endTurn', seat: 0 });
-    expect(ended.removed).toContain(weapon);
+    expect(ended.removed).not.toContain(weapon);
+    expect(Object.values(ended.marketPiles).some(p => p.cards.includes(weapon))).toBe(true);
   });
 
   it('WE-050 Reliable Blade: on defeat, optional +10 Gold and Trash at end of turn', () => {
@@ -377,7 +379,8 @@ describe('Mercenaries actions', () => {
     next = choose(next, 0, p3, 0);
     expect(next.seats[0]?.hand).not.toContain(first);
     expect(next.seats[0]?.hand).not.toContain(third);
-    expect(next.removed).toContain(third);
+    expect(next.removed).not.toContain(third);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(third!))).toBe(true);
   });
 
   it('AC-045 Coup de Grâce: +10 per 5 XP, max +20', () => {
@@ -532,7 +535,8 @@ describe('Mercenaries infected', () => {
     const p2 = findPrompt(next, 'ma074ChooseHandCard');
     const card = next.prompts.find(p => p.payload?.kind === 'ma074ChooseHandCard')?.options[0];
     next = choose(next, 0, p2, 0);
-    expect(next.removed).toContain(card);
+    expect(next.removed).not.toContain(card);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(card!))).toBe(true);
     expect(next.seats[1]?.hand.some(id => next.cards[id]?.cardId === 'am-005')).toBe(true);
   });
 
@@ -761,7 +765,8 @@ describe('Mercenaries infected', () => {
     let next = explore(withInfected, 0, weapon);
     const p1 = findPrompt(next, 'ma090ChooseWeapon');
     next = choose(next, 0, p1, 0);
-    expect(next.removed).toContain(weapon);
+    expect(next.removed).not.toContain(weapon);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(weapon))).toBe(true);
   });
 
   it('MA-092 Town Majini (Motorcycle): all players gain the lowest-cost resource', () => {
@@ -802,7 +807,8 @@ describe('Mercenaries infected', () => {
     let next = explore(withInfected, 0, weapon);
     const p1 = findPrompt(next, 'ma094ChooseCard');
     next = choose(next, 0, p1, 0);
-    expect(next.removed).toContain(discardCard);
+    expect(next.removed).not.toContain(discardCard);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(discardCard))).toBe(true);
   });
 
   it('MA-096 Los Illuminados (Bow): on defeat, give 20 Damage to any Character', () => {
@@ -880,7 +886,8 @@ describe('Mercenaries ammunition', () => {
       prompts: [{ id: 'probe-trash', seat: 0, text: 'Trash a card.', options: [ammo], payload: { kind: 'trashHandCard' } }],
     };
     const next = choose(withPrompt, 0, 'probe-trash', 0);
-    expect(next.removed).toContain(ammo);
+    expect(next.removed).not.toContain(ammo);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(ammo))).toBe(true);
     expect(next.seats[0]?.turnGold).toBe(10);
   });
 
@@ -892,7 +899,8 @@ describe('Mercenaries ammunition', () => {
       prompts: [{ id: 'probe-trash', seat: 0, text: 'Trash a card.', options: [blade], payload: { kind: 'trashHandCard' } }],
     };
     const next = choose(withPrompt, 0, 'probe-trash', 0);
-    expect(next.removed).toContain(blade);
+    expect(next.removed).not.toContain(blade);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(blade))).toBe(true);
     expect(next.seats[0]?.turnGold).toBe(0);
   });
   it('AM-006: on defeating an Infected, may trash it to gain 1 Ammo x30', () => {
@@ -905,7 +913,8 @@ describe('Mercenaries ammunition', () => {
     const p = findPrompt(next, 'am006Choose');
     next = choose(next, 0, p, 0); // Yes
     expect(next.seats[0]?.playArea.some(id => next.cards[id]?.cardId === 'am-006')).toBe(false);
-    expect(next.removed.some(id => next.cards[id]?.cardId === 'am-006')).toBe(true);
+    expect(next.removed.some(id => next.cards[id]?.cardId === 'am-006')).toBe(false);
+    expect(Object.values(next.marketPiles).some(p => p.cards.some(id => next.cards[id]?.cardId === 'am-006'))).toBe(true);
     expect(next.seats[0]?.discard.some(id => next.cards[id]?.cardId === 'am-007')).toBe(true);
     expect(next.seats[0]?.ammoX10UpgradeUsedThisTurn).toBe(true);
   });

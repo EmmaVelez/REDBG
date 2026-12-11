@@ -536,7 +536,9 @@ describe('Outbreak mode', () => {
     // Without it the card was never trashed, '' was pushed onto `removed`, and
     // the infection card that left the face-up pile vanished from every zone.
     expect(trashed.seats[0]!.playArea).not.toContain('ac-026#1');
-    expect(trashed.removed).toContain('ac-026#1');
+    // Trash ruling: the Injection card itself returns to its action pile.
+    expect(trashed.removed).not.toContain('ac-026#1');
+    expect(Object.values(trashed.marketPiles).some(p => p.cards.includes('ac-026#1'))).toBe(true);
     expect(trashed.removed).not.toContain('');
     expect(trashed.infectionDeck).toContain('in-001#3');
   });

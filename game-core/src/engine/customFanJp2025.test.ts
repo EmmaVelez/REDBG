@@ -624,8 +624,11 @@ describe('CAC-003 Change of Outfit — trash two for a Resource Area card', () =
     const resolved = applyAction(step2, { type: 'chooseOption', seat: 0, promptId: p3!.id, option: 0 });
     const seat = resolved.seats[0] as PlayerState;
     expect(seat.discard).toContain(p3!.options[0]);
-    expect(resolved.removed).toContain(handCard.id);
-    expect(resolved.removed).toContain(discardCard.id);
+    // Trash ruling: both spent cards return to their Resource piles.
+    expect(resolved.removed).not.toContain(handCard.id);
+    expect(resolved.removed).not.toContain(discardCard.id);
+    expect(Object.values(resolved.marketPiles).some(p => p.cards.includes(handCard.id))).toBe(true);
+    expect(Object.values(resolved.marketPiles).some(p => p.cards.includes(discardCard.id))).toBe(true);
   });
 });
 

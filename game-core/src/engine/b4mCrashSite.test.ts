@@ -117,9 +117,10 @@ describe('Back For More — LO-004 Crash Site reaction', () => {
     expect(out.cards[hand.id]!.location.zone).toBe('discard');
     expect((out.seats[1] as PlayerState).hand).not.toContain(hand.id);
     expect((out.seats[1] as PlayerState).discard).toContain(hand.id);
-    expect(out.removed).toContain(explosive.instanceId);
+    // Trash ruling: the Explosive returns to the top of its home pile.
+    expect(out.removed).not.toContain(explosive.instanceId);
     expect(out.supply ?? []).not.toContain(explosive.instanceId);
-    expect(out.marketPiles[explosive.pileId]!.cards).not.toContain(explosive.instanceId);
+    expect(out.marketPiles[explosive.pileId]!.cards).toContain(explosive.instanceId);
 
     // The explorer took 10 and deals +10 this turn.
     expect((out.seats[0] as PlayerState).hp).toBe(hpBefore - 10);

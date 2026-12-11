@@ -259,7 +259,8 @@ describe('Back For More — Location battle triggers', () => {
       promptId: prompt!.id,
       option: prompt!.options.indexOf(discarded),
     });
-    expect(answered.removed).toContain(discarded);
+    expect(answered.removed).not.toContain(discarded);
+    expect(Object.values(answered.marketPiles).some(p => p.cards.includes(discarded))).toBe(true);
     expect((answered.seats[0] as PlayerState).discard).not.toContain(discarded);
     expect((answered.seats[0] as PlayerState).hand).not.toContain(discarded);
   });

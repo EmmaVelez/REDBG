@@ -290,7 +290,11 @@ describe('JM-001 L1 — trash the top 2 of the Discard Pile on a big hit', () =>
     expect(next.seats[0]?.discard).toHaveLength(1); // only the third card survives
     expect(next.seats[0]?.discard).not.toContain(topTwo[0]);
     expect(next.seats[0]?.discard).not.toContain(topTwo[1]);
-    expect(next.removed).toEqual(expect.arrayContaining(topTwo));
+    // Trash ruling: the Green Herb returns to the herb pile; the Antique
+    // Coin (mansion item, no Resource pile) stays removed.
+    expect(next.removed).toContain(topTwo[1]);
+    expect(next.removed).not.toContain(topTwo[0]);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(topTwo[0]!))).toBe(true);
   });
 
   it('does not fire for a hit of 30 or less', () => {

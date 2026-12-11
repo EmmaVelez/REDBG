@@ -101,7 +101,8 @@ describe('Ecliptic Express (ce-009) — single explore', () => {
     const chosen = p.options[0]!;
     const after = applyAction(out, { type: 'chooseOption', seat: 0, promptId: p.id, option: 0 });
     expect(after.seats[0]?.discard).not.toContain(chosen);
-    expect(after.removed).toContain(chosen);
+    expect(after.removed).not.toContain(chosen);
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes(chosen))).toBe(true);
     expect(ecliptic(after)).toEqual([]);
   });
 
@@ -241,7 +242,8 @@ describe('Ecliptic Express (ce-009) — Sherry forced explore', () => {
     const chosen = p.options[0]!;
     const after = applyAction(out, { type: 'chooseOption', seat: 1, promptId: p.id, option: 0 });
     expect(after.seats[1]?.discard).not.toContain(chosen);
-    expect(after.removed).toContain(chosen);
+    expect(after.removed).not.toContain(chosen);
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes(chosen))).toBe(true);
   });
 
   it('no prompt when the forced explore does not defeat', () => {

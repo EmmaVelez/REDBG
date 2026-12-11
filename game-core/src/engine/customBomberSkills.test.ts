@@ -272,7 +272,8 @@ describe('SK-035 Bomber LV.2 — "Explosive" weapons get 1 extra use before Tras
     next = setMansionTop(next, 'ma-002');
     next = applyAction(next, { type: 'explore', seat: 0, weapons: [g.id], exploreCount: 1 });
     expect(next.seats[0]?.playArea).not.toContain(g.id);
-    expect(next.removed).toContain(g.id);
+    expect(next.removed).not.toContain(g.id);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(g.id))).toBe(true);
     expect(remainingWeaponUses(next, 0, g.id)).toBe(0);
   });
 
@@ -282,7 +283,8 @@ describe('SK-035 Bomber LV.2 — "Explosive" weapons get 1 extra use before Tras
     s = setMansionTop(g.state, 'ma-001');
     const next = applyAction(s, { type: 'explore', seat: 0, weapons: [g.id], exploreCount: 1 });
     expect(next.seats[0]?.playArea).not.toContain(g.id);
-    expect(next.removed).toContain(g.id);
+    expect(next.removed).not.toContain(g.id);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(g.id))).toBe(true);
   });
 
   it('can spend both uses in a single explore (declared twice)', () => {
@@ -293,7 +295,8 @@ describe('SK-035 Bomber LV.2 — "Explosive" weapons get 1 extra use before Tras
     const next = applyAction(s, { type: 'explore', seat: 0, weapons: [g.id, g.id], exploreCount: 1 });
     // 2 x 15 = 30 damage against 25 HP, and both uses are spent at once.
     expect(next.seats[0]?.attached.some(id => next.cards[id]?.cardId === 'ma-004')).toBe(true);
-    expect(next.removed).toContain(g.id);
+    expect(next.removed).not.toContain(g.id);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(g.id))).toBe(true);
   });
 });
 

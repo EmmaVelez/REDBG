@@ -166,8 +166,11 @@ describe('IN-002 Virulent Frenzy — "Look at the top three cards of your invent
         : p)),
     };
     const after = applyAction(rigged, { type: 'attack', seat: 0, targetSeat: 1, infectionCardIds: ['in-002#1'] });
-    expect(after.removed).toContain('am-001#1');
-    expect(after.removed).toContain('we-009#1');
+    // Trash ruling: both non-Infection cards return to their Resource piles.
+    expect(after.removed).not.toContain('am-001#1');
+    expect(after.removed).not.toContain('we-009#1');
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes('am-001#1'))).toBe(true);
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes('we-009#1'))).toBe(true);
     const prompt = after.prompts.find(p => p.payload?.kind === 'virulentFrenzyOrder');
     expect(prompt).toBeDefined();
     if (prompt === undefined) return;

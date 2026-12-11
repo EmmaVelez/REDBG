@@ -196,7 +196,8 @@ describe('CH-005 L2: Trash 1 card to negate Damage', () => {
     expect(next.seats[0]?.hp).toBe(70);
     expect(next.seats[0]?.downed).toBe(false);
     expect(next.seats[0]?.hand).not.toContain(trashable);
-    expect(next.removed).toContain(trashable);
+    expect(next.removed).not.toContain(trashable);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(trashable))).toBe(true);
     expect(findPrompt(next, 'jillNegateDamage')).toBeUndefined();
   });
 
@@ -233,7 +234,8 @@ describe('CH-005 L2: Trash 1 card to negate Damage', () => {
     });
     expect(next.seats[0]?.hp).toBe(15);
     expect(next.seats[0]?.downed).toBe(false);
-    expect(next.removed).toContain(trashable);
+    expect(next.removed).not.toContain(trashable);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(trashable))).toBe(true);
   });
 
   it('Decline on a lethal hit downs her', () => {
@@ -290,6 +292,7 @@ describe('CH-005 L2: Trash 1 card to negate Damage', () => {
     });
     expect(accepted.seats[0]?.hp).toBe(70);
     expect(accepted.seats[0]?.downed).toBe(false);
-    expect(accepted.removed).toContain(trashable);
+    expect(accepted.removed).not.toContain(trashable);
+    expect(Object.values(accepted.marketPiles).some(p => p.cards.includes(trashable))).toBe(true);
   });
 });

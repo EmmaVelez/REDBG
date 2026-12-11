@@ -170,7 +170,10 @@ describe('Passage to the Shed (loc-025)', () => {
 
   it('offers the XP-trash window when a card is trashed (grenade after use)', () => {
     const out = applyAction(shedGame(), { type: 'explore', seat: 0, weapons: ['we-001#g1'], exploreCount: 1 });
-    expect(out.removed).toContain('we-001#g1');
+    // Trash ruling: the spent grenade returns to its pile (the Shed window
+    // still triggers off the trash during the explore).
+    expect(out.removed).not.toContain('we-001#g1');
+    expect(Object.values(out.marketPiles).some(p => p.cards.includes('we-001#g1'))).toBe(true);
     const p = byKind(out, 'passageShedTrash')[0];
     expect(p?.seat).toBe(0);
     expect(p?.options).toContain('am-001#d1');
@@ -185,7 +188,8 @@ describe('Passage to the Shed (loc-025)', () => {
     const idx = p.options.indexOf('am-001#d1');
     const trashed = applyAction(out, { type: 'chooseOption', seat: 0, promptId: p.id, option: idx });
     expect(trashed.seats[0]?.xp).toBe(2); // 3 - 1
-    expect(trashed.removed).toContain('am-001#d1');
+    expect(trashed.removed).not.toContain('am-001#d1');
+    expect(Object.values(trashed.marketPiles).some(p => p.cards.includes('am-001#d1'))).toBe(true);
     expect(trashed.seats[0]?.discard).not.toContain('am-001#d1');
     const declined = applyAction(out, { type: 'chooseOption', seat: 0, promptId: p.id, option: p.options.length - 1 });
     expect(declined.seats[0]?.xp).toBe(3);

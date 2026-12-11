@@ -302,7 +302,8 @@ describe('CW-029 Sawed-Off Double Barrel — +1 card, trash Ammo for +X', () => 
     const prompt = prompted.prompts.find(p => p.payload?.kind === 'cw029TrashAmmo');
     expect(prompt).toBeDefined();
     const resolved = applyAction(prompted, { type: 'chooseOption', seat: 0, promptId: prompt!.id, option: 0 });
-    expect(resolved.removed).toContain(am.id);
+    expect(resolved.removed).not.toContain(am.id);
+    expect(Object.values(resolved.marketPiles).some(p => p.cards.includes(am.id))).toBe(true);
     expect(resolved.seats[0]?.playArea).not.toContain(am.id);
     expect(resolved.seats[0]?.weaponDamageBonusById?.[a.id]).toBe(10);
   });

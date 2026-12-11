@@ -150,7 +150,8 @@ describe('Attic — trash an action for a better one', () => {
     const trashPrompt = out.prompts.find(p => p.payload?.kind === 'atticActionChoice');
     expect(trashPrompt).toBeDefined();
     out = applyAction(out, { type: 'chooseOption', seat: 0, promptId: trashPrompt!.id, option: 0 });
-    expect(out.removed).toContain(trash);
+    expect(out.removed).not.toContain(trash);
+    expect(Object.values(out.marketPiles).some(p => p.cards.includes(trash))).toBe(true);
     const gainPrompt = out.prompts.find(p => p.payload?.kind === 'atticGainChoice');
     expect(gainPrompt).toBeDefined();
     const pick = gainPrompt!.options[0]!;
@@ -181,7 +182,8 @@ describe('Art Supply Room — end-of-turn phase', () => {
     const pick = hand[0]!;
     const afterPick = applyAction(ended, { type: 'postTurnTrashChoose', seat: 0, instanceId: pick });
     expect(afterPick.postTurnTrashIds).toEqual([pick]);
-    expect(afterPick.removed).toContain(pick);
+    expect(afterPick.removed).not.toContain(pick);
+    expect(Object.values(afterPick.marketPiles).some(p => p.cards.includes(pick))).toBe(true);
     expect(afterPick.pendingEndPhaseSeat).toBe(0);
 
     const done = applyAction(afterPick, { type: 'postTurnTrashChoose', seat: 0, instanceId: 'Done' });

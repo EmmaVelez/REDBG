@@ -1,4 +1,4 @@
-import type { CardDef, CardBonuses } from '../types';
+import type { CardDef, CardBonuses, GameState } from '../types';
 
 export interface BonusSnapshot {
   readonly cards: number;
@@ -127,4 +127,92 @@ export function trashDestination(card: CardDef, opts?: { readonly explosivesToDi
     return opts?.explosivesToDiscard ? 'discard' : 'removed';
   }
   return 'keep';
+}
+
+/**
+ * Home market pile for a card: the first market pile that still contains a
+ * copy, or — when that pile has been depleted (no copy anywhere) — the pile
+ * whose setup spec lists the card (`marketPileCardIds`), or the
+ * `custom-<id>` pile for costed custom cards. Undefined means the card has
+ * no home pile.
+ */
+export function marketPileIdFor(state: GameState, cardId: string): string | undefined {
+  for (const pile of Object.values(state.marketPiles)) {
+    if (pile.cards.some(id => state.cards[id]?.cardId === cardId)) return pile.pileId;
+  }
+  for (const [pileId, cardIds] of Object.entries(state.marketPileCardIds ?? {})) {
+    if (cardIds.includes(cardId) && state.marketPiles[pileId] !== undefined) return pileId;
+  }
+  const custom = state.marketPiles[`custom-${cardId}`];
+  return custom !== undefined ? custom.pileId : undefined;
+}
+
+/** Printed self-removal ("Remove this card/it from the game") beats the trash rule. */
+const EXPLICIT_REMOVE_RE = /remove (this card|it) from the game/i;
+
+/** Every string a pending prompt mentions (payload values + options). */
+function promptReferencedIds(state: GameState): ReadonlySet<string> {
+  const out = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') out.add(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v !== null && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  for (const p of state.prompts) {
+    walk(p.payload);
+    for (const o of p.options) out.add(o);
+  }
+  return out;
+}
+
+/**
+ * Manny ruling: trashed cards always return to their corresponding pile;
+ * a card leaves the game only when it explicitly says to remove it.
+ * Applied as a before/after diff at the `applyAction` / `startTurn` choke
+ * points so every trash source (played items, used explosives, hand-trash
+ * costs, turn-start trashes) is covered exactly once: any instance newly
+ * in `removed` whose def has a home pile goes back to the BOTTOM of that
+ * pile (appended — pile tops stay stable for pending gain prompts).
+ * Exemptions:
+ *  - the card's own text explicitly removes it (EX-002, ac-046);
+ *  - an effect explicitly removed it this action (`explicitlyRemovedIds`,
+ *    e.g. MA-020/MA-089 pile-top removals) — the marker is then cleared;
+ *  - a pending prompt still references it (multi-step flows like Rebecca's
+ *    trash redirect): it is reconsidered when that reference clears.
+ * Cards with no home pile (tokens, mansion cards, skills) stay removed.
+ */
+export function returnTrashedCardsToPiles(before: GameState, after: GameState): GameState {
+  const explicit = new Set(after.explicitlyRemovedIds ?? []);
+  const beforeRefs = promptReferencedIds(before);
+  const afterRefs = promptReferencedIds(after);
+  const beforeRemoved = new Set(before.removed);
+  const candidates = new Set<string>();
+  for (const id of after.removed) {
+    if (!beforeRemoved.has(id)) candidates.add(id);
+    else if (beforeRefs.has(id) && !afterRefs.has(id)) candidates.add(id);
+  }
+  let out = after;
+  if (explicit.size > 0) out = { ...out, explicitlyRemovedIds: undefined };
+  for (const id of candidates) {
+    if (explicit.has(id) || afterRefs.has(id)) continue;
+    const inst = out.cards[id];
+    if (inst === undefined) continue;
+    const def = out.cardDefs[inst.cardId];
+    if (def === undefined) continue;
+    if (EXPLICIT_REMOVE_RE.test(def.text ?? '')) continue;
+    const pileId = marketPileIdFor(out, def.id);
+    if (pileId === undefined) continue;
+    const pile = out.marketPiles[pileId];
+    if (pile === undefined) continue;
+    out = {
+      ...out,
+      removed: out.removed.filter(x => x !== id),
+      marketPiles: { ...out.marketPiles, [pileId]: { ...pile, cards: [...pile.cards, id] } },
+      cards: {
+        ...out.cards,
+        [id]: { instanceId: id, cardId: inst.cardId, location: { zone: 'marketPile', index: pile.cards.length, pileId } },
+      },
+    };
+  }
+  return out;
 }

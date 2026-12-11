@@ -193,7 +193,9 @@ describe('ch-006e Excella L1 — trash Ammunition for a better one', () => {
     const gained = g!.options[0]!;
     s = answer(s, 'excellaGainAmmo', gained);
     expect(s.seats[0]?.discard).toContain(gained);
-    expect(s.removed).toContain(withAmmo.ids[0]!);
+    // Trash ruling: the spent ammunition returns to its Resource pile.
+    expect(s.removed).not.toContain(withAmmo.ids[0]!);
+    expect(Object.values(s.marketPiles).some(p => p.cards.includes(withAmmo.ids[0]!))).toBe(true);
   });
 
   it('declining trashes nothing', () => {

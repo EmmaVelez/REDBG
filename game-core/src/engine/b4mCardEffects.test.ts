@@ -84,7 +84,9 @@ describe('Back For More - AC-002 Fateful Encounter', () => {
     if (trash === undefined) return;
     const option = trash.options.indexOf(trashId);
     const trashed = applyAction(played, { type: 'chooseOption', seat: 0, promptId: trash.id, option });
-    expect(trashed.removed).toContain(trashId);
+    // Trash ruling: the trashed card returns to its Resource pile.
+    expect(trashed.removed).not.toContain(trashId);
+    expect(Object.values(trashed.marketPiles).some(p => p.cards.includes(trashId))).toBe(true);
 
     const shufflePrompt = promptOf(trashed, 'b4mShuffleChoose');
     expect(shufflePrompt).toBeDefined();

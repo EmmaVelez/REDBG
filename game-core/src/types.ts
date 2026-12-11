@@ -1981,6 +1981,12 @@ export interface GameState {
   /** Removed-from-game cards. */
   readonly removed: readonly string[];
 
+  /** Transient within-action marker: instance ids an effect explicitly
+   *  removed from the game (e.g. MA-020/MA-089 pile-top removals). The
+   *  trash-to-pile choke point skips these and clears the field, so an
+   *  explicit removal is never "helpfully" returned to its pile. */
+  readonly explicitlyRemovedIds?: readonly string[];
+
   /** EV-002 Nemesis Pursuit: while set, every Infected battled this turn gets
    *  +hp Health and +attack Damage. Set when the event is revealed, cleared at
    *  the start of the next turn. */

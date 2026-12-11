@@ -100,7 +100,7 @@ import {
   plusDamagePerUnusedAction,
   effectiveWeaponTags,
   } from './abilities';
-import { sumBonuses, applyBonusPools } from './cards';
+import { sumBonuses, applyBonusPools, marketPileIdFor, returnTrashedCardsToPiles } from './cards';
 import { advanceTurn, isTurnEligible } from './turn';
 import { startTurn } from './game';
 import { gainCard } from './gainCard';
@@ -1691,6 +1691,9 @@ export function applyAction(state: GameState, action: Action): GameState {
   // its counters to the shared supply. Diffed here, at the wrapper choke
   // point, so every damage source is covered exactly once.
   final = returnCountersForNewlyDowned(state, final);
+  // Trash ruling: trashed cards always return to their corresponding pile;
+  // only explicit "remove from the game" texts remove a card for good.
+  final = returnTrashedCardsToPiles(state, final);
   return final;
 }
 
@@ -2514,24 +2517,6 @@ export function recordTargeted(
       return { ...s, targetedBy: [...cur, { seat: bySeat, reason }].slice(-3) };
     }),
   };
-}
-
-/**
- * Home market pile for a card: the first market pile that still contains a
- * copy, or — when that pile has been depleted (no copy anywhere) — the pile
- * whose setup spec lists the card (`marketPileCardIds`), or the
- * `custom-<id>` pile for costed custom cards. Undefined means the card has
- * no home pile and should be removed instead of orphaned.
- */
-function marketPileIdFor(state: GameState, cardId: string): string | undefined {
-  for (const pile of Object.values(state.marketPiles)) {
-    if (pile.cards.some(id => state.cards[id]?.cardId === cardId)) return pile.pileId;
-  }
-  for (const [pileId, cardIds] of Object.entries(state.marketPileCardIds ?? {})) {
-    if (cardIds.includes(cardId) && state.marketPiles[pileId] !== undefined) return pileId;
-  }
-  const custom = state.marketPiles[`custom-${cardId}`];
-  return custom !== undefined ? custom.pileId : undefined;
 }
 
 function applyActionInternal(state: GameState, action: Action): GameState {
@@ -3578,12 +3563,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               const pile = finalMarketPiles[pileId];
               if (pile === undefined) continue;
               finalRemoved = finalRemoved.filter(x => x !== id);
-              finalMarketPiles = { ...finalMarketPiles, [pileId]: { ...pile, cards: [id, ...pile.cards] } };
+              finalMarketPiles = { ...finalMarketPiles, [pileId]: { ...pile, cards: [...pile.cards, id] } };
               const inst = state.cards[id];
               if (inst !== undefined) {
                 finalCards = {
                   ...finalCards,
-                  [id]: { instanceId: id, cardId: inst.cardId, location: { zone: 'marketPile', index: 0, pileId } },
+                  [id]: { instanceId: id, cardId: inst.cardId, location: { zone: 'marketPile', index: pile.cards.length, pileId } },
                 };
               }
             }
@@ -17323,6 +17308,8 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           ...nextBase,
           marketPiles: { ...state.marketPiles, [chosen as string]: { ...pile, cards: pile.cards.slice(1) } },
           removed: [...state.removed, top],
+          // Explicit removal by MA-089's effect: exempt from trash-to-pile.
+          explicitlyRemovedIds: [...(state.explicitlyRemovedIds ?? []), top],
           prompts: newPrompts,
         };
       }

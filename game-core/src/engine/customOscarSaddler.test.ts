@@ -144,7 +144,8 @@ describe('CI-001 Oscar - Zombie Elephant', () => {
     const next = applyAction(a2, { type: 'explore', seat: 0, weapons: [w1, w2], exploreCount: 1 });
     // 50 + 10 = 60 < 120 Health -> not defeated; the 50-damage weapon is trashed.
     expect(next.seats[0]?.hp).toBe(70); // Oscar deals 10
-    expect(next.removed).toContain(w1);
+    expect(next.removed).not.toContain(w1);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(w1))).toBe(true);
     expect(next.removed).not.toContain(w2);
     expect(next.seats[0]?.playArea).not.toContain(w1);
     expect(next.seats[0]?.playArea).toContain(w2);
@@ -155,8 +156,10 @@ describe('CI-001 Oscar - Zombie Elephant', () => {
     const { state: a1, id: w1 } = addWeapon(state, 0, 'we-009');
     const { state: a2, id: w2 } = addWeapon(a1, 0, 'we-009');
     const next = applyAction(a2, { type: 'explore', seat: 0, weapons: [w1, w2], exploreCount: 1 });
-    expect(next.removed).toContain(w1);
-    expect(next.removed).toContain(w2);
+    expect(next.removed).not.toContain(w1);
+    expect(next.removed).not.toContain(w2);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(w1))).toBe(true);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(w2))).toBe(true);
   });
 
   it('trashes nothing when he is defeated', () => {
@@ -199,7 +202,8 @@ describe('CI-001 / CI-003 in a multi-explore', () => {
     const next = applyAction(a2, { type: 'explore', seat: 0, weapons: [w1, w2], exploreCount: 2 });
     // Combined 120 + 20 = 140 Health vs 60 damage -> not defeated; the
     // 50-damage weapon is trashed.
-    expect(next.removed).toContain(w1);
+    expect(next.removed).not.toContain(w1);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(w1))).toBe(true);
     expect(next.removed).not.toContain(w2);
   });
 });

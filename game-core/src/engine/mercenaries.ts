@@ -239,6 +239,9 @@ export function removePileTop(state: GameState, pileId: string): GameState {
     ...state,
     marketPiles: { ...state.marketPiles, [pileId]: { ...pile, cards: pile.cards.slice(1) } },
     removed: [...state.removed, top],
+    // Explicit removal (the infected's text says "from the game"): mark it
+    // so the trash-to-pile choke point leaves it removed.
+    explicitlyRemovedIds: [...(state.explicitlyRemovedIds ?? []), top],
   };
 }
 

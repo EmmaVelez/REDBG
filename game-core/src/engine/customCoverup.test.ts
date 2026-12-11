@@ -124,7 +124,8 @@ describe('CV-001 Cover-up turn-start trash', () => {
     if (p === undefined) return;
     const afterTrash = applyAction(st, { type: 'chooseOption', seat: 0, promptId: p.id, option: p.options.indexOf('Trash') });
     expect(afterTrash.seats[0]?.hand).not.toContain(id);
-    expect(afterTrash.removed).toContain(id);
+    expect(afterTrash.removed).not.toContain(id);
+    expect(Object.values(afterTrash.marketPiles).some(p => p.cards.includes(id))).toBe(true);
     const peek = findPrompt(afterTrash, 'coverUpPeek');
     expect(peek).toBeDefined();
     expect(peek?.text).toContain('Move it to the bottom');

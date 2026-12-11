@@ -68,7 +68,9 @@ describe("CAC-001 Can't Let Go", () => {
     // Trash one card, then DONE (only one card in the pool).
     const pick = prompt!.options[0]!;
     const afterPick = applyAction(s, { type: 'chooseOption', seat: 0, promptId: prompt!.id, option: 0 });
-    expect(afterPick.removed).toContain(pick);
+    // Trash ruling: the picked card returns to its Resource pile.
+    expect(afterPick.removed).not.toContain(pick);
+    expect(Object.values(afterPick.marketPiles).some(p => p.cards.includes(pick))).toBe(true);
   });
 
   it('trashes itself and draws when the discard ends up empty', () => {
@@ -80,7 +82,8 @@ describe("CAC-001 Can't Let Go", () => {
     s = applyAction(played.state, { type: 'playActionCard', seat: 0, instanceId: played.id });
     const prompt = s.prompts.find(p => p.payload?.kind === 'cantLetGoChoice')!;
     const after = applyAction(s, { type: 'chooseOption', seat: 0, promptId: prompt.id, option: 0 });
-    expect(after.removed).toContain(keep);
+    expect(after.removed).not.toContain(keep);
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes(keep))).toBe(true);
     // Discard is still empty -> this card trashes itself and +1 card is drawn.
     const seat = after.seats[0] as PlayerState;
     expect(seat.playArea).not.toContain(played.id);

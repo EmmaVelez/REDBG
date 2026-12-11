@@ -434,7 +434,9 @@ describe('EX-007 Blue Herb', () => {
     expect(next.supply).toContain('ex-009#1');
     expect(next.removed).not.toContain(id);
     const pile = Object.values(next.marketPiles).find(p => p.pileId === 'custom-ex-007');
-    expect(pile?.cards[0]).toBe(id);
+    // Returns to the BOTTOM of its pile (trash ruling), buyable again.
+    expect(pile?.cards[pile.cards.length - 1]).toBe(id);
+    expect(pile?.cards).toContain(id);
   });
 
   it('still returns to its own pile after that single-card pile has been emptied', () => {
@@ -451,7 +453,9 @@ describe('EX-007 Blue Herb', () => {
     const { state, id } = addCard(emptied, 0, 'ex-007');
     const next = applyAction(state, { type: 'playItem', seat: 0, instanceId: id });
     const pile = Object.values(next.marketPiles).find(p => p.pileId === 'custom-ex-007');
-    expect(pile?.cards[0]).toBe(id);
+    // Returns to the BOTTOM of its pile (trash ruling), buyable again.
+    expect(pile?.cards[pile.cards.length - 1]).toBe(id);
+    expect(pile?.cards).toContain(id);
     expect(next.removed).not.toContain(id);
   });
 });

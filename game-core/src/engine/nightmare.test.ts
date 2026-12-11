@@ -235,7 +235,8 @@ describe('Nightmare characters', () => {
     const next = exploreWithHandgunAndGrenade(withJunk, 'ma-058'); // hp 30 -> defeated
     const promptId = findPrompt(next, 'maskTrashDiscard');
     const trashed = choose(next, 0, promptId, 0);
-    expect(trashed.removed.some(id => trashed.cards[id]?.cardId === 'am-001')).toBe(true);
+    expect(trashed.removed.some(id => trashed.cards[id]?.cardId === 'am-001')).toBe(false);
+    expect(Object.values(trashed.marketPiles).some(p => p.cards.some(id => trashed.cards[id]?.cardId === 'am-001'))).toBe(true);
   });
 
   it('CH-040 Mysterious Mask L2: discard an Action card from hand for +2 cards', () => {
@@ -264,7 +265,8 @@ describe('Nightmare characters', () => {
     next = choose(next, 0, trashPrompt, 0);
     const gainPrompt = findPrompt(next, 'leonGainCard');
     const gained = choose(next, 0, gainPrompt, 0);
-    expect(gained.removed.some(id => gained.cards[id]?.cardId === 'am-001')).toBe(true);
+    expect(gained.removed.some(id => gained.cards[id]?.cardId === 'am-001')).toBe(false);
+    expect(Object.values(gained.marketPiles).some(p => p.cards.some(id => gained.cards[id]?.cardId === 'am-001'))).toBe(true);
     expect(gained.seats[0]?.discard.length).toBe((next.seats[0]?.discard.length ?? 0) + 1);
   });
 
@@ -666,7 +668,8 @@ describe('Nightmare actions', () => {
     const returnPrompt = findPrompt(next, 'pdaReturn');
     next = choose(next, 0, returnPrompt, 0); // Top
     const trashed = ids[0];
-    expect(next.removed).toContain(trashed);
+    expect(next.removed).not.toContain(trashed);
+    expect(Object.values(next.marketPiles).some(p => p.cards.includes(trashed!))).toBe(true);
     expect(next.seats[0]?.inventory).toContain(ids[1] ?? '');
     expect(next.seats[0]?.inventory).toContain(ids[2] ?? '');
   });

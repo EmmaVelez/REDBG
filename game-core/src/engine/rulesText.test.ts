@@ -160,7 +160,8 @@ describe('WE-030 Hand Cannon — "Trash one ammunition from your play area"', ()
       seats: s.seats.map((p, i) => (i === 0 ? { ...p, playArea: ['am-001#1'] } : p)),
     };
     const after = applyAction(withAmmo, { type: 'explore', seat: 0, weapons: ['we-030#1'], exploreCount: 1 });
-    expect(after.removed).toContain('am-001#1');
+    expect(after.removed).not.toContain('am-001#1');
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes('am-001#1'))).toBe(true);
     expect(after.seats[0]?.playArea ?? []).not.toContain('am-001#1');
   });
 });

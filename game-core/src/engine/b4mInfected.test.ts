@@ -415,7 +415,8 @@ describe('Back For More — attached-name scaling and seat clauses', () => {
       option: prompt!.options.indexOf(assist.id),
     });
     expect(cleared.seats.filter(x => x.b4mNoWeaponCardsNextTurn === true)).toHaveLength(0);
-    expect(cleared.removed).toContain(assist.id);
+    expect(cleared.removed).not.toContain(assist.id);
+    expect(Object.values(cleared.marketPiles).some(p => p.cards.includes(assist.id))).toBe(true);
   });
 
   test('MA-048 blocks Weapon-card plays and Weapon use on the locked turn', () => {

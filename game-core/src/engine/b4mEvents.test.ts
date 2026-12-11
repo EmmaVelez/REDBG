@@ -648,7 +648,8 @@ describe('Back For More — Mansion Events', () => {
       promptId: prompt!.id,
       option: 1,
     });
-    expect(after.removed).toContain(card);
+    expect(after.removed).not.toContain(card);
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes(card))).toBe(true);
     expect(after.seats[0]!.weaponDamageBonusThisTurn).toBe(before + 10);
     expect(after.seats[0]!.hand.includes(card) || after.seats[0]!.playArea.includes(card)).toBe(false);
 

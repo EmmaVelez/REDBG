@@ -179,7 +179,9 @@ describe('Back For More - Assist window', () => {
     expect(after.seats[0]?.hp).toBe(10);
     expect(after.seats[0]?.attached).not.toContain(top.id);
     expect(after.mansionDeck?.[after.mansionDeck.length - 1]).toBe(top.id);
-    expect(after.removed).toContain(assist.id);
+    // Trash ruling: the spent assist returns to its Resource pile.
+    expect(after.removed).not.toContain(assist.id);
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes(assist.id))).toBe(true);
     expect(after.seats[0]?.exploresLeft).toBe(Math.max(exploresBefore - 1, 0));
   });
 
@@ -196,7 +198,9 @@ describe('Back For More - Assist window', () => {
 
     // The battle resolved normally: 5 Damage vs 15 Health -> 10 Damage taken.
     expect(after.seats[0]?.hp).toBe(70);
-    expect(after.removed).toContain(assist.id);
+    // Trash ruling: the spent assist returns to its Resource pile.
+    expect(after.removed).not.toContain(assist.id);
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes(assist.id))).toBe(true);
   });
 
   test('AC-017 Last Stand (trash self) leaves the Infected on top and deals no Damage', () => {

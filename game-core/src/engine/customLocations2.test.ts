@@ -125,7 +125,8 @@ describe("Lord Spencer's Study", () => {
     const trashPrompt = out.prompts.find(p => p.payload?.kind === 'trashUpToTwoFromDiscard');
     if (trashPrompt === undefined) throw new Error('no trash prompt raised');
     out = applyAction(out, { type: 'chooseOption', seat: 0, promptId: trashPrompt.id, option: 0 });
-    expect(out.removed).toContain(victim);
+    expect(out.removed).not.toContain(victim);
+    expect(Object.values(out.marketPiles).some(p => p.cards.includes(victim))).toBe(true);
     expect((out.seats[0] as PlayerState).xp ?? 0).toBe(xpBefore + 1);
   });
 });

@@ -161,7 +161,8 @@ describe('Underground Passage — trash and upgrade', () => {
     const trashPrompt = out.prompts.find(p => p.payload?.kind === 'passageActionChoice');
     expect(trashPrompt).toBeDefined();
     out = applyAction(out, { type: 'chooseOption', seat: 0, promptId: trashPrompt!.id, option: 0 });
-    expect(out.removed).toContain(trash);
+    expect(out.removed).not.toContain(trash);
+    expect(Object.values(out.marketPiles).some(p => p.cards.includes(trash))).toBe(true);
     const gainPrompt = out.prompts.find(p => p.payload?.kind === 'passageGainChoice');
     expect(gainPrompt).toBeDefined();
     // Choose the first offered action (up to cost 30 + 20).

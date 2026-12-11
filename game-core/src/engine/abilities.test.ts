@@ -182,8 +182,9 @@ describe('passive abilities through applyAction (level-gated)', () => {
     expect(l1.seats[0]?.turnGold).toBe(20);
   });
 
-  it('explosive weapons are trashed after use; Jill L2 sends them to discard instead', () => {
-    // Use a non-Jill character first: grenade used in explore goes to removed.
+  it('explosive weapons are trashed after use (back to their pile); Jill L2 sends them to discard instead', () => {
+    // Use a non-Jill character first: grenade used in explore is trashed,
+    // which returns it to its Resource pile (trash ruling).
     const s = gameWith('ch-008'); // Chris (level 0, no interference)
     const grenaded = tune(s, {
       level: 0 as const,
@@ -199,7 +200,8 @@ describe('passive abilities through applyAction (level-gated)', () => {
       },
     };
     const after = applyAction(withGrenade, { type: 'explore', seat: 0, weapons: ['we-001#1'], exploreCount: 1 });
-    expect(after.removed).toContain('we-001#1');
+    expect(after.removed).not.toContain('we-001#1');
+    expect(Object.values(after.marketPiles).some(p => p.cards.includes('we-001#1'))).toBe(true);
     expect(after.seats[0]?.playArea).not.toContain('we-001#1');
 
     // Jill at L2: the same grenade goes to her discard, not removed.
@@ -408,9 +410,11 @@ describe('batch-2 exotic passives through applyAction', () => {
     const sent = applyAction(trashed, { type: 'chooseOption', seat: 0, promptId: redirect.id, option: 1 });
     expect(sent.seats[1]?.discard.length).toBe((trashed.seats[1]?.discard.length ?? 0) + 1);
     expect(sent.removed.length).toBe(trashed.removed.length - 1);
-    // alternatively, leaving it in trash keeps removed as-is
+    // alternatively, leaving it in trash returns it to its Resource pile
+    // (trash ruling) instead of keeping it removed.
     const kept = applyAction(trashed, { type: 'chooseOption', seat: 0, promptId: redirect.id, option: 0 });
-    expect(kept.removed).toEqual(trashed.removed);
+    expect(kept.removed).toEqual([]);
+    expect(Object.values(kept.marketPiles).some(p => p.cards.includes('am-001#1'))).toBe(true);
     expect(kept.seats[1]?.discard).toEqual(trashed.seats[1]?.discard);
   });
 

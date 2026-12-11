@@ -210,6 +210,39 @@ test('Green Herb returns to the herb pile even when that pile is depleted', () =
   expect(next.cards[herbId]?.location).toMatchObject({ zone: 'marketPile', pileId: 'herb' });
 });
 
+test('used Grenade returns to its pile even when that pile is depleted', () => {
+  const s0 = setup(
+    {
+      seed: 11,
+      players: [
+        { name: 'P', controller: 'human', characterCardId: 'ch-002' },
+        { name: 'Foe', controller: 'human', characterCardId: 'ch-003' },
+      ],
+    },
+    PREMIER_CARDS,
+    FIRST_TIMER_PILES,
+    STANDARD_MANSION_DECK,
+  );
+  const grenadePile = Object.values(s0.marketPiles).find(p =>
+    p.cards.some(id => s0.cards[id]?.cardId === 'we-001'));
+  expect(grenadePile).toBeDefined();
+  const grenadeId = grenadePile!.cards[0]!;
+  const s: GameState = {
+    ...s0,
+    marketPiles: {
+      ...s0.marketPiles,
+      [grenadePile!.pileId]: { pileId: grenadePile!.pileId, cards: [] },
+    },
+    seats: s0.seats.map((p, i) => (i === 0 ? { ...p, hand: [grenadeId], hp: 100, turnAmmo: 0, exploresLeft: 1 } : p)),
+  };
+  const next = applyAction(s, { type: 'explore', seat: 0, weapons: [grenadeId], exploreCount: 1 });
+  // "Trashed after use" returns the Grenade to its (empty) pile; it is NOT
+  // removed from the game.
+  expect(next.removed).not.toContain(grenadeId);
+  expect(next.marketPiles[grenadePile!.pileId]!.cards).toEqual([grenadeId]);
+  expect(next.cards[grenadeId]?.location).toMatchObject({ zone: 'marketPile', pileId: grenadePile!.pileId });
+});
+
 test('First Aid Spray', () => {
   const s = applyAction(baseState({ seat0: { hp: 30, hand: ['i3'] } }), { type: 'playItem', seat: 0, instanceId: 'i3' });
   expect(p0(s).hp).toBe(100);
