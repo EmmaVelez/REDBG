@@ -1522,6 +1522,9 @@ export interface PlayerState {
    *  re-dispatching the parked Explore, so neither the allocation prompt nor
    *  the Assist window opens again for the same Explore. */
   readonly b4mAllocationPending?: boolean;
+  /** MA-037CM Napad (CM): the used Weapon the exploring Player chose to lower
+   *  to 0 Damage this turn (consumed by the re-dispatched Explore). */
+  readonly b4mZeroWeaponChoice?: string;
   /** LOC-002 Arklay Laboratory: its "+10 damage per card gained this turn on
    *  the first explore" is armed once the ammo is actually gained. Cleared at
    *  turn start and after the explore that consumes it. */
@@ -1805,6 +1808,24 @@ export interface B4mAllocationAsk {
   /** The parked Explore action, re-dispatched once the choice is made. */
   readonly action: Extract<Action, { type: 'explore' }>;
   readonly choices: readonly B4mAllocationChoice[];
+}
+
+/**
+ * MA-037CM Napad (CM): "lower the Damage of 1 Weapon the Exploring Character
+ * is using to 0 during this turn." The Explore is parked after the Reveal is
+ * known but before the battle math, and re-dispatched with
+ * `PlayerState.b4mZeroWeaponChoice` set.
+ */
+export interface B4mZeroWeaponAsk {
+  readonly exploreSeat: number;
+  readonly action: Extract<Action, { type: 'explore' }>;
+  /** The used Weapon instances the Player may choose from. */
+  readonly weapons: readonly string[];
+}
+
+/** Transient result of the throwaway preview run that detects MA-037CM. */
+export interface B4mZeroWeaponPreview {
+  readonly weapons: readonly string[];
 }
 
 export interface GameState {
@@ -2109,6 +2130,15 @@ export interface GameState {
    *  exploring Player chooses which revealed Infected the pooled Damage
    *  Defeats (B4M p.26). */
   readonly b4mAllocationAsk?: B4mAllocationAsk;
+  /** MA-037CM: the Explore is parked while the exploring Player picks the
+   *  Weapon whose Damage drops to 0 for this turn. */
+  readonly b4mZeroWeaponAsk?: B4mZeroWeaponAsk;
+  /** Transient: set only on the throwaway state passed to the preview run so it
+   *  stops once MA-037CM is known to be part of the Reveal. */
+  readonly b4mZeroWeaponPreviewMode?: boolean;
+  /** Transient: the preview run's weapon list, read and discarded by the
+   *  caller. Never persisted. */
+  readonly b4mZeroWeaponPreview?: B4mZeroWeaponPreview;
   /** Transient: set only on the throwaway state passed to the preview run of
    *  an Explore, so it stops at the allocation point instead of resolving. */
   readonly b4mAllocationPreviewMode?: boolean;

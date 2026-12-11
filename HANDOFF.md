@@ -19,11 +19,16 @@ summons; the remaining per-card and per-Location abilities land next.
   cards of the Resource Pile it was placed in" now removes the top 3 cards of
   the live Mansion deck to `removed` (the engine has no per-pile identity; this
   is the documented reading).
-- **MA-037CM Napad (CM):** still deterministic — exactly one used Weapon (the
-  highest-Damage one) drops to 0, instead of every tied weapon; the printed
-  player choice remains a documented approximation.
-- `engine/b4mInfected.test.ts` is now 30 tests; `engine/backForMore.test.ts` is
-  36 (adds the shuffled-Round boundary test).
+- **MA-037CM Napad (CM):** a human explorer using 2+ Weapons now gets a real
+  `b4mZeroWeapon` prompt after the Reveal is known: a throwaway preview run
+  detects Napad, the Explore is parked (its log entry's weapons are stripped so
+  the once-per-turn check passes), and the re-dispatch applies
+  `PlayerState.b4mZeroWeaponChoice`. Bots and previews keep the highest-Damage
+  default. The answer is cleared once the Explore resolves (single, multi and
+  Mercenary paths).
+- `engine/b4mInfected.test.ts` is now 32 tests (adds single- and multi-Explore
+  MA-037CM choice coverage); `engine/backForMore.test.ts` is 36 (shuffled-Round
+  boundary).
 
 ### Previous pass — Countdown damage + MA-036CM/MA-048/MA-079/MA-082/MA-025JM
 

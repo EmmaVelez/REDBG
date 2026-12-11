@@ -489,4 +489,54 @@ describe('Back For More — attached-name scaling and seat clauses', () => {
     expect(removedTop.every(id => out.removed.includes(id))).toBe(true);
     expect(removedTop.every(id => !out.mansionDeck.includes(id))).toBe(true);
   });
+
+  test('MA-037CM lets a human pick which used Weapon drops to 0', () => {
+    let s = makeGame('b4mJake2');
+    // The test harness seats bots; make the explorer human so the choice prompts.
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, controller: 'human' as const } : x)) };
+    s = withExplores(s, 0, 1);
+    const napad = putOnTop(s, 'b4m-ma-037cm');
+    s = napad.state;
+    const magnum = giveCard(s, 0, 'b4m-we-020', 'hand');
+    s = magnum.state;
+    const knife = giveCard(s, 0, 'b4m-we-001', 'hand');
+    s = knife.state;
+    const parked = applyAction(s, {
+      type: 'explore', seat: 0, weapons: [magnum.id, knife.id], exploreCount: 1,
+    });
+    const prompt = parked.prompts.find(p => p.payload?.kind === 'b4mZeroWeapon');
+    expect(prompt).toBeDefined();
+    expect(parked.b4mZeroWeaponAsk?.weapons).toContain(magnum.id);
+    expect(parked.seats[0]?.attached.length).toBe(0);
+
+    // Zero the 60-Damage Crossbow: only the Knife's 5 lands, so Napad survives.
+    const resolved = applyAction(parked, {
+      type: 'chooseOption', seat: 0, promptId: prompt!.id, option: prompt!.options.indexOf(magnum.id),
+    });
+    expect(resolved.mansionDeck).toContain(napad.id);
+    expect(resolved.seats[0]?.attached).not.toContain(napad.id);
+    expect(resolved.seats[0]?.b4mZeroWeaponChoice).toBeUndefined();
+  });
+
+  test('MA-037CM also prompts in a multi-Explore and resolves the choice', () => {
+    let s = makeGame('b4mJake2');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, controller: 'human' as const } : x)) };
+    s = withExplores(s, 0, 2);
+    s = putOnTop(s, 'b4m-ma-090').state;
+    s = putOnTop(s, 'b4m-ma-037cm').state;
+    const magnum = giveCard(s, 0, 'b4m-we-020', 'hand');
+    s = magnum.state;
+    const knife = giveCard(s, 0, 'b4m-we-001', 'hand');
+    s = knife.state;
+    const parked = applyAction(s, {
+      type: 'explore', seat: 0, weapons: [magnum.id, knife.id], exploreCount: 2,
+    });
+    const prompt = parked.prompts.find(p => p.payload?.kind === 'b4mZeroWeapon');
+    expect(prompt).toBeDefined();
+    const resolved = applyAction(parked, {
+      type: 'chooseOption', seat: 0, promptId: prompt!.id, option: prompt!.options.indexOf(knife.id),
+    });
+    expect(resolved.b4mZeroWeaponAsk).toBeUndefined();
+    expect(resolved.seats[0]?.b4mZeroWeaponChoice).toBeUndefined();
+  });
 });

@@ -1104,6 +1104,7 @@ function applyJillStarsPeekHook(next: GameState, action: Action): GameState {
   // Back For More Co-Op allocation: the parked Explore has not fought yet;
   // the peek is offered only by the re-dispatched Explore.
   if (next.b4mAllocationAsk !== undefined) return next;
+  if (next.b4mZeroWeaponAsk !== undefined) return next;
   const seat = action.seat;
   const player = next.seats[seat];
   if (player === undefined || player.dead || player.downed) return next;
@@ -1381,6 +1382,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   if (action.type === 'explore') {
     const parked = internal.b4mAssistAsk !== undefined
       || internal.b4mAllocationAsk !== undefined
+      || internal.b4mZeroWeaponAsk !== undefined
       || internal.b4mRevealDirectionAsk !== undefined
       || internal.b4mGuessAsk !== undefined
       || internal.b4mExplosiveAsk !== undefined
@@ -1600,6 +1602,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   const b4mExploreResolved = action.type === 'explore'
     && final.b4mAssistAsk === undefined
     && final.b4mAllocationAsk === undefined
+    && final.b4mZeroWeaponAsk === undefined
     && final.b4mExplosiveAsk === undefined
     && final.b4mGuessAsk === undefined
     && final.b4mFlashGrenadeAsk === undefined
@@ -1748,6 +1751,7 @@ function applyWeaponTypeTracking(prev: GameState, next: GameState, action: Actio
     || next.exploreChoiceAsk !== undefined
     || next.b4mAssistAsk !== undefined
     || next.b4mAllocationAsk !== undefined
+    || next.b4mZeroWeaponAsk !== undefined
     || next.b4mExplosiveAsk !== undefined
     || next.b4mGuessAsk !== undefined
     || next.b4mFlashGrenadeAsk !== undefined
@@ -3629,6 +3633,45 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // Clock mode: Locations that enter play during this Explore; their
           // On Reveal effects are applied to the FINAL state below.
           const clockRevealed: string[] = [];
+          // MA-037CM Napad (CM): "lower the Damage of 1 Weapon the Exploring Character
+          // is using to 0 during this turn." A human with 2+ used Weapons gets a
+          // real choice: a throwaway preview run detects the Reveal, and the
+          // real Explore re-runs from the untouched state with
+          // `b4mZeroWeaponChoice` set. Bots/previews keep the highest-Damage
+          // default.
+          if (
+            (state.b4mRound !== undefined || state.b4mMercenary !== undefined)
+            && state.b4mZeroWeaponPreviewMode !== true
+            && state.b4mZeroWeaponAsk === undefined
+            && state.seats[seat]?.b4mZeroWeaponChoice === undefined
+            && state.seats[seat]?.controller !== 'bot'
+            && weapons.length > 1
+          ) {
+            const previewState = applyActionInternal({ ...state, b4mZeroWeaponPreviewMode: true }, action);
+            const preview = previewState.b4mZeroWeaponPreview;
+            if (preview !== undefined) {
+              // The parked Explore has spent nothing: strip its weapons from the
+              // log entry so the re-dispatch passes the once-per-turn check.
+              const parkedLog = nextBase.log.map(entry => (
+                entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+                  ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+                  : entry
+              ));
+              return {
+                ...state,
+                ...nextBase,
+                log: parkedLog,
+                b4mZeroWeaponAsk: { exploreSeat: seat, action, weapons: preview.weapons },
+                prompts: [...state.prompts, {
+                  id: `b4m-zeroweapon-${seat}-v${state.version}`,
+                  seat,
+                  text: 'Napad: choose 1 Weapon the Exploring Character is using to lower to 0 Damage this turn.',
+                  options: [...preview.weapons],
+                  payload: { kind: 'b4mZeroWeapon' },
+                }],
+              };
+            }
+          }
           // Back For More Co-Op multiple-Infected allocation (B4M p.26): when
           // the pooled Damage is short and the battle can be decided in more
           // than one way, ask the exploring Player which revealed Infected to
@@ -4952,6 +4995,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (d?.type === 'infected') infectedEntries.push({ id: entry.instanceId, def: d });
         }
 
+        // MA-037CM preview: stop once the reveal set is known so the caller can
+        // ask which used Weapon drops to 0 before any battle math runs.
+        if (state.b4mZeroWeaponPreviewMode === true
+          && weapons.length > 1
+          && infectedEntries.some(e => e.def.id === 'b4m-ma-037cm')) {
+          return { ...state, b4mZeroWeaponPreview: { weapons: [...weapons] } };
+        }
+
         // Process attachment events revealed in multi-explore
         if (attachmentIds.length > 0) {
           const currentAttachments = state.mansionAttachments ?? [];
@@ -5071,7 +5122,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           let hpBonus = 0;
           let atkBonus = 0;
           if (!effectNegated) {
-            const ctx = { seat, revealedInstanceId: id, revealedDef: def, weapons, handAfter, attachedInfectedCount: player.attached.length, characterXp: player.xp ?? 0 };
+            const ctx = { seat, revealedInstanceId: id, revealedDef: def, weapons, handAfter, attachedInfectedCount: player.attached.length, characterXp: player.xp ?? 0, zeroWeaponChoice: (state.seats[seat] as PlayerState | undefined)?.b4mZeroWeaponChoice };
             const r1 = applyMercenariesRevealEffects(state, ctx);
             state = r1.state;
             revealPrompts.push(...r1.prompts);
@@ -6176,6 +6227,30 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (oscarTrample) out = trashHighestDamageUsedWeapons(out, weapons);
         // MA-098 Combo Bonus joins the Team's Combo Pile on reveal.
         if (mercFx.comboIds.length > 0) out = b4mMercenaryAddToCombo(out, seat, mercFx.comboIds);
+        // One-shot prompt answers (Co-Op allocation / MA-037CM weapon choice)
+        // are consumed by this resolved Explore — clear them so they do not
+        // leak into the next one. A re-parked Explore keeps them.
+        const exploreStillParked = out.b4mAssistAsk !== undefined
+          || out.b4mAllocationAsk !== undefined
+          || out.b4mZeroWeaponAsk !== undefined
+          || out.b4mExplosiveAsk !== undefined
+          || out.b4mGuessAsk !== undefined
+          || out.b4mFlashGrenadeAsk !== undefined
+          || out.b4mRevealDirectionAsk !== undefined
+          || out.ashleyAsk !== undefined
+          || out.davidKnifeAsk !== undefined
+          || out.exploreChoiceAsk !== undefined;
+        if (!exploreStillParked) {
+          if (out.seats[seat]?.b4mAllocationChoice !== undefined) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mAllocationChoice: undefined } : s)) };
+          }
+          if (out.seats[seat]?.b4mAllocationPending === true) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mAllocationPending: undefined } : s)) };
+          }
+          if (out.seats[seat]?.b4mZeroWeaponChoice !== undefined) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mZeroWeaponChoice: undefined } : s)) };
+          }
+        }
         // B4M-CH-007 Chris L1's once-per-round -10 / Ammo x10 is a CHOICE now:
         // offered at the damage site and settled by the `chrisL1DamageReduction`
         // resolver (which consumes the round latch and pays the Ammo).
@@ -6250,6 +6325,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         || (revealedDef !== undefined && ashleyImmuneToInfected(state, seat, revealedDef.id));
       const infectedEffectRedirectSeat = infectedReaction.redirectSeat;
 
+      // MA-037CM preview: stop before the battle math so the caller can park the
+      // Explore for the weapon choice (single-card Explore path).
+      if (state.b4mZeroWeaponPreviewMode === true
+        && weapons.length > 1
+        && revealedDef?.id === 'b4m-ma-037cm') {
+        return { ...state, b4mZeroWeaponPreview: { weapons: [...weapons] } };
+      }
+
       // Mercenaries: on-reveal infected effects (MA-076/080/081/083/084/085/086/
       // 089/091/092). Combat-affecting ones are applied by resolveExplore.
       const mercCtx = {
@@ -6260,6 +6343,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         handAfter,
         attachedInfectedCount: player.attached.length,
         characterXp: player.xp ?? 0,
+        zeroWeaponChoice: (state.seats[seat] as PlayerState | undefined)?.b4mZeroWeaponChoice,
       };
       const revealFx = (revealedDef === undefined || infectedEffectNegated)
         ? { state, prompts: [] as Prompt[], zeroDamageWeaponIds: [] as string[], gains: [] as Array<{ readonly seat: number; readonly cardId: string }>, shuffledIntoMansion: [] as string[] }
@@ -8260,6 +8344,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // "prompt already answered" marker last for exactly one Explore.
           if (clockFinal.b4mAllocationAsk === undefined && clockFinal.seats[seat]?.b4mAllocationChoice !== undefined) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mAllocationChoice: undefined } : s)) };
+          }
+          // MA-037CM: the chosen zeroed Weapon lasts for exactly one Explore.
+          if (clockFinal.b4mZeroWeaponAsk === undefined && clockFinal.seats[seat]?.b4mZeroWeaponChoice !== undefined) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mZeroWeaponChoice: undefined } : s)) };
           }
           if (clockFinal.b4mAllocationAsk === undefined && clockFinal.seats[seat]?.b4mAllocationPending === true) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mAllocationPending: undefined } : s)) };
@@ -15840,6 +15928,25 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           b4mAllocationAsk: undefined,
           seats: state.seats.map(x => (x.seat === ask.exploreSeat
             ? { ...x, b4mAllocationChoice: choice?.indices ?? [], b4mAllocationPending: true }
+            : x)),
+        };
+        return applyAction(s, ask.action);
+      }
+
+      if (kind === 'b4mZeroWeapon' && chosenId !== undefined) {
+        // MA-037CM Napad (CM): record the Weapon whose Damage drops to 0 and
+        // re-dispatch the parked Explore so the Reveal effect can use it.
+        const ask = state.b4mZeroWeaponAsk;
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        if (ask === undefined || ask.exploreSeat !== seat || !ask.weapons.includes(chosenId)) {
+          return cleared;
+        }
+        const s: GameState = {
+          ...cleared,
+          prompts: newPrompts.filter(p => p.payload?.kind !== 'b4mZeroWeapon'),
+          b4mZeroWeaponAsk: undefined,
+          seats: state.seats.map(x => (x.seat === ask.exploreSeat
+            ? { ...x, b4mZeroWeaponChoice: chosenId }
             : x)),
         };
         return applyAction(s, ask.action);

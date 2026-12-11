@@ -28,6 +28,8 @@ export interface MercenariesContext {
   readonly attachedInfectedCount: number;
   /** XP on the exploring Character. */
   readonly characterXp: number;
+  /** MA-037CM: the Weapon the Player chose to lower to 0 Damage (optional). */
+  readonly zeroWeaponChoice?: string;
 }
 
 export interface MercenariesResult {
@@ -482,9 +484,17 @@ export function applyMercenariesRevealEffects(state: GameState, ctx: Mercenaries
         break;
       }
       case 'onRevealZeroDamageHighestDamageWeapon': {
-        // MA-037CM: the player chooses 1 Weapon; the deterministic bot/preview
-        // default is the highest-Damage one (the worst case). Exactly one
-        // Weapon is lowered to 0 for this turn.
+        // MA-037CM: "lower the Damage of 1 Weapon the Exploring Character is
+        // using to 0 during this turn." A human explorer parks the Explore and
+        // picks via `ctx.zeroWeaponChoice`; bots and previews fall back to the
+        // highest-Damage Weapon (the worst case).
+        const chosen = ctx.zeroWeaponChoice !== undefined && ctx.weapons.includes(ctx.zeroWeaponChoice)
+          ? ctx.zeroWeaponChoice
+          : undefined;
+        if (chosen !== undefined) {
+          zeroDamageWeaponIds = [chosen];
+          break;
+        }
         let best: string | undefined;
         let bestDamage = -1;
         for (const id of ctx.weapons) {
