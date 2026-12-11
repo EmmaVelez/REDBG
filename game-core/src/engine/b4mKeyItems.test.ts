@@ -284,6 +284,35 @@ describe('Back For More — Key Items (LO-002 / LO-003 / LO-017 / LO-019)', () =
     expect(out.seats.every(seat => seat.downed || seat.dead || seat.hp <= 0)).toBe(true);
   });
 
+  test('LO-019: a mid-Explore Location Reveal that Downs the explorer does not duplicate cards', () => {
+    let s = makeGame('b4mAda1');
+    s = attachKeyItems(s, 0, 1);
+    s = attachKeyItems(s, 1, 1);
+    const locationB = s.b4mMansion?.locationB;
+    if (locationB === undefined) throw new Error('no Location B');
+    // The Explore's first Mansion draw turns up Location B: the LO-019
+    // replacement deals 100 Damage to every Character, Downing the explorer
+    // (and its `flipDown` merges hand/discard into the Inventory) before the
+    // battle resolves. The Explore must not flip the same seat a second time.
+    s = { ...s, mansionDeck: [locationB, ...s.mansionDeck.filter(id => id !== locationB)] };
+    const parked = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const guess = parked.prompts.find(p => p.payload?.kind === 'b4mGuess');
+    expect(guess).toBeDefined();
+    const out = applyAction(parked, { type: 'chooseOption', seat: 0, promptId: guess!.id, option: 0 });
+
+    expect(out.b4mActiveLocation?.cardId).not.toBe('b4m-lo-019');
+    expect(out.seats.every(seat => seat.downed || seat.dead)).toBe(true);
+    const seen = new Set<string>();
+    for (const seat of out.seats) {
+      for (const zone of ['hand', 'inventory', 'discard', 'playArea', 'attached'] as const) {
+        for (const id of seat[zone] as readonly string[]) {
+          expect(seen.has(id), `${id} in two zones`).toBe(false);
+          seen.add(id);
+        }
+      }
+    }
+  });
+
   test('LO-019: 0-1 Key Items at the next Location loses the game', () => {
     const s = makeGame('b4mAda1');
     const out = revealLocationB(s);

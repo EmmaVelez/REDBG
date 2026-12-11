@@ -1,6 +1,7 @@
 import type { CardDef, GameState } from '../types';
 import { dealDamageToCharacter } from './mercenaries';
 import { consumeNegateDamage } from './skill';
+import { isTurnEligible } from './turn';
 
 /**
  * Back For More Infected "when Revealed" effects that touch the board.
@@ -17,6 +18,12 @@ export interface B4mRevealResult {
   readonly selfDamage: number;
 }
 
+/** The first living seat of the Round (B4M turn order is ascending seat). */
+function firstLivingSeat(state: GameState): number | undefined {
+  const alive = state.seats.filter(isTurnEligible).map(s => s.seat);
+  return alive.length === 0 ? undefined : Math.min(...alive);
+}
+
 export function applyB4mRevealEffects(
   state: GameState,
   seat: number,
@@ -26,17 +33,23 @@ export function applyB4mRevealEffects(
   let next = state;
   let selfDamage = 0;
   for (const effect of revealedDef.infectedEffects ?? []) {
-    if (effect.kind === 'onRevealDamageToAllCharacters') {
+    if (effect.kind === 'onRevealDamageToAllCharacters'
+      || effect.kind === 'onRevealDamageToAllCharactersFirstPlayer') {
+      // MA-041 Rasklapanje (Legs): 20 instead of 10 when the Exploring
+      // Character's Player is the first living seat this Round.
+      const amount = effect.kind === 'onRevealDamageToAllCharactersFirstPlayer'
+        ? (seat === firstLivingSeat(next) ? effect.first : effect.base)
+        : effect.amount;
       for (const s of [...next.seats]) {
         if (s.dead) continue;
         if (s.seat === seat) {
-          selfDamage += effect.amount;
+          selfDamage += amount;
           continue;
         }
         const neg = consumeNegateDamage(next, s.seat);
         next = neg.state;
         if (neg.negated) continue;
-        next = dealDamageToCharacter(next, s.seat, effect.amount);
+        next = dealDamageToCharacter(next, s.seat, amount);
       }
     } else if (effect.kind === 'onRevealDamageMostDecorations') {
       // MA-047: the Character with the most Decorations. Ties go to the

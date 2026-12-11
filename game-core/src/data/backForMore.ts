@@ -2720,13 +2720,36 @@ const B4M_INFECTED_EFFECTS: Readonly<Record<string, CardDef['infectedEffects']>>
     { kind: 'damageBonusFromTag', tag: 'shotgun', amount: 10 },
     { kind: 'damageBonusFromTag', tag: 'explosive', amount: 10 },
   ],
-  'b4m-ma-041': [{ kind: 'onRevealDamageToAllCharacters', amount: 10 }],
+  'b4m-ma-041': [{ kind: 'onRevealDamageToAllCharactersFirstPlayer', base: 10, first: 20 }],
+  'b4m-ma-042': [{ kind: 'onRevealPlusAttackIfLastPlayer', amount: 10 }],
   'b4m-ma-045': [{ kind: 'onRevealDamageToAllCharacters', amount: 10 }],
   'b4m-ma-047': [{ kind: 'onRevealDamageMostDecorations', amount: 20 }],
-  'b4m-ma-049': [{ kind: 'onNotDefeatedDamageToNonExploring', amount: 20 }],
-  'b4m-ma-050': [{ kind: 'damageBonusFromTag', tag: 'melee', amount: 10 }],
-  'b4m-ma-055': [{ kind: 'damageBonusFromTag', tag: 'knife', amount: 10 }],
+  'b4m-ma-049': [
+    { kind: 'onRevealRemoveRandomWeaponPileTop' },
+    { kind: 'onNotDefeatedDamageToNonExploring', amount: 20 },
+  ],
+  'b4m-ma-050': [
+    { kind: 'damageBonusFromTag', tag: 'melee', amount: 10 },
+    // "Trash 1 Weapon in their Play Area" — the existing price-capped handler
+    // with an effectively unlimited cap asks for any used Weapon.
+    { kind: 'onNotDefeatedTrashUsedWeaponCostAtMost', maxCost: 9999 },
+  ],
+  'b4m-ma-055': [
+    { kind: 'damageBonusFromTag', tag: 'knife', amount: 10 },
+    { kind: 'onNotDefeatedGainKnife', cardId: 'b4m-we-001' },
+  ],
   'b4m-ma-067': [{ kind: 'damageReductionFromTag', tag: 'pistol', amount: 5 }],
+  'b4m-ma-016': [{ kind: 'plusHpAndDamagePerAttachedNamed', nameIncludes: "J'avo Mutation", amount: 5 }],
+  'b4m-ma-070': [{ kind: 'plusHpAndDamagePerAttachedNamed', nameIncludes: 'Zombie', amount: 5, divisor: 2 }],
+  'b4m-ma-019': [{ kind: 'onRevealNextPlayerNoActionCards' }],
+  'b4m-ma-027jm': [{ kind: 'onRevealNextPlayerNoActionCards' }],
+  'b4m-ma-034jm': [{ kind: 'onRevealRandomPlayerDiscardsHandCard' }],
+  'b4m-ma-058': [{ kind: 'onRevealEachPlayerPassesHandCardRight' }],
+  'b4m-ma-066': [{ kind: 'onRevealAllPlayersGainKnife', cardId: 'b4m-we-001' }],
+  'b4m-ma-071': [{ kind: 'onRevealAllPlayersGainLowestCostWeapon' }],
+  'b4m-ma-037cm': [{ kind: 'onRevealZeroDamageHighestDamageWeapon' }],
+  'b4m-ma-020': [{ kind: 'onRevealRemoveRandomWeaponPileTop' }],
+  'b4m-ma-079': [{ kind: 'onRevealDamageToAllCharacters', amount: 20 }],
 };
 
 function withB4mInfectedEffects(card: BackForMoreCardDef): BackForMoreCardDef {

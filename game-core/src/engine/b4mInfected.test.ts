@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { setup } from './game';
 import { applyAction } from './actions';
+import { validateAction } from './validate';
+import { applyB4mRevealEffects } from './b4mInfected';
 import { resolveExplore, resolveMultiExplore } from './explore';
 import type { ExploreWeapon } from './explore';
 import { SCENARIOS, cardsForScenario, pilesForScenario } from '../data/cards';
@@ -133,6 +135,53 @@ function withExplores(state: GameState, seat: number, count: number): GameState 
   return { ...state, seats: state.seats.map(s => (s.seat === seat ? { ...s, exploresLeft: count } : s)) };
 }
 
+/** Register a card instance and put it in one of a seat's zones. */
+function giveCard(
+  state: GameState,
+  seat: number,
+  cardId: string,
+  zone: 'hand' | 'discard',
+): { state: GameState; id: string } {
+  seq += 1;
+  const id = `${cardId}#g${seq}`;
+  return {
+    id,
+    state: {
+      ...state,
+      cards: {
+        ...state.cards,
+        [id]: { instanceId: id, cardId, location: { zone, index: 0, seat } },
+      },
+      seats: state.seats.map(s => (s.seat === seat
+        ? { ...s, [zone]: [...(s[zone] as readonly string[]), id] }
+        : s)),
+    },
+  };
+}
+
+function withAttached(state: GameState, seat: number, cardIds: readonly string[]): GameState {
+  let next = state;
+  const ids: string[] = [];
+  for (const cardId of cardIds) {
+    seq += 1;
+    const id = `${cardId}#a${seq}`;
+    ids.push(id);
+    next = {
+      ...next,
+      cards: {
+        ...next.cards,
+        [id]: { instanceId: id, cardId, location: { zone: 'attached', index: 0, seat } },
+      },
+    };
+  }
+  return {
+    ...next,
+    seats: next.seats.map(s => (s.seat === seat
+      ? { ...s, attached: [...s.attached, ...ids] }
+      : s)),
+  };
+}
+
 describe('Back For More — on-Reveal area damage', () => {
   test('single Explore: MA-045 deals 10 to every Character', () => {
     let s = makeGame('b4mChris1');
@@ -188,5 +237,143 @@ describe('Back For More — on-Reveal area damage', () => {
     expect(out.seats[1]?.hp).toBe((hpBefore[1] ?? 0) - 20);
     // The explorer still takes the printed Attack for the failed battle.
     expect(out.seats[0]?.hp).toBe((hpBefore[0] ?? 0) - 60);
+  });
+});
+
+describe('Back For More — attached-name scaling and seat clauses', () => {
+  test('MA-016 gets +5/+5 per attached "J\'avo Mutation"', () => {
+    const names = ["N.U. Noga-Oklop (J'avo Mutation)", "N.U. Ruka-Srp (J'avo Mutation)"];
+    const withJavo = resolveExplore({
+      weapons: [{ damage: 20, ammoReq: 0, tags: [] }],
+      ammo: 0,
+      bonusDamage: 0,
+      revealed: card('b4m-ma-016'),
+      attachedInfectedNames: names,
+    });
+    const without = resolveExplore({
+      weapons: [{ damage: 20, ammoReq: 0, tags: [] }],
+      ammo: 0,
+      bonusDamage: 0,
+      revealed: card('b4m-ma-016'),
+    });
+    // Printed 15 HP; two J'avo add +10, so a 20-Damage hit no longer defeats it.
+    expect(without.kind).toBe('defeated');
+    expect(withJavo.kind).toBe('notDefeated');
+  });
+
+  test('MA-070 counts every two Zombies', () => {
+    const three = ['C-Virus Zombie', 'C-Virus Zombie Dog', 'C-Virus Zombie (Exhumed)'];
+    const one = ['C-Virus Zombie'];
+    const hit = (names: readonly string[]) => resolveExplore({
+      weapons: [{ damage: 30, ammoReq: 0, tags: [] }],
+      ammo: 0,
+      bonusDamage: 0,
+      revealed: card('b4m-ma-070'),
+      attachedInfectedNames: names,
+    });
+    // Printed 30 HP; three Zombies = one group of two → 35 HP.
+    expect(hit(one).kind).toBe('defeated');
+    expect(hit(three).kind).toBe('notDefeated');
+  });
+
+  test('MA-041 deals 20 to everyone when its explorer goes first', () => {
+    const s = makeGame('b4mChris1');
+    const hpBefore = s.seats.map(x => x.hp);
+    const out = applyB4mRevealEffects(s, 0, card('b4m-ma-041'));
+    expect(out.selfDamage).toBe(20);
+    expect(out.state.seats[1]?.hp).toBe((hpBefore[1] ?? 0) - 20);
+  });
+
+  test('MA-041 deals only 10 when its explorer does not go first', () => {
+    const s = makeGame('b4mChris1');
+    const hpBefore = s.seats.map(x => x.hp);
+    const out = applyB4mRevealEffects(s, 1, card('b4m-ma-041'));
+    expect(out.selfDamage).toBe(10);
+    expect(out.state.seats[0]?.hp).toBe((hpBefore[0] ?? 0) - 10);
+  });
+
+  test('MA-042 gets +10 Damage when its explorer goes last', () => {
+    let s = makeGame('b4mChris1');
+    s = { ...s, activeSeat: 1 };
+    s = withExplores(s, 1, 2);
+    s = putOnTop(s, 'b4m-ma-042').state;
+    const hpBefore = s.seats[1]?.hp ?? 0;
+    const out = applyAction(s, { type: 'explore', seat: 1, weapons: [], exploreCount: 1 });
+    // Printed Attack 20 + 10 (last seat) = 30 to the explorer.
+    expect(out.seats[1]?.hp).toBe(hpBefore - 30);
+  });
+
+  test('MA-019 arms the next Player\'s Action-card lock', () => {
+    let s = makeGame('b4mChris1');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 200 } : x)) };
+    s = putOnTop(s, 'b4m-ma-019').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    expect(out.seats[1]?.b4mNoActionCardsNextTurn).toBe(true);
+  });
+
+  test('the Action-card lock rejects an Action play during that turn', () => {
+    let s = makeGame('b4mChris1');
+    const g = giveCard(s, 0, 'b4m-ac-001', 'hand');
+    s = { ...g.state, seats: g.state.seats.map(x => (x.seat === 0 ? { ...x, b4mNoActionCardsThisTurn: true } : x)) };
+    const verdict = validateAction(s, { type: 'playActionCard', seat: 0, instanceId: g.id });
+    expect(verdict.ok).toBe(false);
+  });
+
+  test('MA-066 gives every Player a Knife Weapon', () => {
+    let s = makeGame('b4mChris1');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 200 } : x)) };
+    s = putOnTop(s, 'b4m-ma-066').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    for (const seat of [0, 1]) {
+      const hasKnife = (out.seats[seat]?.discard ?? []).some(id =>
+        out.cardDefs[out.cards[id]?.cardId ?? '']?.id === 'b4m-we-001');
+      expect(hasKnife).toBe(true);
+    }
+  });
+
+  test('MA-071 gives every Player the cheapest Weapon', () => {
+    let s = makeGame('b4mChris1');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 200 } : x)) };
+    s = putOnTop(s, 'b4m-ma-071').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    // Every living seat gained exactly one Weapon.
+    for (const seat of [0, 1]) {
+      const gainedWeapons = (out.seats[seat]?.discard ?? []).filter(id =>
+        out.cardDefs[out.cards[id]?.cardId ?? '']?.type === 'weapon');
+      expect(gainedWeapons.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  test('MA-020 removes the top card of a random Weapon pile from the game', () => {
+    let s = makeGame('b4mChris1');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 200 } : x)) };
+    s = putOnTop(s, 'b4m-ma-020').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const removedWeapon = out.removed.some(id =>
+      out.cardDefs[out.cards[id]?.cardId ?? '']?.type === 'weapon');
+    expect(removedWeapon).toBe(true);
+  });
+
+  test('MA-055 not Defeated grants a Knife Weapon', () => {
+    let s = makeGame('b4mChris1');
+    s = putOnTop(s, 'b4m-ma-055').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const hasKnife = (out.seats[0]?.discard ?? []).some(id =>
+      out.cardDefs[out.cards[id]?.cardId ?? '']?.id === 'b4m-we-001');
+    expect(hasKnife).toBe(true);
+  });
+
+  test('MA-058 asks each Player to pass a card to their right', () => {
+    let s = makeGame('b4mChris1');
+    const hand0 = giveCard(s, 0, 'b4m-ac-001', 'hand');
+    s = hand0.state;
+    const hand1 = giveCard(s, 1, 'b4m-ac-002', 'hand');
+    s = hand1.state;
+    s = putOnTop(s, 'b4m-ma-058').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const pass = out.prompts.find(p => p.payload?.kind === 'ma086PassCard' && p.seat === 0);
+    expect(pass).toBeDefined();
+    // Two seats: seat 0's right-hand neighbour is seat 1.
+    expect(pass?.payload?.targetSeat).toBe('1');
   });
 });

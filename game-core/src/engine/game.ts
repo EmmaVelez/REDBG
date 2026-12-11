@@ -1988,6 +1988,10 @@ function startTurnInternal(state: GameState): GameState {
     pendingCoupDeGrace: undefined,
     skipNextTurn: undefined,
     noActionsNextTurn: undefined,
+    // MA-019/027: a clause armed for this seat's NEXT turn starts blocking
+    // Action-card plays only now, and stays armed through the whole turn.
+    b4mNoActionCardsThisTurn: player.b4mNoActionCardsNextTurn === true,
+    b4mNoActionCardsNextTurn: undefined,
     actionsCapNextTurn: undefined,
     cannotAttackSeatNextTurn: undefined,
     playArea: [],

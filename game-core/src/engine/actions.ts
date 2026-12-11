@@ -574,6 +574,21 @@ function applyTrashDrawHook(prev: GameState, next: GameState, action: Action): G
  * AFTER the target has discarded). `nextBase` carries the version bump
  * and the log entry to record.
  */
+/** MA-042: +Damage when the exploring seat is the last living seat this Round. */
+function b4mLastPlayerAttackBonus(state: GameState, seat: number, def: CardDef | undefined): number {
+  if (def?.type !== 'infected') return 0;
+  const effect = (def.infectedEffects ?? []).find(e => e.kind === 'onRevealPlusAttackIfLastPlayer');
+  if (effect === undefined || effect.kind !== 'onRevealPlusAttackIfLastPlayer') return 0;
+  const alive = state.seats.filter(isTurnEligible).map(s => s.seat);
+  if (alive.length === 0) return 0;
+  return seat === Math.max(...alive) ? effect.amount : 0;
+}
+
+/** Printed names of the Infected attached to a Character (MA-016 / MA-070). */
+function b4mAttachedInfectedNames(state: GameState, player: PlayerState): readonly string[] {
+  return player.attached.map(id => state.cardDefs[state.cards[id]?.cardId ?? '']?.name ?? '');
+}
+
 function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: number; log: GameState['log'] }): GameState {
   const action = { type: 'endTurn' as const, seat };
       void action;
@@ -806,6 +821,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           infectionCards: infectionCardsOut,
           storageDrawPending: undefined,
           pendingStorageDrawCount: undefined,
+          b4mNoActionCardsThisTurn: undefined,
         };
         const downedState: GameState = {
           ...state,
@@ -879,6 +895,8 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         // start), so a turn-start clear wiped the alert before it could be
         // shown. The banner stays up through the turn, then clears here.
         targetedBy: undefined,
+        // MA-019/027: the Action-card lock covers exactly this turn.
+        b4mNoActionCardsThisTurn: undefined,
       };
 
       // Fan Location (Art Supply Room): "after this turn" opens the real
@@ -3652,6 +3670,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
           const exploreResult: GameState = (() => {
           let player = state.seats[seat] as PlayerState;
+          // Re-read the exploring seat after an effect that may have changed
+          // its Health or its state. A Location Revealed mid-Explore (drawn
+          // while resolving this action) can deal lethal damage to every
+          // Character, Downing the explorer: `flipDown` merges its hand and
+          // discard into its Inventory. Keep the pre-Explore zones in that
+          // case so the rebuild below cannot merge the same cards twice.
+          const exploreStartDown = player.downed || player.dead;
+          const refreshPlayer = (): PlayerState => {
+            const live = state.seats[seat] as PlayerState;
+            const liveDown = live.downed || live.dead;
+            return liveDown && !exploreStartDown
+              ? { ...live, hand: player.hand, discard: player.discard, inventory: player.inventory }
+              : live;
+          };
 
           // Fan Location (Bedroom): this turn's Mansion reveals are blocked.
           // The Explore is REFUSED rather than consumed — the seat keeps it.
@@ -4181,7 +4213,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               ...state,
               seats: state.seats.map(s => (s.seat === seat ? { ...s, armedCrossbowInstanceId: armedCrossbow } : s)),
             };
-            player = state.seats[seat] as PlayerState;
+            player = refreshPlayer();
           }
 
           // Nightmare: weapon effects that fire when the weapon is used
@@ -4535,7 +4567,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         ...state,
         seats: state.seats.map(x => (x.seat === seat ? { ...x, partnerAttached: partnerAttachedAfter } : x)),
       };
-      player = state.seats[seat] as PlayerState;
+      player = refreshPlayer();
       const rev = drawMansion(state.mansionDeck, revealFromBottom);
       // B4M-WE-015: the reveal edge has now been used; drop the marker so a
       // later prompt/answer in this Explore cannot be confused by it.
@@ -4544,7 +4576,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           ...state,
           seats: state.seats.map(x => (x.seat === seat ? { ...x, b4mRevealFromBottomChoice: undefined } : x)),
         };
-        player = state.seats[seat] as PlayerState;
+        player = refreshPlayer();
       }
       let revealedInstanceId = rev.revealedInstanceId;
       let revealedDef = cardDef(state, revealedInstanceId);
@@ -4954,7 +4986,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             autoDefeatedEntries.push(rocketEntry);
             removedAfter = [...removedAfter, launcherId];
             state = consumeSpecialRocketLauncher(state, seat, launcherId);
-            player = state.seats[seat] as PlayerState;
+            player = refreshPlayer();
           }
         }
 
@@ -5021,6 +5053,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             revealPrompts.push(...r1.prompts);
             zeroDamageIds.push(...r1.zeroDamageWeaponIds);
             revealGains.push(...r1.gains);
+            // MA-020 / MA-049 remove Resource cards from the game on reveal.
+            // `removedIds` below is rebuilt from the pre-reveal `removedAfter`,
+            // so fold the newly removed cards in.
+            const revealRemoved = state.removed.filter(id => !removedAfter.includes(id));
+            if (revealRemoved.length > 0) removedAfter = [...removedAfter, ...revealRemoved];
             saddlerAmmoGrant = Math.max(saddlerAmmoGrant, saddlerAmmoGrantPerPlayer(def));
             const r2 = applyNightmareRevealEffects(state, { seat, revealedInstanceId: id, revealedDef: def, weapons });
             state = r2.state;
@@ -5077,7 +5114,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             cardId: def.id,
             instanceId: id,
             hp: Math.max((def.hp ?? 0) + hpBonus + buff.hp + virusHpBonus + b4mSporeBonus + b4mJavoHpBonus - (countdownPreDamage.get(id) ?? 0), 0),
-            attack: (def.attack ?? 0) + atkBonus + buff.attack + zombieBonus,
+            attack: (def.attack ?? 0) + atkBonus + buff.attack + zombieBonus + b4mLastPlayerAttackBonus(state, seat, def),
             infectedEffects: def.infectedEffects,
           });
         }
@@ -5295,6 +5332,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           splashDamageToEachRevealed: armedLauncherEffect,
           revealed: targets,
           attachedInfectedCount: player.attached.length,
+          attachedInfectedNames: b4mAttachedInfectedNames(state, player),
           ammo: ammoForEffects,
           weapons: exploreWeapons,
           characterDamage: Math.max(player.maxHp - player.hp, 0),
@@ -5947,7 +5985,23 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const discardAfterJake = discardAfterExplosives.filter(id => !jakeTrashed.includes(id));
         let discardOut: readonly string[] = discardAfterJake;
         let inventoryOut: readonly string[] = player.inventory;
-        if (newHp <= 0 && !defeated) {
+        // A mid-Explore effect (LO-003/LO-019 Key-Item replacement, triggered
+        // when a Mansion draw Reveals the next Location) can Down the exploring
+        // Character before this block runs. `dealDamageToCharacter` has already
+        // merged its hand/discard into its Inventory; flipping again from the
+        // pre-Explore snapshot would duplicate every one of its cards. Adopt the
+        // live zones instead, keeping only cards gained during this Explore.
+        if (liveSeat !== undefined && !defeated && (liveSeat.downed || liveSeat.dead)) {
+          const spent = new Set([...playAreaAfter, ...removedAfter, ...jakeTrashed, ...reaperTrashed]);
+          inventoryOut = [
+            ...liveSeat.inventory.filter(id => !spent.has(id)),
+            ...[...handAfter, ...discardAfterJake].filter(id => !liveSeat.inventory.includes(id)),
+          ];
+          handOut = [];
+          discardOut = [];
+          downed = liveSeat.downed;
+          newHp = liveSeat.hp;
+        } else if (newHp <= 0 && !defeated) {
           const resuscitateHolders = state.seats.filter(s => !s.dead &&
             [...s.hand, ...s.playArea].some(pid => state.cards[pid]?.cardId === 'ac-050'));
           if (resuscitateHolders.length > 0) {
@@ -6025,6 +6079,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               }
             : {}),
           downed,
+          ...(liveSeat !== undefined && liveSeat.dead ? { dead: true } : {}),
           // Low on Ammo: pistols used for free (0 ammo cost) are trashed at end of turn
           trashAtEndOfTurn: hasFreePistolTrashAtEnd(state)
             ? [...(player.trashAtEndOfTurn ?? []), ...weapons.filter(id => {
@@ -6167,6 +6222,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       if (revealFx.prompts.length > 0) {
         state = { ...state, prompts: [...state.prompts, ...revealFx.prompts] };
       }
+      // MA-020 / MA-049 remove Resource cards from the game on reveal. The
+      // outcome branches below rebuild `removed` from `removedAfter`, so fold
+      // the newly removed cards in here.
+      {
+        const revealRemoved = state.removed.filter(id => !removedAfter.includes(id));
+        if (revealRemoved.length > 0) removedAfter = [...removedAfter, ...revealRemoved];
+      }
 
       // Nightmare: on-reveal infected effects (MA-061 Militia Rocket Launcher,
       // MA-068 Hunter).
@@ -6177,7 +6239,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // Re-read the exploring seat: reveal effects may have changed its Health
       // or max Health (MA-061 / MA-068), and the branches below must not
       // overwrite those with the pre-reveal snapshot.
-      player = state.seats[seat] as PlayerState;
+      player = refreshPlayer();
       if (nightmareRevealFx.prompts.length > 0) {
         state = { ...state, prompts: [...state.prompts, ...nightmareRevealFx.prompts] };
       }
@@ -6198,7 +6260,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         state = { ...state, prompts: [...state.prompts, ...outbreakRevealFx.prompts] };
       }
       // Re-read the exploring seat: MA-045 can lower its Health.
-      player = state.seats[seat] as PlayerState;
+      player = refreshPlayer();
 
       // Custom card line: CI-010 James Marcus — on reveal the exploring player
       // nominates a player who must spend their WHOLE Explore pool on their
@@ -6290,7 +6352,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           state = ricB4m.state;
           state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ricB4m.hp } : x)) };
         }
-        player = state.seats[seat] as PlayerState;
+        player = refreshPlayer();
       }
 
       if (revealedDef?.type === 'event' && revealedDef.id === 'ma-040') {
@@ -6830,7 +6892,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         rocketAutoDefeat = true;
         removedAfter = [...removedAfter, rocketLauncherId];
         state = consumeSpecialRocketLauncher(state, seat, rocketLauncherId);
-        player = state.seats[seat] as PlayerState;
+        player = refreshPlayer();
       }
 
       // CW-034 / CW-036 Crossbow: while armed, the NEXT Infected Revealed
@@ -6848,7 +6910,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           ...state,
           seats: state.seats.map(s => (s.seat === seat ? { ...s, armedCrossbowInstanceId: undefined } : s)),
         };
-        player = state.seats[seat] as PlayerState;
+        player = refreshPlayer();
         if (heads) {
           crossbowAutoDefeat = true;
           crossbowExplore = 1;
@@ -6877,7 +6939,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           ...state,
           seats: state.seats.map(s => (s.seat === seat ? { ...s, scopedMagnumXp: undefined } : s)),
         };
-        player = state.seats[seat] as PlayerState;
+        player = refreshPlayer();
       }
       if (effectiveRevealed !== undefined) {
         revealedDef = effectiveRevealed;
@@ -7208,12 +7270,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         revealed: {
           ...(effectiveRevealed ?? revealedDef ?? {}),
           hp: (effectiveRevealed?.hp ?? 0) + outbreakRevealFx.revealedHpBonus + nemesisPursuitBuff(state).hp + ((((effectiveRevealed?.hp ?? 0)) <= virusMutatesBonus(state).hpThreshold && virusMutatesBonus(state).hpThreshold > 0) ? virusMutatesBonus(state).hpBonus : 0) + tuaHpBonus + b4mJavoHpBonusSingle,
-          attack: (effectiveRevealed?.attack ?? 0) + outbreakRevealFx.revealedAttackBonus + nemesisPursuitBuff(state).attack,
+          attack: (effectiveRevealed?.attack ?? 0) + outbreakRevealFx.revealedAttackBonus + nemesisPursuitBuff(state).attack
+            + b4mLastPlayerAttackBonus(state, seat, effectiveRevealed ?? revealedDef),
         } as CardDef,
         damageReduction: infectedDamageReduction(abilities) + b4mCampaignInfectedDamageReduction(state, seat),
         knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat),
         damageMultiplier: player.damageMultiplierThisTurn ?? 1,
         attachedInfectedCount: player.attached.length,
+        attachedInfectedNames: b4mAttachedInfectedNames(state, player),
         sameNameAttachedCount,
         characterXp: player.xp ?? 0,
         characterAbilities: abilities,
@@ -7795,7 +7859,22 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
       let resuscitatePending = false;
       let resuscitatePrompts: Prompt[] = [];
-      if (newHp === 0) {
+      const liveExploreSeat = state.seats[seat] as PlayerState | undefined;
+      // Same guard as the single-Explore path: a Location Reveal that fires
+      // while drawing from the Mansion can Down the exploring Character before
+      // this point. Its zones were already merged by `flipDown`; merging the
+      // pre-Explore snapshot again would duplicate every card.
+      if (liveExploreSeat !== undefined && (liveExploreSeat.downed || liveExploreSeat.dead)) {
+        const spent = new Set([...playAreaAfter, ...removedAfter, ...jakeTrashed, ...reaperTrashed]);
+        inventory = [
+          ...liveExploreSeat.inventory.filter(id => !spent.has(id)),
+          ...[...handAfter, ...discardAfterJake].filter(id => !liveExploreSeat.inventory.includes(id)),
+        ];
+        hand = [];
+        discard = [];
+        downed = liveExploreSeat.downed;
+        newHp = liveExploreSeat.hp;
+      } else if (newHp === 0) {
         // AC-050 Resuscitate: a holder may trash it from hand or play area to
         // set the Character's Health to 10 instead of downing them. The seat is
         // held at 10 HP while the decision is pending; if nobody trashes a
@@ -7906,6 +7985,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   }
                 : {}),
               downed,
+              ...(liveExploreSeat !== undefined && liveExploreSeat.dead ? { dead: true } : {}),
               infectionCards: infectionBySeat.get(seat) ?? player.infectionCards ?? [],
             });
       const removedFinal = partnerDied

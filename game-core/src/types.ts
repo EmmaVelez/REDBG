@@ -396,8 +396,19 @@ export type InfectedEffect =
   | { readonly kind: "damageReductionFromTag"; readonly tag: WeaponTag; readonly amount: number } // takes N less Damage from Weapons carrying `tag`
   | { readonly kind: "damageBonusFromTag"; readonly tag: WeaponTag; readonly amount: number } // takes N more Damage from Weapons carrying `tag`
   | { readonly kind: "onRevealDamageToAllCharacters"; readonly amount: number } // MA-038CM / MA-041 / MA-045
+  | { readonly kind: "onRevealDamageToAllCharactersFirstPlayer"; readonly base: number; readonly first: number } // MA-041 Rasklapanje (Legs): 20 instead of 10 when the explorer goes first this Round
   | { readonly kind: "onRevealDamageMostDecorations"; readonly amount: number } // MA-047 Ustanak (Rocket): Damage to the Character with the most Decorations
   | { readonly kind: "onNotDefeatedDamageToNonExploring"; readonly amount: number } // MA-049 Ustanak (Rocket Launcher): Damage to each non-Exploring Character
+  | { readonly kind: "plusHpAndDamagePerAttachedNamed"; readonly nameIncludes: string; readonly amount: number; readonly divisor?: number } // MA-016 / MA-070: +N HP and Damage per `divisor` attached Infected whose name contains the text
+  | { readonly kind: "onRevealPlusAttackIfLastPlayer"; readonly amount: number } // MA-042 Rasklapanje (Body): +N Damage when its explorer goes last this Round
+  | { readonly kind: "onRevealNextPlayerNoActionCards" } // MA-019 / MA-027: the next Player cannot play Action cards next turn
+  | { readonly kind: "onRevealRandomPlayerDiscardsHandCard" } // MA-034: a random Player discards a card from their Hand
+  | { readonly kind: "onRevealEachPlayerPassesHandCardRight" } // MA-058: each Player passes a card to the Player on their right
+  | { readonly kind: "onRevealAllPlayersGainKnife"; readonly cardId: string } // MA-066: every Player Gains 1 Knife Weapon
+  | { readonly kind: "onRevealAllPlayersGainLowestCostWeapon" } // MA-071: every Player Gains the cheapest Weapon in the Resource Area
+  | { readonly kind: "onRevealRemoveRandomWeaponPileTop" } // MA-020 / MA-049: remove the top card of a random Weapon Resource pile from the game
+  | { readonly kind: "onNotDefeatedGainKnife"; readonly cardId: string } // MA-055: when not Defeated, Gain 1 Knife Weapon
+  | { readonly kind: "onRevealZeroDamageHighestDamageWeapon" } // MA-037CM: lower the Damage of 1 used Weapon to 0 this turn
 
 export type ItemEffect =
   | { readonly kind: "healFixed20OrTrashWithSecondFor60" }                   // Green Herb
@@ -1224,6 +1235,13 @@ export interface PlayerState {
   readonly skipNextTurn?: boolean;
   /** Cannot play Actions next turn (Zombie Female). */
   readonly noActionsNextTurn?: boolean;
+  /** MA-019/027: the next Player cannot play Action CARDS during their next
+   *  turn (they keep their Action token; only Action-card plays are blocked).
+   *  Armed here, moved to `b4mNoActionCardsThisTurn` when that turn starts. */
+  readonly b4mNoActionCardsNextTurn?: boolean;
+  /** MA-019/027: Action-card plays are blocked for the whole current turn.
+   *  Cleared when this seat's turn ends. */
+  readonly b4mNoActionCardsThisTurn?: boolean;
   readonly extraTurnPending?: boolean;
   /** Wesker L2: this player must Explore on their current turn (grants +1
    *  Explore at turn start; blocks endTurn until at least one explore). */

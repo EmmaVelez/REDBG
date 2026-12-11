@@ -6,7 +6,36 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-10, MA-092 Trash window + MA-093 Siege shuffle)
+### Latest pass (2026-12-10, remaining Infected clauses)
+
+- **Attached-name scaling:** MA-016 (`+5 HP / +5 Damage` per attached
+  "J'avo Mutation") and MA-070 (per two attached "Zombie" cards) now count the
+  printed names of the exploring Character's attached Infected in both the
+  single and multi-Explore damage math.
+- **Seat clauses:** MA-019 / MA-027JM arm `b4mNoActionCardsNextTurn`; the
+  affected seat's turn start moves it to `b4mNoActionCardsThisTurn`, which
+  `validate.playActionCard` enforces and the seat's end-of-turn clears (Action
+  tokens are untouched). MA-041 deals 20 when its explorer is the first living
+  seat this Round, otherwise 10; MA-042 adds +10 Attack when the explorer is the
+  last living seat.
+- **Random / table effects:** MA-034JM makes a random Player with a Hand discard
+  a card; MA-058 prompts every Player to pass a card right; MA-020 / MA-049
+  remove the top card of a random Weapon Resource pile from the game (folded
+  into `removedAfter` so both Explore paths keep it).
+- **Gifts:** MA-066 gives every living Player a Knife, MA-071 gives every Player
+  the cheapest Weapon pile top (ties prompt), and MA-055 grants a Knife when its
+  Infected survives. MA-050's "Trash 1 Weapon" reuses the existing price-capped
+  prompt with an effectively unlimited cap; MA-037CM zeroes a used Weapon's
+  Damage (deterministically the highest-Damage one).
+- **Still text-only:** MA-006 (random turn order next Round), MA-025JM's
+  conditional Explore buff, MA-036CM's Explosive shortcut (no Explosive Weapon
+  is in the printed campaign Resource setups), MA-048's weapon lock + Assist
+  prevention, MA-050's top-3 pile removal, MA-079's Zombie-reveal heal, MA-082's
+  Carla Spore cleanup/heal, and MA-037CM's player choice. Documented in spec
+  §8a.
+- `engine/b4mInfected.test.ts` is now 21 tests; game-core `tsc` is clean.
+
+### Previous pass — MA-092 Trash window + MA-093 Siege shuffle
 
 - **MA-093 Siege** now offers the printed optional "shuffle your Discard Pile
   into your Inventory" at the end of each Player's turn during the Siege Round

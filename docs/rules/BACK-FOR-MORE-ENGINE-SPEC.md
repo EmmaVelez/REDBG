@@ -717,11 +717,15 @@ it never appears in the Mansion list.
   start-of-turn Trash-for-Damage window, MA-097's remove-and-restore order,
   MA-087's search + Countdown parking + bottoming, and MA-095's
   three-attached-Simmons removal.
-- `engine/b4mInfected.test.ts` (9): tag resistance flips a Melee hit to
+- `engine/b4mInfected.test.ts` (21): tag resistance flips a Melee hit to
   not-Defeated while an equal Knife hit wins, "Knife and Melee" applies once,
   Melee weakness, MA-036CM immunity, pooled multi-Explore resistance, single-
   and multi-Explore area damage, MA-047 most-Decorations targeting and MA-049's
-  not-Defeated damage to non-Exploring Characters.
+  not-Defeated damage to non-Exploring Characters; plus MA-016/MA-070
+  attached-name HP scaling, MA-041's first/last seat 20-vs-10 split, MA-042's
+  +10 for the last seat, MA-019's Action-card lock and its validation,
+  MA-066/MA-055 Knife gifts, MA-071 cheapest-Weapon gift, MA-020's random
+  Weapon-pile removal, MA-058's pass-right prompts, and MA-049's reveal half.
 - `engine/campaignSkills.test.ts`: requirement gating, point purchase, carry-over.
 - One bot-soak test per campaign scenario (12) like the existing expansion soak.
   `ai/b4mSoak.test.ts` now plays all 15 B4M Mansions once (seed 7, 2 hard
@@ -851,28 +855,37 @@ the exploring Player's Character (the printed "1 Player" choice is not offered);
 mid-cycle (every Player still gets one Siege-Round turn and one double-Explore
 turn). MA-099/100/101 Time Bonus are handled by the Mercenary mode.
 
-**Infected.** `infectedEffects` is now populated for the tag-modifier and
-on-Reveal/on-Not-Defeated damage cluster (16 cards); the other 68 B4M Infected
-carry only their printed HP / Attack / Decorations, which is all their cards
-print.
+**Infected.** `infectedEffects` now covers the tag-modifier cluster plus the
+on-Reveal / on-Not-Defeated clauses below (32 cards); the rest of the B4M
+Infected carry only their printed HP / Attack / Decorations, which is all their
+cards print.
 
 | Effect | Cards | Wiring |
 |---|---|---|
 | `damageReductionFromTag` / `damageBonusFromTag` | MA-015, 021, 023JM, 031JM, 032JM, 035JM, 036CM (cannot be damaged by Knife/Melee → 999), 038CM, 039CM, 050, 055, 067 | `resolveExplore` + `computeMultiExploreTotals`; a weapon matching several tags applies the largest clause once ("from Knife and Melee" = −5, not −10) |
-| `onRevealDamageToAllCharacters` | MA-038CM, 041, 045 | `applyB4mRevealEffects`, both explore paths |
+| `onRevealDamageToAllCharacters` | MA-038CM, 041 (see next row), 045, 079 | `applyB4mRevealEffects`, both explore paths |
+| `onRevealDamageToAllCharactersFirstPlayer` | MA-041 | same module: 20 when its explorer is the first living seat this Round, otherwise 10 |
 | `onRevealDamageMostDecorations` | MA-047 | same module (ties → earliest living seat) |
 | `onNotDefeatedDamageToNonExploring` | MA-049 | `applyMercenariesNotDefeatedEffects` |
+| `plusHpAndDamagePerAttachedNamed` | MA-016 (each "J'avo Mutation"), MA-070 (every two "Zombie") | `resolveExplore` / `computeMultiExploreTotals` count the printed names of the exploring Character's attached Infected |
+| `onRevealPlusAttackIfLastPlayer` | MA-042 | `actions.ts` adds +10 to the revealed Infected's Attack when the explorer is the last living seat this Round |
+| `onRevealNextPlayerNoActionCards` | MA-019, MA-027JM | `applyMercenariesRevealEffects` arms `b4mNoActionCardsNextTurn`; `startTurnInternal` moves it to `b4mNoActionCardsThisTurn`, which `validate.playActionCard` enforces and the seat's end-of-turn clears |
+| `onRevealRandomPlayerDiscardsHandCard` | MA-034JM | random living Player with a Hand; that Player picks the discarded card (`quintDiscardChosen`) |
+| `onRevealEachPlayerPassesHandCardRight` | MA-058 | every living Player with a Hand gets a pass-right prompt (`ma086PassCard`) |
+| `onRevealAllPlayersGainKnife` / `onNotDefeatedGainKnife` | MA-066 / MA-055 | `gainCopy` of `b4m-we-001` to every living seat / to the explorer |
+| `onRevealAllPlayersGainLowestCostWeapon` | MA-071 | reads Weapon pile tops; ties raise a per-seat `ma092ChooseCard` prompt |
+| `onRevealRemoveRandomWeaponPileTop` | MA-020, MA-049 | random Weapon pile loses its top card from the game; folded into `removedAfter` so both explore paths keep it |
+| `onRevealZeroDamageHighestDamageWeapon` | MA-037CM | lowers a used Weapon to 0 Damage for the battle (deterministically the highest-Damage one — see approximations) |
+| `onNotDefeatedTrashUsedWeaponCostAtMost` (cap 9999) | MA-050 | reuses the Tribal Majini (Shield) prompt for "Trash 1 Weapon in their Play Area" |
 
 Remaining Infected clauses stay text-only approximations: reveal-driven turn
-order (MA-006), HP/Damage scaling clauses (MA-016/025/042/070), "next Player
-cannot use Action/Weapon cards" (MA-019/027/048), random discard / pass a card
-(MA-034/058), zero one Weapon or trash a Weapon + top of a pile
-(MA-037/050), "random Character" / "most Decorations" non-damage bookkeeping
-(MA-020/049 reveal half), gain-a-Knife/lowest-cost-Weapon gifts
-(MA-066/071), Countdown/heal/spore movement (MA-079/082), MA-041's Co-Op
-"if you are going first this round → 20 instead of 10" variant, and MA-036CM's
-"Defeat it if Exploring with an Explosive Weapon" shortcut. None of these
-change the printed battle math.
+order (MA-006), MA-025JM's conditional Explore buff, MA-036CM's "Defeat it if
+Exploring with an Explosive Weapon" shortcut, MA-048's weapon-use lock plus
+Assist prevention, MA-050's top-3 Resource-Pile removal, MA-079's Zombie-reveal
+heal, MA-082's Carla Spore cleanup/corrupted heal, and MA-037CM's player choice
+(the bot/preview default is the highest-Damage Weapon). None of these change
+the printed battle math except MA-036CM, which cannot fire in the printed
+campaign Resource setups because they contain no Explosive Weapon.
 
 **Reachability.** The two printed campaign Resource setups contain only the
 Basic Resources plus the Weapons/Items listed on p.33–46. Consequently
@@ -892,7 +905,7 @@ piles. This is expected, not a wiring gap.
 | M2 | Countdown Area + Location reveal/replacement + Co-Op rounds/mandatory explore + win/lose | engine tests | done: rounds + mandatory explore + countdown tick + Location B reveal + zero-counter Countdown battle/excess spill + Co-Op allocation + BOSS/team win-lose (`coopBossDefeated`/`coopPermanentDefeat`, LO-012 override) |
 | M3 | Assist + multiple-Infected allocation + Location counters/civilians | engine tests | done: Chapter 3 BOSS summon/return + LO-024 Corrupted Counters + Assist window (`engine/assist.test.ts`) + player-facing multiple-Infected allocation prompt (`engine/allocation.test.ts`) + Location battle triggers LO-001/005/007/008/010/011/013/015/016/017/020/021/022/023 (`engine/b4mLocationTriggers.test.ts`) + Civilians LO-009/014 (`engine/b4mCivilians.test.ts`) + LO-002/003/017/019 Key Items & guessing/Secret Room + LO-002 pile shuffle (`engine/b4mKeyItems.test.ts`) + LO-004 Crash Site (`engine/b4mCrashSite.test.ts`) |
 | M4 | Campaign Skills framework + 10 new characters | engine tests | done: Skills plumbing (setup carries bought Skills/points, `campaignSkills.ts` gates on owned + Decorations, points x players, no-prerequisite purchase); all 10 new Character cards' printed abilities wired (`engine/b4mCharacters.test.ts`); all 30 Skill effects wired (`engine/campaignSkillEffects.test.ts`, 22 tests) |
-| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations and all Mansion Events live; only MA-086's missing printed Weapon profile and the MA-092 target choice / MA-093 boundary timing remain (see §8a) |
+| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations and all Mansion Events live; every reachable Infected clause is wired; only MA-086's missing printed Weapon profile, the MA-092 target choice / MA-093 boundary timing, and the text-only Infected clauses listed in §8a remain |
 | M6 | Campaign persistence + skill shop + client/server wiring | end-to-end | done 2026-12-10: room carries `campaignSkills`/`campaignPoints`/`campaign`/`easyMode`; host-only `setCampaignPoints`/`resetCampaign`/`returnToLobby`/`setEasyMode`/`nextChapter`, any seated player may `buyCampaignSkill`; points banked (`decorations x occupied seats`) on return/next Chapter and on pass-and-play quit; `CampaignShop` in the lobby for B4M rooms and Pass & Play; game-over Continue returns the host to the lobby. `server/src/b4mCampaign.test.ts` (12) + `ws.test.ts` nextChapter + client store/prompt-label tests. |
 | M7 | Mercenary B4M (Combo Pile, turns, Time Bonus) | bot soak | done 2026-12-10: derived `*Merc` scenarios reuse the Classic Mansions + 2 Combo Bonus + Time Bonus; `engine/b4mMercenary.ts` (teams, shared turn pool, Combo scoring/break, MA-098/099/100/101 effects, CS-030); win/tiebreak via `mercenaryScore`; `engine/b4mMercenary.test.ts` (15) + `ai/b4mMercenarySoak.test.ts` (3). |
 | M8 | B4M board UI (public table state) | component tests | done 2026-12-10: `ui/B4mStatus.tsx` renders Round / safe-Round / Explore-required, Mansion phase + Side count, Countdown Area (Time Counters, damage, fighting badge), active Location + counters, face-down Location B, Civilians, LO-002 free pile shuffle, and Mercenary turn pool / Team Combo Piles + scores; wired into `Board`; `ui/B4mStatus.test.tsx` (6). |

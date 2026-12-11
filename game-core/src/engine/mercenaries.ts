@@ -3,7 +3,8 @@ import { gainCard } from './gainCard';
 import { sendToBottom, shuffleBack } from './mansion';
 import { characterAbilities, seatAbilities, applyHpLoss, applyRicardoDamage, effectiveWeaponTags } from './abilities';
 import { flipDown } from './characters';
-import { makeRng, shuffle } from '../util/rng';
+import { makeRng, nextInt, shuffle } from '../util/rng';
+import { isTurnEligible, nextAliveSeat } from './turn';
 
 /**
  * Mercenaries expansion — engine support for the character / weapon / action /
@@ -366,6 +367,131 @@ export function applyMercenariesRevealEffects(state: GameState, ctx: Mercenaries
         }
         break;
       }
+      // --- Back For More Infected reveal clauses (MA-016..MA-079) ---
+      case 'onRevealNextPlayerNoActionCards': {
+        // "the next Player cannot use Action cards during their next turn".
+        const alive = s.seats.filter(isTurnEligible).map(x => x.seat);
+        if (alive.length === 0) break;
+        const target = nextAliveSeat(
+          { seatCount: s.seats.length, activeSeat: ctx.seat, turnNumber: s.turnNumber, aliveSeats: alive },
+          ctx.seat,
+        );
+        s = {
+          ...s,
+          seats: s.seats.map(x => (x.seat === target ? { ...x, b4mNoActionCardsNextTurn: true } : x)),
+        };
+        break;
+      }
+      case 'onRevealRandomPlayerDiscardsHandCard': {
+        // "choose a Player at random. That Player discards a card from their
+        // hand." The chosen Player picks the card (prompt).
+        const candidates = s.seats.filter(x => !x.dead && x.hand.length > 0);
+        if (candidates.length === 0) break;
+        const pick = nextInt(makeRng(s.rngState), candidates.length);
+        s = { ...s, rngState: pick.rng.s };
+        const target = candidates[pick.value];
+        if (target === undefined) break;
+        prompts = [...prompts, {
+          id: `ma034-${target.seat}-v${s.version}`,
+          seat: target.seat,
+          text: 'An Infected was Revealed: Discard 1 card from your Hand.',
+          options: [...target.hand],
+          payload: { kind: 'quintDiscardChosen', targetSeat: String(target.seat) },
+        }];
+        break;
+      }
+      case 'onRevealEachPlayerPassesHandCardRight': {
+        // MA-058: the mirror of MA-086's pass-left; the target is the previous
+        // living seat (seat order is clockwise).
+        for (const seat of s.seats) {
+          if (seat.dead || seat.hand.length === 0) continue;
+          const alive = s.seats.filter(isTurnEligible).map(x => x.seat);
+          let target = seat.seat;
+          for (let step = 1; step <= s.seats.length; step += 1) {
+            const candidate = (seat.seat - step + s.seats.length) % s.seats.length;
+            if (alive.includes(candidate)) { target = candidate; break; }
+          }
+          prompts = [...prompts, {
+            id: `ma058-${seat.seat}-v${s.version}`,
+            seat: seat.seat,
+            text: 'C-Virus Zombie Dog is Revealed: pass 1 card from your Hand to the Player on your right.',
+            options: [...seat.hand],
+            payload: { kind: 'ma086PassCard', targetSeat: String(target) },
+          }];
+        }
+        break;
+      }
+      case 'onRevealAllPlayersGainKnife': {
+        for (const seat of s.seats) {
+          if (seat.dead) continue;
+          gains.push({ seat: seat.seat, cardId: e.cardId });
+        }
+        break;
+      }
+      case 'onRevealAllPlayersGainLowestCostWeapon': {
+        // Only Weapon tops count; ties let each Player choose.
+        const weaponTops = Object.values(s.marketPiles).flatMap(pile => {
+          const top = pile.cards[0];
+          const def = top === undefined ? undefined : s.cardDefs[s.cards[top]?.cardId ?? ''];
+          return def?.type === 'weapon' && def.cost !== undefined
+            ? [{ cardId: def.id, cost: def.cost }]
+            : [];
+        });
+        if (weaponTops.length === 0) break;
+        const min = Math.min(...weaponTops.map(t => t.cost));
+        const cheapest = weaponTops.filter(t => t.cost === min);
+        if (cheapest.length === 1) {
+          const only = cheapest[0];
+          if (only === undefined) break;
+          for (const seat of s.seats) {
+            if (seat.dead) continue;
+            gains.push({ seat: seat.seat, cardId: only.cardId });
+          }
+          break;
+        }
+        const cardIds = [...new Set(cheapest.map(t => t.cardId))];
+        for (const seat of s.seats) {
+          if (seat.dead) continue;
+          prompts = [...prompts, {
+            id: `ma071-${seat.seat}-v${s.version}`,
+            seat: seat.seat,
+            text: 'Gain 1 Weapon with the lowest cost from the Resource Area (choose which).',
+            options: cardIds,
+            payload: { kind: 'ma092ChooseCard' },
+          }];
+        }
+        break;
+      }
+      case 'onRevealRemoveRandomWeaponPileTop': {
+        // MA-020 / MA-049: a random WEAPON Resource pile loses its top card
+        // from the game.
+        const weaponPiles = Object.values(s.marketPiles).filter(pile => {
+          const top = pile.cards[0];
+          const def = top === undefined ? undefined : s.cardDefs[s.cards[top]?.cardId ?? ''];
+          return def?.type === 'weapon';
+        });
+        if (weaponPiles.length === 0) break;
+        const pick = nextInt(makeRng(s.rngState), weaponPiles.length);
+        const chosenPile = weaponPiles[pick.value];
+        if (chosenPile === undefined) break;
+        s = { ...removePileTop(s, chosenPile.pileId), rngState: pick.rng.s };
+        break;
+      }
+      case 'onRevealZeroDamageHighestDamageWeapon': {
+        // MA-037CM: the player chooses 1 Weapon; the deterministic bot/preview
+        // default is the highest-Damage one (the worst case), applied here so
+        // the battle resolves with it at 0 this turn.
+        let best = -1;
+        for (const id of ctx.weapons) {
+          const def = s.cardDefs[s.cards[id]?.cardId ?? ''];
+          best = Math.max(best, def?.damage ?? 0);
+        }
+        zeroDamageWeaponIds = ctx.weapons.filter(id => {
+          const def = s.cardDefs[s.cards[id]?.cardId ?? ''];
+          return (def?.damage ?? 0) === best;
+        });
+        break;
+      }
       default:
         break;
     }
@@ -578,6 +704,11 @@ export function applyMercenariesNotDefeatedEffects(state: GameState, ctx: Mercen
         s = gainAmmoCard(s, ctx.seat, e.count);
         break;
       }
+      case 'onNotDefeatedGainKnife': {
+        // MA-055: "When this Infected is not Defeated, Gain 1 'Knife' Weapon."
+        s = gainCopy(s, ctx.seat, e.cardId);
+        break;
+      }
       case 'onNotDefeatedDamageToNonExploring': {
         // Back For More MA-049 Ustanak (Rocket Launcher).
         for (const x of s.seats) {
@@ -608,7 +739,9 @@ export function applyMercenariesNotDefeatedEffects(state: GameState, ctx: Mercen
         prompts = [...prompts, {
           id: `ma090-${ctx.seat}-v${s.version}`,
           seat: ctx.seat,
-          text: 'Tribal Majini (Shield) was not Defeated: Trash 1 Weapon with a cost of 40 or less that the Exploring Character is using.',
+          text: e.maxCost >= 9999
+            ? 'Ustanak (Melee) was not Defeated: Trash 1 Weapon the Exploring Character is using.'
+            : 'Tribal Majini (Shield) was not Defeated: Trash 1 Weapon with a cost of 40 or less that the Exploring Character is using.',
           options: [...candidates, 'Decline'],
           payload: { kind: 'ma090ChooseWeapon' },
         }];

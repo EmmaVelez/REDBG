@@ -284,6 +284,10 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (player.dead) {
         return { ok: false, reason: 'playActionCard: player is dead' };
       }
+      // MA-019/027: cannot use Action CARDS during this turn.
+      if (player.b4mNoActionCardsThisTurn === true) {
+        return { ok: false, reason: 'playActionCard: cannot play Action cards this turn' };
+      }
       if (action.seat !== state.activeSeat) {
         return { ok: false, reason: 'playActionCard: not your turn' };
       }

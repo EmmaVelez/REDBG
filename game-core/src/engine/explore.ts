@@ -377,10 +377,10 @@ export type ExploreOutcome =
   | { readonly kind: 'nonInfected'; readonly cardId: string }
   | { readonly kind: 'insufficientAmmo'; readonly required: number; readonly available: number };
 
-export type ExploreParams = { readonly weapons: readonly ExploreWeapon[]; readonly ammo: number; readonly bonusDamage: number; readonly revealed: CardDef; readonly damageReduction?: number; readonly knifeUsesEarlierThisTurn?: number; readonly attachedInfectedCount?: number; readonly ammoCardsInPlayArea?: number; readonly actionsInPlayArea?: number; readonly inventoryCount?: number; readonly inventory?: readonly unknown[]; readonly discardWeaponTagCounts?: Readonly<Partial<Record<WeaponTag, number>>>; readonly characterDamage?: number; readonly characterAbilities?: readonly CharacterAbility[]; readonly damageMultiplier?: number; readonly sameNameAttachedCount?: number; readonly characterXp?: number; readonly infectedBattledThisTurn?: number; readonly ammoX10InDiscardCount?: number; readonly exploringCharacterMaxHp?: number; readonly infectedHpReduction?: { readonly amount: number; readonly min: number }; readonly infectedHpBonus?: number; readonly revealBonus?: number };
+export type ExploreParams = { readonly weapons: readonly ExploreWeapon[]; readonly ammo: number; readonly bonusDamage: number; readonly revealed: CardDef; readonly damageReduction?: number; readonly knifeUsesEarlierThisTurn?: number; readonly attachedInfectedCount?: number; readonly attachedInfectedNames?: readonly string[]; readonly ammoCardsInPlayArea?: number; readonly actionsInPlayArea?: number; readonly inventoryCount?: number; readonly inventory?: readonly unknown[]; readonly discardWeaponTagCounts?: Readonly<Partial<Record<WeaponTag, number>>>; readonly characterDamage?: number; readonly characterAbilities?: readonly CharacterAbility[]; readonly damageMultiplier?: number; readonly sameNameAttachedCount?: number; readonly characterXp?: number; readonly infectedBattledThisTurn?: number; readonly ammoX10InDiscardCount?: number; readonly exploringCharacterMaxHp?: number; readonly infectedHpReduction?: { readonly amount: number; readonly min: number }; readonly infectedHpBonus?: number; readonly revealBonus?: number };
 
 export function resolveExplore(params: ExploreParams): ExploreOutcome {
-  const { weapons, ammo, bonusDamage, revealed, knifeUsesEarlierThisTurn, attachedInfectedCount, ammoCardsInPlayArea, actionsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, characterDamage, characterAbilities, damageMultiplier, sameNameAttachedCount, characterXp, infectedBattledThisTurn, ammoX10InDiscardCount } = params;
+  const { weapons, ammo, bonusDamage, revealed, knifeUsesEarlierThisTurn, attachedInfectedCount, attachedInfectedNames, ammoCardsInPlayArea, actionsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, characterDamage, characterAbilities, damageMultiplier, sameNameAttachedCount, characterXp, infectedBattledThisTurn, ammoX10InDiscardCount } = params;
   const count = attachedInfectedCount ?? 0;
   const required = requiredAmmo(weapons);
 
@@ -415,6 +415,16 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
     for (const effect of revealed.infectedEffects) {
       if (effect.kind === 'plusHpAndDamagePerAttachedInfected') {
         const bonus = effect.amount * count;
+        effectiveHp += bonus;
+        boostedAttack += bonus;
+      }
+      if (effect.kind === 'plusHpAndDamagePerAttachedNamed') {
+        // MA-016 / MA-070: count only attached Infected whose printed name
+        // contains the clause's text ("J'avo Mutation", "Zombie"), optionally
+        // in groups of `divisor` (Bloodshot counts every two Zombies).
+        const matching = (attachedInfectedNames ?? []).filter(name =>
+          name.toLowerCase().includes(effect.nameIncludes.toLowerCase())).length;
+        const bonus = effect.amount * Math.floor(matching / Math.max(1, effect.divisor ?? 1));
         effectiveHp += bonus;
         boostedAttack += bonus;
       }
@@ -529,6 +539,8 @@ export interface MultiExploreParams {
   /** CH-017 L2: a discard paid at reveal grants this much extra Damage. */
   readonly revealBonus?: number;
   readonly attachedInfectedCount?: number;
+  /** Printed names of the Infected attached to the exploring Character. */
+  readonly attachedInfectedNames?: readonly string[];
   readonly ammo?: number;
   readonly weapons?: readonly ExploreWeapon[];
   readonly characterDamage?: number;
@@ -633,6 +645,13 @@ function computeMultiExploreTotals(params: MultiExploreParams): MultiExploreTota
     }
     const selfBoost = target.infectedEffects?.find(e => e.kind === 'plusHpAndDamagePerAttachedInfected') as { kind: 'plusHpAndDamagePerAttachedInfected'; amount: number } | undefined;
     if (selfBoost) { hp += selfBoost.amount * count; atk += selfBoost.amount * count; }
+    const namedBoost = target.infectedEffects?.find(e => e.kind === 'plusHpAndDamagePerAttachedNamed') as { kind: 'plusHpAndDamagePerAttachedNamed'; nameIncludes: string; amount: number; divisor?: number } | undefined;
+    if (namedBoost) {
+      const matching = (params.attachedInfectedNames ?? []).filter(name => name.toLowerCase().includes(namedBoost.nameIncludes.toLowerCase())).length;
+      const bonus = namedBoost.amount * Math.floor(matching / Math.max(1, namedBoost.divisor ?? 1));
+      hp += bonus;
+      atk += bonus;
+    }
     const sameName = target.infectedEffects?.find(e => e.kind === 'onRevealPlusHpPerSameNameAttached') as { kind: 'onRevealPlusHpPerSameNameAttached'; amount: number } | undefined;
     if (sameName) hp += sameName.amount * (params.sameNameAttachedCount ?? 0);
     const attachedExploring = target.infectedEffects?.find(e => e.kind === 'onRevealPlusHpPerAttachedToExploring') as { kind: 'onRevealPlusHpPerAttachedToExploring'; amount: number } | undefined;
