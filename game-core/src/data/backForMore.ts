@@ -2528,6 +2528,13 @@ export const BACK_FOR_MORE_NEW_CARDS: ReadonlyArray<BackForMoreCardDef> = [
     text: "When this Event is Revealed, put it in your Play Area. It is not Discarded at the end of your turns. When you Explore, you may use this card as a Weapon with the profile below. If you do, remove it from the game at the end of your turn.",
     copies: 1,
     mansion: true,
+    // Printed profile: X Ammo Requirement / X Damage — identical to the
+    // Gatling Gun (we-007). The card stays an Event; `playAreaWeapon` is what
+    // lets it join an Explore from the Play Area.
+    ammoReq: 0,
+    damage: 0,
+    xAmmo: true,
+    playAreaWeapon: true,
   },
   {
     id: "b4m-ma-087",

@@ -85,6 +85,27 @@ function withExplores(state: GameState, seat: number, count = 5): GameState {
   return { ...state, seats: state.seats.map(s => (s.seat === seat ? { ...s, exploresLeft: count } : s)) };
 }
 
+/** Register a fresh card instance in a seat's Play Area. */
+function withPlayAreaCard(
+  state: GameState,
+  seat: number,
+  cardId: string,
+): { state: GameState; id: string } {
+  seq += 1;
+  const id = `${cardId}#pa${seq}`;
+  return {
+    id,
+    state: {
+      ...state,
+      cards: {
+        ...state.cards,
+        [id]: { instanceId: id, cardId, location: { zone: 'playArea', index: 0, seat } },
+      },
+      seats: state.seats.map(s => (s.seat === seat ? { ...s, playArea: [...s.playArea, id] } : s)),
+    },
+  };
+}
+
 /** Register a fresh Infected in the Countdown Area. */
 function withCountdownInfected(state: GameState, cardId: string): { state: GameState; id: string } {
   seq += 1;
@@ -662,5 +683,135 @@ describe('Back For More — Mansion Events', () => {
     const after = applyAction(s, { type: 'explore', seat: 1, weapons: [], exploreCount: 1 });
     expect(after.b4mCvirusTrashAsk).toBeUndefined();
     expect(after.prompts.some(p => p.payload?.kind === 'b4mCvirusTrash')).toBe(false);
+  });
+
+  test('MA-086 Mounted Turret enters the Play Area on Reveal', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
+    // Clear the hands so Jake L1's other-player Gold window stays shut.
+    s = { ...s, seats: s.seats.map(x => ({ ...x, hand: [] })) };
+    const top = putOnTop(s, 'b4m-ma-086');
+    s = withExplores(top.state, 0, 3);
+
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+
+    expect(seat0(out).playArea).toContain(top.id);
+    expect(seat0(out).hand).not.toContain(top.id);
+    expect(out.removed).not.toContain(top.id);
+    expect(out.mansionDeck).not.toContain(top.id);
+    // It never asks Take / Send to bottom like an ordinary non-Infected card.
+    expect(out.prompts.some(p => p.payload?.kind === 'takeOrBottom')).toBe(false);
+  });
+
+  test('MA-086 Mounted Turret pays X Ammo and deals X Damage', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
+    const target = putOnTop(s, 'b4m-ma-003'); // J'avo Militia (Knife), 10 HP
+    s = { ...target.state, seats: target.state.seats.map(x => ({ ...x, hand: [] })) };
+    const turret = withPlayAreaCard(s, 0, 'b4m-ma-086');
+    s = {
+      ...turret.state,
+      seats: turret.state.seats.map(x => (x.seat === 0
+        ? { ...x, turnAmmo: 50, exploresLeft: 3 }
+        : x)),
+    };
+    const ammoBefore = seat0(s).turnAmmo;
+
+    const out = applyAction(s, {
+      type: 'explore',
+      seat: 0,
+      weapons: [turret.id],
+      ammoByWeapon: { [turret.id]: 40 },
+      exploreCount: 1,
+    });
+
+    // 40 Ammo is both the cost and the Damage: the 10-HP Infected is defeated.
+    expect(seat0(out).turnAmmo).toBe(ammoBefore - 40);
+    expect(seat0(out).attached).toContain(target.id);
+    // Using it does NOT remove it immediately — that happens at end of turn.
+    expect(seat0(out).playArea).toContain(turret.id);
+    expect(out.removed).not.toContain(turret.id);
+  });
+
+  test('MA-086 Mounted Turret is not discarded at end of turn', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
+    s = { ...s, seats: s.seats.map(x => ({ ...x, hand: [] })) };
+    const turret = withPlayAreaCard(s, 0, 'b4m-ma-086');
+    s = turret.state;
+
+    const ended = applyAction(s, { type: 'endTurn', seat: 0 });
+
+    expect(seat0(ended).playArea).toContain(turret.id);
+    expect(seat0(ended).discard).not.toContain(turret.id);
+    expect(ended.removed).not.toContain(turret.id);
+  });
+
+  test('MA-086 Mounted Turret leaves the game at end of the turn it is used', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
+    const target = putOnTop(s, 'b4m-ma-001'); // 15 HP, survives 10 Damage
+    s = { ...target.state, seats: target.state.seats.map(x => ({ ...x, hand: [] })) };
+    const turret = withPlayAreaCard(s, 0, 'b4m-ma-086');
+    s = {
+      ...turret.state,
+      seats: turret.state.seats.map(x => (x.seat === 0
+        ? { ...x, turnAmmo: 30, exploresLeft: 3 }
+        : x)),
+    };
+
+    const explored = applyAction(s, {
+      type: 'explore',
+      seat: 0,
+      weapons: [turret.id],
+      ammoByWeapon: { [turret.id]: 10 },
+      exploreCount: 1,
+    });
+    expect(seat0(explored).playArea).toContain(turret.id);
+
+    const ended = applyAction(explored, { type: 'endTurn', seat: 0 });
+    expect(ended.removed).toContain(turret.id);
+    expect(seat0(ended).playArea).not.toContain(turret.id);
+    expect(seat0(ended).discard).not.toContain(turret.id);
+  });
+
+  test('MA-086 Mounted Turret leaves the game if its user ends the turn downed', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
+    const target = putOnTop(s, 'b4m-ma-001');
+    s = { ...target.state, seats: target.state.seats.map(x => ({ ...x, hand: [] })) };
+    const turret = withPlayAreaCard(s, 0, 'b4m-ma-086');
+    s = {
+      ...turret.state,
+      seats: turret.state.seats.map(x => (x.seat === 0
+        ? { ...x, turnAmmo: 30, exploresLeft: 3 }
+        : x)),
+    };
+
+    const explored = applyAction(s, {
+      type: 'explore',
+      seat: 0,
+      weapons: [turret.id],
+      ammoByWeapon: { [turret.id]: 10 },
+      exploreCount: 1,
+    });
+    const downed = {
+      ...explored,
+      seats: explored.seats.map(x => (x.seat === 0 ? { ...x, downed: true, hp: 0 } : x)),
+    };
+
+    const ended = applyAction(downed, { type: 'endTurn', seat: 0 });
+    expect(ended.removed).toContain(turret.id);
+    expect(seat0(ended).playArea).not.toContain(turret.id);
+    expect(seat0(ended).discard).not.toContain(turret.id);
+  });
+
+  test('MA-086 Mounted Turret joins a multi-Explore and still enters the Play Area', () => {
+    let s = startTurn({ ...makeGame('b4mLeon1'), activeSeat: 0 });
+    s = { ...s, seats: s.seats.map(x => ({ ...x, hand: [] })) };
+    const turret = putOnTop(s, 'b4m-ma-086');
+    const target = putOnTop(turret.state, 'b4m-ma-003');
+    s = withExplores(target.state, 0, 3);
+
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 2 });
+
+    expect(seat0(out).playArea).toContain(turret.id);
+    expect(out.removed).not.toContain(turret.id);
+    expect(out.mansionDeck).not.toContain(turret.id);
   });
 });

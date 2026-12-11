@@ -6,7 +6,25 @@ setup (12 Co-Op Chapters + 3 Classic Mansions) with split Mansion, Countdown,
 Co-Op rounds/win-lose, Campaign Skill gating and Chapter 3 Final Battle
 summons; the remaining per-card and per-Location abilities land next.
 
-### Latest pass (2026-12-11, exact Siege Round start)
+### Latest pass (2026-12-11, MA-086 Mounted Turret)
+
+- **MA-086 Mounted Turret:** the printed `X Ammo Requirement / X Damage`
+  profile is now wired. The Event enters the Exploring seat's Play Area on
+  Reveal (never Take/Send-to-bottom), may be selected as an X-Ammo Weapon on
+  every Explore (the allocation is both cost and Damage, one use per turn),
+  is retained across end-of-turn discards while unused, and leaves the game at
+  the end of the turn it was used. `CardDef.playAreaWeapon` marks the shared
+  exception; `weaponReuse`/Explore validation/action enumeration all read it so
+  the picker, bots and server agree.
+- `engine/b4mEvents.test.ts` grew to 31 tests (Reveal → Play Area, X/X use,
+  cross-turn retention, removal after use, downed-turn removal, multi-Explore
+  batch). Full game-core **145 files / 2138 tests**, client 22 / **352**, server 9 / **134**,
+  `tsc --noEmit` clean in all three workspaces. The client picker now prices
+  the Play-Area Event from its printed profile (`ui.test.tsx` covers the
+  X-ammo allocation), so the UI and the engine agree.
+- No Mansion Event remains documented-only.
+
+### Previous pass (2026-12-11, exact Siege Round start)
 
 - **MA-093 Siege:** the card is printed "At the end of this turn, start a new
   Round." `b4mApplySiege` now records `startRoundTurn = turnNumber + 1`, and
@@ -19,9 +37,8 @@ summons; the remaining per-card and per-Location abilities land next.
 - `engine/b4mEvents.test.ts` grew to 25 tests (mid-cycle and last-seat cases).
   Full game-core **145 files / 2132 tests**, client 22 / **351**, server
   9 / **134**, `tsc --noEmit` clean in all three.
-- Only **MA-086 Mounted Turret** remains documented-only: its printed Weapon
-  profile is literally `X / X` with no X definition anywhere in the fan set,
-  so it cannot be used as a play-area Weapon without inventing a value.
+- At that point only **MA-086 Mounted Turret** remained documented-only; the
+  pass above now wires it.
 
 ### Previous pass (2026-12-11, final rules refinements)
 

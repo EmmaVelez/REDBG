@@ -674,17 +674,42 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         .map(([id]) => id);
       const heldThisTurnSet = new Set(heldThisTurn);
 
+      // B4M-MA-086 Mounted Turret: an Event in the Play Area is never discarded
+      // at end of turn. The turn it is USED as a Weapon, it leaves the game
+      // instead (checked below before the Play Area is discarded).
+      const b4mPlayAreaWeaponIds = player.playArea.filter(
+        id => cardDef(state, id)?.playAreaWeapon === true,
+      );
+      const b4mUsedPlayAreaWeaponIds = b4mPlayAreaWeaponIds.filter(
+        id => weaponUsesThisTurn(state, seat, id) > 0,
+      );
+      const b4mKeptPlayAreaWeaponSet = new Set(
+        b4mPlayAreaWeaponIds.filter(id => !b4mUsedPlayAreaWeaponIds.includes(id)),
+      );
+
       const dh = discardHand({ hand: player.hand.filter(id => !keptIds.includes(id)), discard: player.discard });
-      const dh2 = discardHand({ hand: player.playArea.filter(id => !recalledOrRecycled.has(id) && !heldThisTurnSet.has(id)), discard: dh.discard });
+      const dh2 = discardHand({
+        hand: player.playArea.filter(id =>
+          !recalledOrRecycled.has(id)
+          && !heldThisTurnSet.has(id)
+          && !b4mKeptPlayAreaWeaponSet.has(id)
+          && !b4mUsedPlayAreaWeaponIds.includes(id)),
+        discard: dh.discard,
+      });
 
       // Mercenaries: weapons that were given "+X damage, Trash at the end of
       // this turn" (Custom Standard Sidearm, Reliable Blade) leave the game.
       const trashNow = player.trashAtEndOfTurn ?? [];
       const trashSet = new Set(trashNow);
       const discardAfterTrash = dh2.discard.filter(id => !trashSet.has(id));
-      const removedAfterTrash = trashNow.length > 0
-        ? [...state.removed, ...trashNow.filter(id => !state.removed.includes(id))]
-        : state.removed;
+      const b4mExpiredPlayAreaWeapons = b4mUsedPlayAreaWeaponIds.filter(
+        id => !state.removed.includes(id) && !trashSet.has(id),
+      );
+      const removedAfterTrash = [
+        ...state.removed,
+        ...trashNow.filter(id => !state.removed.includes(id)),
+        ...b4mExpiredPlayAreaWeapons,
+      ];
 
       // Mansion attachment effects at end of turn (e.g., Rampage trashing
       // inventory cards). Applied to the active player's inventory.
@@ -817,7 +842,9 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           hp: hordeHp,
           hand: [],
           discard: discardAfterTrash,
-          playArea: [],
+          // B4M-MA-086 is never discarded at end of turn, even on a skipped
+          // (downed) turn. A copy used this turn leaves the game instead.
+          playArea: [...b4mKeptPlayAreaWeaponSet],
           heldWeaponTurns: undefined,
           infectionCards: infectionCardsOut,
           storageDrawPending: undefined,
@@ -825,11 +852,15 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           b4mNoActionCardsThisTurn: undefined,
           b4mNoWeaponCardsThisTurn: undefined,
         };
+        const downedRemoved = [
+          ...currentRemoved,
+          ...b4mUsedPlayAreaWeaponIds.filter(id => !currentRemoved.includes(id)),
+        ];
         const downedState: GameState = {
           ...state,
           ...nextBase,
           seats: state.seats.map(s => (s.seat === seat ? downedPlayer : s)),
-          removed: currentRemoved,
+          removed: downedRemoved,
           activeSeat: ctx.activeSeat,
           turnNumber: ctx.turnNumber,
           ...(state.infectionDeck !== undefined ? { infectionDeck: infectionDeckOut } : {}),
@@ -879,7 +910,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         hand: [...keptIds, ...d.hand, ...storageHand],
         inventory: d.deck,
         discard: d.discard,
-        playArea: heldThisTurn,
+        playArea: [...heldThisTurn, ...b4mKeptPlayAreaWeaponSet],
         heldWeaponTurns: heldThisTurn.length > 0
           ? Object.fromEntries(heldThisTurn.map(id => [id, state.turnNumber]))
           : undefined,
@@ -4970,6 +5001,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const b4mHandledIds: string[] = [];
         const b4mBottomOtherIds: string[] = [];
         const b4mCvirusIds: string[] = [];
+        // B4M-MA-086 Mounted Turret: Revealed Events that go to the explorer's
+        // Play Area instead of taking a Mansion slot.
+        const b4mPlayAreaEventIds: string[] = [];
         let b4mNamedRevealId: string | undefined;
         let b4mBottomOtherInfected = false;
         let b4mSiegeRevealed = false;
@@ -5083,6 +5117,21 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               // below carries the attachment).
               b4mHandledIds.push(id);
               b4mCvirusIds.push(id);
+            } else if (d.id === 'b4m-ma-086') {
+              // Mounted Turret: put it in the Exploring Player's Play Area. It
+              // stays there (and out of the battle) until used as a Weapon.
+              b4mHandledIds.push(id);
+              b4mPlayAreaEventIds.push(id);
+              const turretInst = state.cards[id];
+              if (turretInst !== undefined) {
+                state = {
+                  ...state,
+                  cards: {
+                    ...state.cards,
+                    [id]: { ...turretInst, location: { zone: 'playArea', index: 0, seat } },
+                  },
+                };
+              }
             } else if (d.id === 'b4m-ma-097') {
               // Twisted Puzzles: show the top 4, then either shuffle itself back
               // into them (while the Location references it) or leave the game.
@@ -6355,7 +6404,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // the live seat after the not-defeated effects, so carry it forward.
           ...(liveSeat?.b4mNoWeaponCardsNextTurn === true ? { b4mNoWeaponCardsNextTurn: true } : {}),
           hand: handOut,
-          playArea: playAreaAfter,
+          playArea: [...playAreaAfter, ...b4mPlayAreaEventIds],
           discard: discardOut,
           inventory: inventoryOut,
           exploresLeft: exploresLeftAfter + (nemesisPursuit ? 1 : 0),
@@ -7594,6 +7643,37 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (mercFx.comboIds.length > 0) s = b4mMercenaryAddToCombo(s, seat, mercFx.comboIds);
           return s;
         }
+      }
+
+      if (revealedDef?.type === 'event' && revealedDef.id === 'b4m-ma-086') {
+        // Mounted Turret: put it in the Exploring Player's Play Area. It is not
+        // taken to hand, not removed, and does not ask Take / Send to bottom.
+        const turretInst = state.cards[revealedInstanceId];
+        const turretPlayer: PlayerState = applyNightmareGains({
+          ...player,
+          hand: handAfter,
+          playArea: [...playAreaAfter, revealedInstanceId],
+          discard: discardAfterExplosives,
+          exploresLeft: exploresLeft + grantedExplores,
+          turnAmmo: turnAmmoAfter,
+          turnGold: turnGoldAfter,
+          mustExplore: false,
+        });
+        return {
+          ...state,
+          ...nextBase,
+          ...(turretInst === undefined ? {} : {
+            cards: {
+              ...state.cards,
+              [revealedInstanceId]: { ...turretInst, location: { zone: 'playArea', index: 0, seat } },
+            },
+          }),
+          seats: state.seats.map(s => (s.seat === seat ? turretPlayer : s)),
+          removed: removedAfter,
+          mansionDeck,
+          rngState: currentRng,
+          prompts: state.prompts,
+        };
       }
 
       if (revealedDef?.type !== 'infected') {

@@ -142,6 +142,10 @@ export interface CardDef {
   readonly ammoCap?: number;
   /** X-weapon: ammo assigned = damage. */
   readonly xAmmo?: boolean;
+  /** B4M-MA-086 Mounted Turret: an Event that is put into the Play Area when
+   *  Revealed and may be used from there as a Weapon each turn. It is never
+   *  discarded at end of turn, and leaves the game after the turn it is used. */
+  readonly playAreaWeapon?: boolean;
   /** Rulebook: "This card cannot be attached to characters." The engine
    *  refuses to attach it (WE-030 Hand Cannon). */
   readonly cannotAttach?: boolean;

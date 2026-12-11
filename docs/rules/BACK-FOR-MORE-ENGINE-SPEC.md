@@ -841,6 +841,7 @@ Character approximations:
 
 | Event | Printed clause | Status |
 |---|---|---|
+| MA-086 Mounted Turret | on Reveal put it in your Play Area; it is not discarded at end of turn; when you Explore it may be used as an X-Ammo / X-Damage Weapon; if used, remove it at end of that turn | wired (play-area Event weapon: X Ammo is both cost and Damage, one use per turn, retained between turns and removed after a turn it was used) |
 | MA-087 Run! | search the Mansion for the first "Ustanak" card, shuffle the rest, park the Event in the Countdown Area with 8 Time Counters, Reveal the Ustanak, bottom every other Revealed Infected | wired; a lone reveal is routed through the batch path |
 | MA-088 Explosive Barrel | ≥80 total Damage → explorer takes 30; otherwise +30 Damage and +1 Explore. Removed. | wired (same branch as Alliance `ma-038`) |
 | MA-089 Environmental Kill | remove; if the Countdown Area has Infected, may bottom one, otherwise +30 Gold and +1 Buy this turn | wired (prompt + fallback) |
@@ -853,11 +854,11 @@ Character approximations:
 | MA-096 Lightning Rod | remove; choose +1 Explore / +20 Damage this turn, or remove a Countdown Zombie from the game | wired (auto-picks the buff when no Zombie is present) |
 | MA-097 Twisted Puzzles | show the top 4; shuffle itself into them when the Location/one shown card mentions Twisted Puzzles, otherwise remove and restore the shown order | wired (LO-019 Crypt is the only matching Location) |
 
-Approximated / text-only this pass: **MA-086 Mounted Turret** — the print has no
-numeric Weapon stats block in the data (`Ammo Requirement X / Damage X`), so it
-cannot be picked up as a play-area Weapon. Every other Mansion Event has its
-reveal and ongoing text wired. **MA-093** now starts its Round at the end of the
-revealing turn (mid-cycle included) rather than at the next natural Round
+Approximated / text-only this pass: none for the Mansion Events. **MA-086
+Mounted Turret** now uses its printed X/X profile as a Play-Area Weapon (pay X
+Ammo, deal X Damage), stays in the Play Area across turns, and leaves the game
+at the end of the turn it was used. **MA-093** now starts its Round at the end of
+the revealing turn (mid-cycle included) rather than at the next natural Round
 boundary; the following Round still grants +1 Explore and requires two.
 MA-099/100/101 Time Bonus are handled by the Mercenary mode.
 
@@ -913,7 +914,7 @@ piles. This is expected, not a wiring gap.
 | M2 | Countdown Area + Location reveal/replacement + Co-Op rounds/mandatory explore + win/lose | engine tests | done: rounds + mandatory explore + countdown tick + Location B reveal + zero-counter Countdown battle/excess spill + Co-Op allocation + BOSS/team win-lose (`coopBossDefeated`/`coopPermanentDefeat`, LO-012 override) |
 | M3 | Assist + multiple-Infected allocation + Location counters/civilians | engine tests | done: Chapter 3 BOSS summon/return + LO-024 Corrupted Counters + Assist window (`engine/assist.test.ts`) + player-facing multiple-Infected allocation prompt (`engine/allocation.test.ts`) + Location battle triggers LO-001/005/007/008/010/011/013/015/016/017/020/021/022/023 (`engine/b4mLocationTriggers.test.ts`) + Civilians LO-009/014 (`engine/b4mCivilians.test.ts`) + LO-002/003/017/019 Key Items & guessing/Secret Room + LO-002 pile shuffle (`engine/b4mKeyItems.test.ts`) + LO-004 Crash Site (`engine/b4mCrashSite.test.ts`) |
 | M4 | Campaign Skills framework + 10 new characters | engine tests | done: Skills plumbing (setup carries bought Skills/points, `campaignSkills.ts` gates on owned + Decorations, points x players, no-prerequisite purchase); all 10 new Character cards' printed abilities wired (`engine/b4mCharacters.test.ts`); all 30 Skill effects wired (`engine/campaignSkillEffects.test.ts`, 22 tests) |
-| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations and all Mansion Events live; every reachable Infected clause is wired; only MA-086's missing printed Weapon profile remains |
+| M5 | 12 campaign scenarios data + per-location effect implementations + Final Battle | bot soak per scenario | data + split Mansion + Location A/B + BOSS summon/return done; `ai/b4mSoak.test.ts` plays all 15 B4M Mansions to a decided/capped state; all 24 Locations and all Mansion Events live; every reachable Infected clause is wired, including MA-086's X-Ammo Play-Area Weapon profile |
 | M6 | Campaign persistence + skill shop + client/server wiring | end-to-end | done 2026-12-10: room carries `campaignSkills`/`campaignPoints`/`campaign`/`easyMode`; host-only `setCampaignPoints`/`resetCampaign`/`returnToLobby`/`setEasyMode`/`nextChapter`, any seated player may `buyCampaignSkill`; points banked (`decorations x occupied seats`) on return/next Chapter and on pass-and-play quit; `CampaignShop` in the lobby for B4M rooms and Pass & Play; game-over Continue returns the host to the lobby. `server/src/b4mCampaign.test.ts` (12) + `ws.test.ts` nextChapter + client store/prompt-label tests. |
 | M7 | Mercenary B4M (Combo Pile, turns, Time Bonus) | bot soak | done 2026-12-10: derived `*Merc` scenarios reuse the Classic Mansions + 2 Combo Bonus + Time Bonus; `engine/b4mMercenary.ts` (teams, shared turn pool, Combo scoring/break, MA-098/099/100/101 effects, CS-030); win/tiebreak via `mercenaryScore`; `engine/b4mMercenary.test.ts` (15) + `ai/b4mMercenarySoak.test.ts` (3). |
 | M8 | B4M board UI (public table state) | component tests | done 2026-12-10: `ui/B4mStatus.tsx` renders Round / safe-Round / Explore-required, Mansion phase + Side count, Countdown Area (Time Counters, damage, fighting badge), active Location + counters, face-down Location B, Civilians, LO-002 free pile shuffle, and Mercenary turn pool / Team Combo Piles + scores; wired into `Board`; `ui/B4mStatus.test.tsx` (6). |

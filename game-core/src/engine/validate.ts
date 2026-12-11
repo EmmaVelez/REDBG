@@ -1,7 +1,7 @@
 import type { GameState, Action, CardDef, ValidationResult } from '../types';
 import { seatAbilities, weaponCostCap, partnerAttachCap, leaderAbilities, characterSource, buyCostAfterReduction, mustExploreNow, attachEligibleHandCards, effectiveWeaponTags, useAnotherCharacterAvailable } from './abilities';
 import { requiredAmmoForExplore, xAmmoAllocationError } from './ammo';
-import { canReuseWeapon, isPartnerWeapon, remainingWeaponUses, canUseWeaponTimes, canPlayFromDiscard, weaponSourceAllowed } from './weaponReuse';
+import { canReuseWeapon, isPartnerWeapon, remainingWeaponUses, canUseWeaponTimes, canPlayFromDiscard, weaponSourceAllowed, isExploreWeaponCard } from './weaponReuse';
 import { nextCubeCost, locationBuyCostReduction, pileHasXpToken, readingRoomInvested, statueCorridorInvested, storeroomRearrangeInvested, exhibitionInPlay, elevatorInvested } from './locations';
 import { b4mBuyCostSurcharge } from './backForMore';
 import { b4mCampaignSkillActive } from './campaignSkills';
@@ -566,7 +566,7 @@ export function validateAction(state: GameState, action: Action): ValidationResu
               if (weaponCardDef === undefined) {
                 return { ok: false, reason: `explore: unknown weapon: ${weaponId}` };
               }
-              if (weaponCardDef.type !== 'weapon') {
+              if (!isExploreWeaponCard(weaponCardDef)) {
                 return { ok: false, reason: `explore: not a weapon: ${weaponId}` };
               }
               // z-001 Zoey L1: cannot use weapons with the banned tag (shotgun).

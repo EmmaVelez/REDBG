@@ -114,8 +114,20 @@ export function canReuseWeapon(state: GameState, seat: number, weaponId: string)
   // chose "not use it this turn").
   if (isHeldWeaponDue(state, seat, weaponId)) return true;
   const max = maxWeaponUses(state, seat, weaponId);
+  // B4M-MA-086 Mounted Turret: an Event that lives in the Play Area and may be
+  // used as a Weapon once on each of the seat's turns.
+  if (weaponDef(state, weaponId)?.playAreaWeapon === true) {
+    return weaponUsesThisTurn(state, seat, weaponId) < max;
+  }
   if (max <= 1) return false;
   return weaponUsesThisTurn(state, seat, weaponId) < max;
+}
+
+/** True for cards that join an Explore as a Weapon even though their printed
+ *  card type is not `weapon` (B4M-MA-086 Mounted Turret is an Event with a
+ *  printed X Ammo / X Damage profile). */
+export function isExploreWeaponCard(def: CardDef | undefined): boolean {
+  return def?.type === 'weapon' || def?.playAreaWeapon === true;
 }
 
 /**
@@ -192,24 +204,24 @@ export function explorableWeapons(state: GameState, seat: number): readonly stri
   if (player.b4mCannotUseWeapons === true || player.b4mNoWeaponCardsThisTurn === true) return [];
   const allowed = weaponSourcesAllowed(state, seat);
   const fromHand = allowed.shared
-    ? player.hand.filter(id => weaponDef(state, id)?.type === 'weapon')
+    ? player.hand.filter(id => isExploreWeaponCard(weaponDef(state, id)))
     : [];
   const seen = new Set(fromHand);
   const fromPlayArea = allowed.shared
     ? player.playArea.filter(
-        id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon' && canReuseWeapon(state, seat, id),
+        id => !seen.has(id) && isExploreWeaponCard(weaponDef(state, id)) && canReuseWeapon(state, seat, id),
       )
     : [];
   for (const id of fromPlayArea) seen.add(id);
   const fromDiscard = allowed.shared
     ? player.discard.filter(
-        id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon' && canPlayFromDiscard(state, seat, id),
+        id => !seen.has(id) && isExploreWeaponCard(weaponDef(state, id)) && canPlayFromDiscard(state, seat, id),
       )
     : [];
   for (const id of fromDiscard) seen.add(id);
   const fromPartner = allowed.partnerAttached
     ? (player.partnerAttached ?? []).filter(
-        id => !seen.has(id) && weaponDef(state, id)?.type === 'weapon',
+        id => !seen.has(id) && isExploreWeaponCard(weaponDef(state, id)),
       )
     : [];
   return [...fromHand, ...fromPlayArea, ...fromDiscard, ...fromPartner];

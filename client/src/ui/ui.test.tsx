@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Action, CardDef, GameState } from '@re/game-core';
-import { setup, startTurn, applyAction, sanitize, PREMIER_CARDS, FIRST_TIMER_PILES, MERCENARIES_CARDS, CUSTOM_CARDS } from '@re/game-core';
+import { setup, startTurn, applyAction, sanitize, PREMIER_CARDS, FIRST_TIMER_PILES, MERCENARIES_CARDS, CUSTOM_CARDS, BACK_FOR_MORE_NEW_CARDS } from '@re/game-core';
 import { ZonePile } from './ZonePile';
 import { MansionReveal } from './MansionReveal';
 import { TargetedNotice } from './TargetedNotice';
@@ -1311,6 +1311,36 @@ describe('ActionBar (T07)', () => {
 
     // The seat can allocate at most its whole Ammo pool.
     expect(maxXAllocation(armed, 0, gatling, [gatling])).toBe(100);
+  });
+
+  it('explore picker prices the MA-086 Play-Area Event as an X-ammo weapon', () => {
+    const base = twoPlayerState();
+    const turretDef = BACK_FOR_MORE_NEW_CARDS.find(c => c.id === 'b4m-ma-086');
+    expect(turretDef).toBeDefined();
+    const turret = 'b4m-ma-086#99';
+    const state: GameState = {
+      ...base,
+      cardDefs: { ...base.cardDefs, 'b4m-ma-086': turretDef as CardDef },
+      cards: {
+        ...base.cards,
+        [turret]: {
+          instanceId: turret,
+          cardId: 'b4m-ma-086',
+          location: { zone: 'playArea' as const, index: 0, seat: 0 },
+        },
+      },
+      seats: base.seats.map((s, i) =>
+        i === 0 ? { ...s, playArea: [...s.playArea, turret], turnAmmo: 30 } : s,
+      ),
+    };
+    const opt = exploreWeaponOptions(state, 0).find(o => o.instanceId === turret);
+    expect(opt?.xAmmo).toBe(true);
+    expect(opt?.damage).toBe(0); // printed X — the allocation decides
+
+    const priced = evaluateExploreCombo(state, 0, [turret], 1, 'main', { [turret]: 20 });
+    expect(priced.damage).toBe(20);
+    expect(priced.ammo).toBe(20);
+    expect(priced.legal).toBe(true);
   });
 
   it('renders the weapon picker with per-weapon stats and a reuse badge', () => {

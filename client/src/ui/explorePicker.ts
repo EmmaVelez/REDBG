@@ -60,7 +60,9 @@ export function exploreWeaponOptions(
     return {
       instanceId,
       name: def?.name ?? instanceId,
-      damage: def?.type === 'weapon' ? def.damage ?? 0 : 0,
+      // B4M-MA-086 Mounted Turret is an Event with a printed Weapon profile,
+      // so read the damage from any card that can join an Explore.
+      damage: def?.type === 'weapon' || def?.playAreaWeapon === true ? def.damage ?? 0 : 0,
       ammo: requiredAmmoForWeapons(state, seat, [instanceId], wid => defForInstance(state, wid) ?? undefined, abilities),
       reusable: canReuseWeapon(state, seat, instanceId),
       held: isHeldWeaponDue(state, seat, instanceId),
@@ -183,7 +185,7 @@ export function bestExploreCombo(
   const damageOf = (ids: readonly string[]): number =>
     ids.reduce((sum, id) => {
       const def = defForInstance(state, id);
-      return sum + (def !== null && def.type === 'weapon' ? def.damage ?? 0 : 0);
+      return sum + (def !== null && (def.type === 'weapon' || def.playAreaWeapon === true) ? def.damage ?? 0 : 0);
     }, 0);
   const ammoOf = (ids: readonly string[]): number =>
     requiredAmmoForWeapons(state, seat, ids, wid => defForInstance(state, wid) ?? undefined, abilities);
