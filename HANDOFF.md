@@ -35,7 +35,7 @@ summons; the remaining per-card and per-Location abilities land next.
 - New pre-battle asks (`b4mCvirusTrashAsk`, `b4mJakeGoldAsk`, `b4mAdaPeekAsk`,
   `b4mCarlaAsk` + the Carla preview) are included in every parked-Explore check
   and one-shot cleanup. Focused B4M suites pass; full game-core 145 files /
-  **2127 tests**, client 22 / **351**, server 9 / **134**, and `tsc --noEmit`
+  **2130 tests**, client 22 / **351**, server 9 / **134**, and `tsc --noEmit`
   clean in all three.
 
 ### Previous pass — MA-006 random order + MA-050 top-3
