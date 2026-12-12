@@ -423,7 +423,7 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   // Basic Resources (Alliance rulebook ch. V)
@@ -1013,6 +1013,274 @@ export const STARTING_DECK: ReadonlyArray<{ cardId: string; count: number }> = [
   { cardId: 'we-004', count: 2 }
 ];
 
+/**
+ * Complete Scenario Booklet v2 — Mercenary Mode scenarios (pp.9-13) plus the
+ * Mercenaries-set Story scenarios (p.9). Pile lists transcribed from the
+ * booklet; paired weapons share one pile ("X & Y"). Mercenaries-set
+ * scenarios use the Mercenaries Basic Resources (MERCENARIES_PILES' first
+ * six); the rest use the Premier Basic Resources.
+ */
+const MERC_BASIC_PILES = MERCENARIES_PILES.slice(0, 6);
+type PileList = ReadonlyArray<{ pileId: string; cardIds: readonly string[] }>;
+
+export const QUICK_TACTICS_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-042', cardIds: ['ac-042'] },
+  { pileId: 'ac-046', cardIds: ['ac-046'] }, { pileId: 'ac-005', cardIds: ['ac-005'] },
+  { pileId: 'ac-050', cardIds: ['ac-050'] }, { pileId: 'ac-012', cardIds: ['ac-012'] },
+  { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] }, { pileId: 'we-045', cardIds: ['we-045'] },
+  { pileId: 'we-044', cardIds: ['we-044'] }, { pileId: 'we-001', cardIds: ['we-001'] },
+  { pileId: 'we-043', cardIds: ['we-043'] }, { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+];
+export const WEAPON_CLUB_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] }, { pileId: 'we-047', cardIds: ['we-047'] },
+  { pileId: 'we-045', cardIds: ['we-045'] }, { pileId: 'we-046', cardIds: ['we-046'] },
+  { pileId: 'we-044', cardIds: ['we-044'] }, { pileId: 'we-001', cardIds: ['we-001'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+  { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] }, { pileId: 'we-006', cardIds: ['we-006'] },
+  { pileId: 'we-003', cardIds: ['we-003'] },
+];
+export const DRAW_POWER_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-044', cardIds: ['ac-044'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-042', cardIds: ['ac-042'] }, { pileId: 'ac-015', cardIds: ['ac-015'] },
+  { pileId: 'ac-046', cardIds: ['ac-046'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'we-025', cardIds: ['we-025'] }, { pileId: 'we-047', cardIds: ['we-047'] },
+  { pileId: 'we-044', cardIds: ['we-044'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] },
+];
+export const DIFFERENT_METHODS_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-044', cardIds: ['ac-044'] },
+  { pileId: 'ac-046', cardIds: ['ac-046'] }, { pileId: 'ac-050', cardIds: ['ac-050'] },
+  { pileId: 'ac-051', cardIds: ['ac-051'] }, { pileId: 'ac-043', cardIds: ['ac-043'] },
+  { pileId: 'we-025', cardIds: ['we-025'] }, { pileId: 'we-045', cardIds: ['we-045'] },
+  { pileId: 'we-046', cardIds: ['we-046'] }, { pileId: 'we-024', cardIds: ['we-024'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+];
+export const NEOPHYTE_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-049', cardIds: ['ac-049'] },
+  { pileId: 'ac-044', cardIds: ['ac-044'] }, { pileId: 'ac-042', cardIds: ['ac-042'] },
+  { pileId: 'ac-046', cardIds: ['ac-046'] }, { pileId: 'ac-051', cardIds: ['ac-051'] },
+  { pileId: 'ac-043', cardIds: ['ac-043'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-046', cardIds: ['we-046'] },
+  { pileId: 'we-044', cardIds: ['we-044'] }, { pileId: 'we-048', cardIds: ['we-048'] },
+  { pileId: 'we-043', cardIds: ['we-043'] },
+];
+export const STANDARD_PLAY_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-044', cardIds: ['ac-044'] },
+  { pileId: 'ac-046', cardIds: ['ac-046'] }, { pileId: 'ac-050', cardIds: ['ac-050'] },
+  { pileId: 'ac-051', cardIds: ['ac-051'] }, { pileId: 'ac-043', cardIds: ['ac-043'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-045', cardIds: ['we-045'] },
+  { pileId: 'we-046', cardIds: ['we-046'] }, { pileId: 'we-044', cardIds: ['we-044'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+];
+export const EASY_ACTIONS_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-049', cardIds: ['ac-049'] },
+  { pileId: 'ac-044', cardIds: ['ac-044'] }, { pileId: 'ac-042', cardIds: ['ac-042'] },
+  { pileId: 'ac-046', cardIds: ['ac-046'] }, { pileId: 'ac-050', cardIds: ['ac-050'] },
+  { pileId: 'ac-051', cardIds: ['ac-051'] }, { pileId: 'ac-043', cardIds: ['ac-043'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-045', cardIds: ['we-045'] },
+  { pileId: 'we-046', cardIds: ['we-046'] }, { pileId: 'we-044', cardIds: ['we-044'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+];
+export const GIVEAWAY_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-044', cardIds: ['ac-044'] }, { pileId: 'ac-042', cardIds: ['ac-042'] },
+  { pileId: 'ac-009', cardIds: ['ac-009'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-051', cardIds: ['ac-051'] }, { pileId: 'ac-043', cardIds: ['ac-043'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-046', cardIds: ['we-046'] },
+  { pileId: 'we-044', cardIds: ['we-044'] }, { pileId: 'we-001', cardIds: ['we-001'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+];
+export const GOLDEN_STANDARD_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-044', cardIds: ['ac-044'] }, { pileId: 'ac-004', cardIds: ['ac-004'] },
+  { pileId: 'ac-042', cardIds: ['ac-042'] }, { pileId: 'ac-010', cardIds: ['ac-010'] },
+  { pileId: 'ac-005', cardIds: ['ac-005'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-007', cardIds: ['ac-007'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-048', cardIds: ['we-048'] },
+  { pileId: 'we-043', cardIds: ['we-043'] }, { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'we-006', cardIds: ['we-006'] },
+];
+export const INTERACTION_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-044', cardIds: ['ac-044'] },
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-042', cardIds: ['ac-042'] },
+  { pileId: 'ac-043', cardIds: ['ac-043'] }, { pileId: 'ac-018', cardIds: ['ac-018'] },
+  { pileId: 'we-046', cardIds: ['we-046'] }, { pileId: 'we-044', cardIds: ['we-044'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+];
+export const BUYING_SPREE_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-022', cardIds: ['ac-022'] },
+  { pileId: 'ac-042', cardIds: ['ac-042'] }, { pileId: 'ac-021', cardIds: ['ac-021'] },
+  { pileId: 'ac-014', cardIds: ['ac-014'] }, { pileId: 'ac-051', cardIds: ['ac-051'] },
+  { pileId: 'we-025', cardIds: ['we-025'] }, { pileId: 'we-046', cardIds: ['we-046'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+];
+export const CONTROL_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-042', cardIds: ['ac-042'] },
+  { pileId: 'ac-011', cardIds: ['ac-011'] }, { pileId: 'ac-038', cardIds: ['ac-038'] },
+  { pileId: 'ac-043', cardIds: ['ac-043'] }, { pileId: 'ac-018', cardIds: ['ac-018'] },
+  { pileId: 'we-044', cardIds: ['we-044'] }, { pileId: 'we-041', cardIds: ['we-041'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] },
+  { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] }, { pileId: 'we-006', cardIds: ['we-006'] },
+];
+export const BIG_INVENTORY_WINS_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-032', cardIds: ['ac-032'] },
+  { pileId: 'ac-029', cardIds: ['ac-029'] }, { pileId: 'ac-034', cardIds: ['ac-034'] },
+  { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-024', cardIds: ['we-024'] }, { pileId: 'we-048', cardIds: ['we-048'] },
+  { pileId: 'we-034', cardIds: ['we-034'] }, { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'we-006', cardIds: ['we-006'] }, { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const EVERY_WAY_OUT_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-044', cardIds: ['ac-044'] }, { pileId: 'ac-029', cardIds: ['ac-029'] },
+  { pileId: 'ac-051', cardIds: ['ac-051'] }, { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-046', cardIds: ['we-046'] },
+  { pileId: 'we-044', cardIds: ['we-044'] }, { pileId: 'we-001', cardIds: ['we-001'] },
+  { pileId: 'we-034', cardIds: ['we-034'] }, { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] },
+];
+export const INFESTED_POLICE_STATION_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-022', cardIds: ['ac-022'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-039', cardIds: ['ac-039'] }, { pileId: 'ac-035', cardIds: ['ac-035'] },
+  { pileId: 'ac-034', cardIds: ['ac-034'] }, { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] },
+  { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+];
+export const INFESTED_GUN_SHOP_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-021', cardIds: ['ac-021'] }, { pileId: 'ac-015', cardIds: ['ac-015'] },
+  { pileId: 'ac-039', cardIds: ['ac-039'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'we-035', cardIds: ['we-035'] }, { pileId: 'we-041', cardIds: ['we-041'] },
+  { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] }, { pileId: 'we-034', cardIds: ['we-034'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] }, { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] },
+];
+export const INFESTED_SUPPLY_DEPOT_OUTBREAK_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-022', cardIds: ['ac-022'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-021', cardIds: ['ac-021'] }, { pileId: 'ac-015', cardIds: ['ac-015'] },
+  { pileId: 'ac-024', cardIds: ['ac-024'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'ac-018', cardIds: ['ac-018'] },
+  { pileId: 'we-024', cardIds: ['we-024'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-026-027', cardIds: ['we-026', 'we-027'] },
+  { pileId: 'we-028', cardIds: ['we-028'] },
+];
+export const INFESTED_SHOPPING_MALL_OUTBREAK_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-022', cardIds: ['ac-022'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-015', cardIds: ['ac-015'] }, { pileId: 'ac-013', cardIds: ['ac-013'] },
+  { pileId: 'ac-019', cardIds: ['ac-019'] }, { pileId: 'ac-014', cardIds: ['ac-014'] },
+  { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+  { pileId: 'it-004', cardIds: ['it-004'] }, { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const SACRIFICE_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-037', cardIds: ['ac-037'] }, { pileId: 'ac-010', cardIds: ['ac-010'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] }, { pileId: 'ac-041', cardIds: ['ac-041'] },
+  { pileId: 'ac-036', cardIds: ['ac-036'] }, { pileId: 'ac-040', cardIds: ['ac-040'] },
+  { pileId: 'we-001', cardIds: ['we-001'] }, { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] },
+  { pileId: 'we-034', cardIds: ['we-034'] }, { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] },
+  { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] }, { pileId: 'we-006', cardIds: ['we-006'] },
+];
+export const SLUGGISH_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-037', cardIds: ['ac-037'] }, { pileId: 'ac-009', cardIds: ['ac-009'] },
+  { pileId: 'ac-038', cardIds: ['ac-038'] }, { pileId: 'ac-010', cardIds: ['ac-010'] },
+  { pileId: 'ac-035', cardIds: ['ac-035'] }, { pileId: 'ac-006', cardIds: ['ac-006'] },
+  { pileId: 'we-041', cardIds: ['we-041'] }, { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] },
+  { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] }, { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] },
+  { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] }, { pileId: 'we-006', cardIds: ['we-006'] },
+];
+export const ZOMBIE_HUNTERS_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-004', cardIds: ['ac-004'] },
+  { pileId: 'ac-033', cardIds: ['ac-033'] }, { pileId: 'ac-009', cardIds: ['ac-009'] },
+  { pileId: 'ac-039', cardIds: ['ac-039'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] }, { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] },
+  { pileId: 'we-034', cardIds: ['we-034'] }, { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] },
+];
+export const INFESTED_SHOPPING_MALL_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-022', cardIds: ['ac-022'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-021', cardIds: ['ac-021'] }, { pileId: 'ac-015', cardIds: ['ac-015'] },
+  { pileId: 'ac-013', cardIds: ['ac-013'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'ac-014', cardIds: ['ac-014'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'we-019', cardIds: ['we-019'] }, { pileId: 'it-004', cardIds: ['it-004'] },
+  { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const SPECIAL_FORCES_OUTBREAK_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-010', cardIds: ['ac-010'] },
+  { pileId: 'ac-029', cardIds: ['ac-029'] }, { pileId: 'ac-005', cardIds: ['ac-005'] },
+  { pileId: 'ac-030', cardIds: ['ac-030'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-007', cardIds: ['ac-007'] },
+  { pileId: 'we-011-012', cardIds: ['we-011', 'we-012'] }, { pileId: 'we-001', cardIds: ['we-001'] },
+  { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] }, { pileId: 'we-006', cardIds: ['we-006'] },
+  { pileId: 'it-003', cardIds: ['it-003'] },
+];
+export const JACK_OF_ALL_TRADES_OUTBREAK_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-004', cardIds: ['ac-004'] },
+  { pileId: 'ac-024', cardIds: ['ac-024'] }, { pileId: 'ac-009', cardIds: ['ac-009'] },
+  { pileId: 'ac-029', cardIds: ['ac-029'] }, { pileId: 'ac-030', cardIds: ['ac-030'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'we-011-012', cardIds: ['we-011', 'we-012'] }, { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] },
+  { pileId: 'we-001', cardIds: ['we-001'] }, { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'we-006', cardIds: ['we-006'] },
+];
+export const LIMITED_MOVEMENT_OUTBREAK_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-024', cardIds: ['ac-024'] },
+  { pileId: 'ac-009', cardIds: ['ac-009'] }, { pileId: 'ac-011', cardIds: ['ac-011'] },
+  { pileId: 'ac-030', cardIds: ['ac-030'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-006', cardIds: ['ac-006'] },
+  { pileId: 'we-011-012', cardIds: ['we-011', 'we-012'] }, { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] },
+  { pileId: 'we-001', cardIds: ['we-001'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+];
+export const INFESTED_SUPPLY_DEPOT_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-016', cardIds: ['ac-016'] }, { pileId: 'ac-022', cardIds: ['ac-022'] },
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-021', cardIds: ['ac-021'] },
+  { pileId: 'ac-015', cardIds: ['ac-015'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'ac-018', cardIds: ['ac-018'] },
+  { pileId: 'we-024', cardIds: ['we-024'] }, { pileId: 'we-017-018g', cardIds: ['we-017', 'we-018g'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'we-019', cardIds: ['we-019'] },
+];
+
+/** Scenarios whose Basic Resources are the Mercenaries printings (their
+ *  starting inventories swap to am-005 / we-049 / we-050 automatically). */
+const MERCENARIES_BASIC_SCENARIOS: ReadonlySet<ScenarioId> = new Set([
+  'quickTactics', 'weaponClub', 'drawPower', 'differentMethods',
+  'neophyte', 'standardPlay', 'easyActions', 'giveaway',
+  'goldenStandard', 'interaction', 'buyingSpree', 'control',
+  'bigInventoryWins', 'everyWayOut',
+]);
+
+export function scenarioUsesMercenariesBasics(id: ScenarioId | string | undefined): boolean {
+  return id !== undefined && MERCENARIES_BASIC_SCENARIOS.has(id as ScenarioId);
+}
+
 export const SCENARIOS = [
   {
     id: 'firstTimer',
@@ -1101,6 +1369,208 @@ export const SCENARIOS = [
   OUTBREAK_SCENARIO_DEF,
   MERCENARIES_SCENARIO_DEF,
   NIGHTMARE_SCENARIO_DEF,
+  // Complete Scenario Booklet v2 — Mercenary Mode scenarios (pp.9-13) and
+  // the Mercenaries-set Story scenarios (p.9). Mercenary Mode entries carry
+  // `mercenary: true` so setup auto-enables Premier Mercenary Mode (teams,
+  // 15-turn clock, Bonus-card Mansion modification on their mansion list).
+  {
+    id: 'quickTactics',
+    name: 'Quick Tactics',
+    description: 'Premier + Mercenaries Mercenary Mode — everything on the cheap, setting up your inventory could never be easier.',
+    piles: QUICK_TACTICS_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'weaponClub',
+    name: 'Weapon Club',
+    description: 'Premier + Mercenaries Mercenary Mode — almost nothing but Weapons. This scenario is for you.',
+    piles: WEAPON_CLUB_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'drawPower',
+    name: 'Draw Power',
+    description: 'Alliance + Mercenaries Mercenary Mode — every Action nets you more cards.',
+    piles: DRAW_POWER_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'differentMethods',
+    name: 'Different Methods',
+    description: 'Alliance + Mercenaries Mercenary Mode — steal, trash, and give your worst cards to your opponents.',
+    piles: DIFFERENT_METHODS_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'infestedPoliceStation',
+    name: 'Infested Police Station',
+    description: 'Alliance + Nightmare Mercenary Mode — your team has been dropped into a very familiar building, completely overrun by the Infected.',
+    piles: INFESTED_POLICE_STATION_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'infestedGunShop',
+    name: 'Infested Gun Shop',
+    description: 'Alliance + Nightmare Mercenary Mode — walls and cabinets filled to the brim with every Weapon imaginable.',
+    piles: INFESTED_GUN_SHOP_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'infestedSupplyDepotOutbreak',
+    name: 'Infested Supply Depot (Outbreak)',
+    description: 'Alliance + Outbreak Mercenary Mode — featuring all the Weapons you could ever need: mass destruction.',
+    piles: INFESTED_SUPPLY_DEPOT_OUTBREAK_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'infestedShoppingMallOutbreak',
+    name: 'Infested Shopping Mall (Outbreak)',
+    description: 'Alliance + Outbreak Mercenary Mode — welcome to Raccoon City Mall, where everything is on sale and everyone greets you with rotting teeth.',
+    piles: INFESTED_SHOPPING_MALL_OUTBREAK_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'sacrifice',
+    name: 'Sacrifice',
+    description: 'Premier + Nightmare Mercenary Mode — convert your Health into cards, ammo, and more.',
+    piles: SACRIFICE_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'sluggish',
+    name: 'Sluggish',
+    description: 'Premier + Nightmare Mercenary Mode — less Actions demands smarter buying and more tactical decisions.',
+    piles: SLUGGISH_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'zombieHunters',
+    name: 'Zombie Hunters',
+    description: 'Premier + Nightmare Mercenary Mode — the hunted becomes the hunter.',
+    piles: ZOMBIE_HUNTERS_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'infestedShoppingMall',
+    name: 'Infested Shopping Mall',
+    description: 'Alliance Mercenary Mode — welcome to Raccoon City Mall, where anything great is located and everything is on sale.',
+    piles: INFESTED_SHOPPING_MALL_PILES,
+    mansionCards: STANDARD_MANSION_DECK,
+    mercenary: true,
+  },
+  {
+    id: 'specialForcesOutbreak',
+    name: 'Special Forces (Outbreak)',
+    description: 'Premier + Outbreak Mercenary Mode — being quick on your feet and managing your team inventory is the key.',
+    piles: SPECIAL_FORCES_OUTBREAK_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'jackOfAllTradesOutbreak',
+    name: 'Jack Of All Trades (Outbreak)',
+    description: 'Premier + Outbreak Mercenary Mode — a little bit of everything can be found in this scenario.',
+    piles: JACK_OF_ALL_TRADES_OUTBREAK_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'limitedMovementOutbreak',
+    name: 'Limited Movement (Outbreak)',
+    description: 'Premier + Outbreak Mercenary Mode — down to one or two Actions per turn. Make every card count.',
+    piles: LIMITED_MOVEMENT_OUTBREAK_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    mercenary: true,
+  },
+  {
+    id: 'infestedSupplyDepot',
+    name: 'Infested Supply Depot',
+    description: 'Alliance Mercenary Mode — featuring all the Weapons you could ever need: mass destruction.',
+    piles: INFESTED_SUPPLY_DEPOT_PILES,
+    mansionCards: STANDARD_MANSION_DECK,
+    mercenary: true,
+  },
+  {
+    id: 'neophyte',
+    name: 'Neophyte',
+    description: 'Mercenaries Story Mode — an introduction to the Mercenaries set.',
+    piles: NEOPHYTE_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'standardPlay',
+    name: 'Standard Play',
+    description: 'Mercenaries Story Mode — use this scenario when you are looking for something that helps any play style.',
+    piles: STANDARD_PLAY_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'easyActions',
+    name: 'Easy Actions',
+    description: 'Mercenaries Story Mode — cheap Actions abound, giving players plenty of time to get their Inventory ready.',
+    piles: EASY_ACTIONS_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'giveaway',
+    name: 'Giveaway',
+    description: 'Premier + Mercenaries Story Mode — steal, trash, and give your worst cards to your opponents.',
+    piles: GIVEAWAY_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'goldenStandard',
+    name: 'Golden Standard',
+    description: 'Premier + Mercenaries Story Mode — play with the best of the best from Sets 1 (Premier) and 5 (Mercenaries).',
+    piles: GOLDEN_STANDARD_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'interaction',
+    name: 'Interaction',
+    description: 'Alliance + Mercenaries Story Mode — slowing your opponents down is never a bad thing.',
+    piles: INTERACTION_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'buyingSpree',
+    name: 'Buying Spree',
+    description: 'Alliance + Mercenaries Story Mode — buy multiple cards a turn to ensure the greatest chance of survival.',
+    piles: BUYING_SPREE_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'control',
+    name: 'Control',
+    description: 'Premier + Alliance + Nightmare + Mercenaries Story Mode — most cards can be used against your opponents while also giving you a benefit.',
+    piles: CONTROL_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'bigInventoryWins',
+    name: 'Big Inventory Wins',
+    description: 'Premier + Outbreak + Nightmare + Mercenaries Story Mode — the bigger the Inventory, the better the benefits.',
+    piles: BIG_INVENTORY_WINS_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
+  {
+    id: 'everyWayOut',
+    name: 'Every Way Out',
+    description: 'Premier + Outbreak + Nightmare + Mercenaries Story Mode — with multiple ways to play, choosing the best one is the key to victory.',
+    piles: EVERY_WAY_OUT_PILES,
+    mansionCards: MERCENARIES_MANSION,
+  },
   // Back For More: 12 Co-Op Chapters + 3 Classic Mansions. Their piles are
   // computed by `pilesForScenario` from the scenario's Resource setup, and
   // `setup` builds the split Mansion from `b4m.mansion`.
@@ -1128,7 +1598,7 @@ export const SCENARIOS = [
 export const ALL_CARDS: ReadonlyArray<CardDef> = [...PREMIER_CARDS, ...ALLIANCE_CARDS, ...OUTBREAK_CARDS, ...MERCENARIES_CARDS, ...NIGHTMARE_CARDS];
 
 /** Scenarios played with the FULL database (Premier + Alliance + Outbreak). */
-const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare']);
+const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
 
 export function isExpansionScenario(id: ScenarioId): boolean {
   return EXPANSION_SCENARIOS.has(id);
@@ -1184,6 +1654,42 @@ export function scenarioBaseSets(id: ScenarioId): string {
       return 'Premier + Nightmare';
     case 'mercenaries':
       return 'Premier + Mercenaries';
+    case 'neophyte':
+    case 'standardPlay':
+    case 'easyActions':
+      return 'Mercenaries';
+    case 'quickTactics':
+    case 'weaponClub':
+    case 'giveaway':
+    case 'goldenStandard':
+      return 'Premier + Mercenaries';
+    case 'drawPower':
+    case 'differentMethods':
+    case 'interaction':
+    case 'buyingSpree':
+      return 'Alliance + Mercenaries';
+    case 'control':
+      return 'Premier + Alliance + Nightmare + Mercenaries';
+    case 'bigInventoryWins':
+    case 'everyWayOut':
+      return 'Premier + Outbreak + Nightmare + Mercenaries';
+    case 'infestedPoliceStation':
+    case 'infestedGunShop':
+      return 'Alliance + Nightmare';
+    case 'infestedSupplyDepotOutbreak':
+    case 'infestedShoppingMallOutbreak':
+      return 'Alliance + Outbreak';
+    case 'sacrifice':
+    case 'sluggish':
+    case 'zombieHunters':
+      return 'Premier + Nightmare';
+    case 'infestedShoppingMall':
+    case 'infestedSupplyDepot':
+      return 'Alliance';
+    case 'specialForcesOutbreak':
+    case 'jackOfAllTradesOutbreak':
+    case 'limitedMovementOutbreak':
+      return 'Premier + Outbreak';
     default:
       return 'Premier';
   }

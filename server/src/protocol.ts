@@ -1,20 +1,14 @@
 import type { Action, PlayerView, ScenarioId, MercenaryTeamMode } from '@re/game-core';
-import { isBackForMoreScenario } from '@re/game-core';
+import { SCENARIOS } from '@re/game-core';
 
 /**
- * The scenario ids the lobby may create. The established scenarios (including
- * the three Premier Versus scenarios) plus every Back For More Chapter /
- * Classic Mansion (registered in `SCENARIOS`).
+ * The scenario ids the lobby may create: every scenario registered in
+ * `SCENARIOS` (Premier, expansions, Premier Mercenary/Versus Mode, the
+ * booklet Mercenary scenarios, and every Back For More Chapter / Classic
+ * Mansion).
  */
 function isKnownScenarioId(value: unknown): value is ScenarioId {
-  return value === 'firstTimer' || value === 'classicHorror' || value === 'spyGames'
-    || value === 'whaddyaBuyin' || value === 'battleHardenedVeteran'
-    || value === 'specialForces' || value === 'limitedMovement' || value === 'jackOfAllTrades'
-    || value === 'quickAndEasy' || value === 'bigGunsBigExplosions' || value === 'iveCoveredWars'
-    || value === 'alliance'
-    || value === 'partnersInEscape' || value === 'outbreak' || value === 'mercenaries'
-    || value === 'nightmare'
-    || (typeof value === 'string' && isBackForMoreScenario(value as ScenarioId));
+  return typeof value === 'string' && SCENARIOS.some(s => s.id === value);
 }
 
 /**

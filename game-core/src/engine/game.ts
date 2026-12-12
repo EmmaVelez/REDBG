@@ -11,7 +11,7 @@ import { b4mCampaignSkillCleanup } from './campaignSkills';
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { returnTrashedCardsToPiles } from './cards';
-import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario } from '../data/cards';
+import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario, scenarioUsesMercenariesBasics } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
@@ -766,7 +766,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     // three cards (am-005/we-049/we-050) so the opening deck matches the
     // swapped Resource Area. For custom inventories with Mercenaries ammo,
     // we also prefer Mercenaries ammo cards.
-    const mercBasic = setup.mercenariesBasicResources === true || customUsesMercAmmo;
+    const mercBasic = setup.mercenariesBasicResources === true || customUsesMercAmmo || scenarioUsesMercenariesBasics(setup.scenario);
     const mercBasicId = (pileId: string): string | undefined => MERCENARIES_BASIC_RESOURCES[pileId]?.[0];
     const pickBasic = (pileId: string, byStats: () => CardDef | undefined): CardDef | undefined =>
       (mercBasic ? cards.find(c => c.id === mercBasicId(pileId)) : undefined) ?? byStats();

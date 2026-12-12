@@ -272,19 +272,25 @@ describe('scenario groups (lobby picker)', () => {
     return out;
   };
 
-  it('partitions every scenario into Story 8 / Campaign 15 / Mercenaries 7 / Versus 4', () => {
-    expect(SCENARIOS).toHaveLength(34);
-    expect(counts()).toEqual({ story: 8, campaign: 15, mercenaries: 7, versus: 4 });
+  it('partitions every scenario into Story 18 / Campaign 15 / Mercenaries 23 / Versus 4', () => {
+    expect(SCENARIOS).toHaveLength(60);
+    expect(counts()).toEqual({ story: 18, campaign: 15, mercenaries: 23, versus: 4 });
   });
 
   it('spot-checks the mapping', () => {
     expect(scenarioGroup('firstTimer')).toBe('story');
     expect(scenarioGroup('nightmare')).toBe('story');
+    expect(scenarioGroup('neophyte')).toBe('story'); // Mercenaries-set Story Mode
+    expect(scenarioGroup('goldenStandard')).toBe('story');
     expect(scenarioGroup('b4mJake1')).toBe('campaign');
     expect(scenarioGroup('b4mZombieApocalypse')).toBe('campaign'); // Classic Mansion
     expect(scenarioGroup('mercenaries')).toBe('mercenaries');
     expect(scenarioGroup('specialForces')).toBe('mercenaries'); // Premier Mercenary Mode
     expect(scenarioGroup('b4mZombieApocalypseMerc')).toBe('mercenaries');
+    expect(scenarioGroup('quickTactics')).toBe('mercenaries');
+    expect(scenarioGroup('infestedPoliceStation')).toBe('mercenaries');
+    expect(scenarioGroup('infestedSupplyDepot')).toBe('mercenaries');
+    expect(scenarioGroup('specialForcesOutbreak')).toBe('mercenaries');
     expect(scenarioGroup('outbreak')).toBe('versus');
     expect(scenarioGroup('quickAndEasy')).toBe('versus');
     expect(scenarioGroup('bigGunsBigExplosions')).toBe('versus');
@@ -302,6 +308,12 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioBaseSets('quickAndEasy')).toBe('Premier');
     expect(scenarioBaseSets('bigGunsBigExplosions')).toBe('Premier');
     expect(scenarioBaseSets('iveCoveredWars')).toBe('Premier');
+    expect(scenarioBaseSets('quickTactics')).toBe('Premier + Mercenaries');
+    expect(scenarioBaseSets('drawPower')).toBe('Alliance + Mercenaries');
+    expect(scenarioBaseSets('infestedPoliceStation')).toBe('Alliance + Nightmare');
+    expect(scenarioBaseSets('specialForcesOutbreak')).toBe('Premier + Outbreak');
+    expect(scenarioBaseSets('infestedShoppingMall')).toBe('Alliance');
+    expect(scenarioBaseSets('neophyte')).toBe('Mercenaries');
     expect(scenarioBaseSets('b4mAda2')).toBe('Back For More');
     expect(scenarioBaseSets('b4mNeoUmbrellaMerc')).toBe('Back For More');
   });

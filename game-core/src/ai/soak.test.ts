@@ -121,13 +121,15 @@ describe('M5-T04 full-game bot soak', () => {
   test('every scenario plays a full game with conserved, sane, terminating state', () => {
     // Back For More Co-Op Chapters are not bot-ready until M5 (their card
     // abilities/round rules land later), so the full-game soak stays on the
-    // sixteen established scenarios (five Story, three Premier Versus, three
-    // Mercenary, the two Alliance scenarios, Outbreak, the RE5 Mercenaries set
-    // and Nightmare). Their setup is covered by the B4M setup test.
+    // Back For More Co-Op Chapters are not bot-ready until M5 (their card
+    // abilities/round rules land later), so the full-game soak stays on the
+    // non-B4M scenarios (Story, Premier Versus, Premier Mercenary Mode, the
+    // booklet Mercenary Mode scenarios, and the expansions). Their setup is
+    // covered by the B4M setup test.
     const scenarioIds = SCENARIOS
       .map(s => s.id as ScenarioId)
       .filter(id => !B4M_SCENARIO_IDS.includes(id));
-    expect(scenarioIds).toHaveLength(16);
+    expect(scenarioIds).toHaveLength(42);
 
     let natural = 0;
     let total = 0;
