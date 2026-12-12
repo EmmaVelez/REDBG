@@ -1483,6 +1483,47 @@ export function heldAc012Id(state: GameState, seat: number): string | undefined 
   return player.hand.find(id => state.cards[id]?.cardId === 'ac-012');
 }
 
+/** An AC-008 Back to Back in this seat's hand, if any (Versus reaction). */
+export function heldAc008Id(state: GameState, seat: number): string | undefined {
+  const player = state.seats[seat];
+  if (player === undefined) return undefined;
+  return player.hand.find(id => state.cards[id]?.cardId === 'ac-008');
+}
+
+/**
+ * AC-008 BACK TO BACK (Premier, Versus only): "Discard this card from your
+ * Hand to lower the Damage of 1 opposing Weapon by 20." Asked on an opponent
+ * holding the card while an attack resolves; the target is held at pre-attack
+ * Health and the resolver applies the reduced (or full, on decline) loss.
+ */
+export function queueAc008Prompt(
+  state: GameState,
+  seat: number,
+  loss: number,
+  amount: number,
+  cardId: string,
+  targetSeat: number,
+  killerSeat?: number,
+): GameState {
+  return {
+    ...state,
+    prompts: [...state.prompts, {
+      id: `ac008-${seat}-v${state.version}`,
+      seat,
+      text: 'Discard Back to Back to lower this attack by 20 Damage?',
+      options: ['Reduce damage by 20', 'Decline'],
+      payload: {
+        kind: 'ac008BackToBack',
+        loss: String(loss),
+        amount: String(amount),
+        instanceId: cardId,
+        targetSeat: String(targetSeat),
+        ...(killerSeat !== undefined ? { killerSeat: String(killerSeat) } : {}),
+      },
+    }],
+  };
+}
+
 /**
  * CH-023 DAVID KING L2 (Outbreak): the Knife weapons in this seat's Discard
  * Pile. "When you play a Knife Weapon from your Hand, move a Knife Weapon from

@@ -177,7 +177,14 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
   // Weapons usable in an explore: hand weapons plus any play-area weapon an
   // ability lets this seat use again (Leon L2 pistolsTwicePerTurn).
   const weaponOptions = exploreWeaponOptions(state, seat, effectiveLeader);
-  const best = bestExploreCombo(state, seat, effectiveLeader);
+  // Versus has no Explore, so the default weapon selection must come from the
+  // Attack combos the engine enumerates for this seat.
+  const best = bestExploreCombo(
+    state,
+    seat,
+    effectiveLeader,
+    explores.length > 0 && prompt === undefined ? 'explore' : 'attack',
+  );
 
   const [selected, setSelected] = useState<readonly string[]>(() => best ?? []);
   // X-ammo weapons (Gatling Gun et al.): how much of the turn's Ammo the player
@@ -220,11 +227,11 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, state, seat, effectiveLeader]);
 
-  const combo = evaluateExploreCombo(state, seat, selected, exploreCount, effectiveLeader, ammoByWeapon);
+  const canExplore = explores.length > 0 && prompt === undefined;
+  const combo = evaluateExploreCombo(state, seat, selected, exploreCount, effectiveLeader, ammoByWeapon, canExplore ? 'explore' : 'attack');
   // X-ammo weapons in the current selection (deduped — a doubled use is still
   // one allocator, and its allocation applies to every use).
   const selectedXWeapons = weaponOptions.filter(o => o.xAmmo && selected.includes(o.instanceId));
-  const canExplore = explores.length > 0 && prompt === undefined;
   // Outbreak: legal attack targets. The attack resolves with the SAME weapon
   // selection as an explore (or, for an Infected attacker, the selected
   // Infection cards treated as Weapons), so one picker drives both actions.
@@ -246,6 +253,9 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [infectionKey]);
   const canAttack = attackTargets.length > 0 && prompt === undefined;
+  // The weapon picker drives BOTH Explore and a non-Infected Attack (Versus
+  // has no Explore, so it must still be openable from the Attack buttons).
+  const canPickWeapons = canExplore || (canAttack && !infectedAttacker);
   const toggleInfection = (instanceId: string): void => {
     setSelectedInfections(prev => (prev.includes(instanceId)
       ? prev.filter(id => id !== instanceId)
@@ -402,7 +412,7 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
       : canExplore
         ? (pickerOpen ? 'Explore · Choose your weapons' : 'Explore')
         : canAttack
-          ? 'Attack'
+          ? (pickerOpen ? 'Attack · Choose your weapons' : 'Attack')
           : 'Actions';
   const hasError = lastError !== undefined && lastError !== null && lastError !== '';
   const showDecisionCard = !cardHidden
@@ -524,7 +534,7 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
         <div className="decision-card" data-decision-card data-decision={decisionTitle}>
           <div className="decision-card-head">
             <span className="decision-card-title">{decisionTitle}</span>
-            {canExplore && weaponOptions.length > 1 && prompts.length === 0 && (
+            {canPickWeapons && weaponOptions.length > 1 && prompts.length === 0 && (
               <ActionButton
                 variant="ghost"
                 className="action-btn-compact"
@@ -627,7 +637,7 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
                   </div>
                 )}
 
-                {canExplore && pickerOpen && (
+                {canPickWeapons && pickerOpen && (
                   <div className="explore-picker" data-explore-picker>
                     <div className="explore-picker-list">
                       {weaponOptions.map(opt => {

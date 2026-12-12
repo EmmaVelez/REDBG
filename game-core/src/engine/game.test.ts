@@ -189,6 +189,7 @@ test('SCENARIOS registry includes all scenarios', () => {
   expect(SCENARIOS.map(s => s.id)).toEqual([
     'firstTimer', 'classicHorror', 'spyGames', 'whaddyaBuyin', 'battleHardenedVeteran',
     'specialForces', 'limitedMovement', 'jackOfAllTrades',
+    'quickAndEasy', 'bigGunsBigExplosions', 'iveCoveredWars',
     'alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare',
     'b4mJake1', 'b4mJake2', 'b4mJake3', 'b4mChris1', 'b4mChris2', 'b4mChris3', 'b4mLeon1', 'b4mLeon2', 'b4mLeon3', 'b4mAda1', 'b4mAda2', 'b4mAda3',
     'b4mZombieApocalypse', 'b4mNeoUmbrella', 'b4mMutationMayhem',
@@ -203,6 +204,10 @@ test('SCENARIOS registry includes all scenarios', () => {
   expect(pilesForScenario('alliance')).toHaveLength(61);
   expect(pilesForScenario('mercenaries')).toHaveLength(18);
   expect(pilesForScenario('nightmare')).toHaveLength(23);
+  // Premier Versus scenarios: two 18-pile tables and one 19-pile table.
+  expect(pilesForScenario('quickAndEasy')).toHaveLength(18);
+  expect(pilesForScenario('bigGunsBigExplosions')).toHaveLength(18);
+  expect(pilesForScenario('iveCoveredWars')).toHaveLength(19);
 });
 
 test('Mercenaries Basic Resources: a base scenario game really uses the Mercenaries printings', () => {

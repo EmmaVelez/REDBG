@@ -2052,6 +2052,11 @@ export interface GameState {
    *  (Outbreak: Tyrant T-002, ma-041). */
   readonly endInfectedCardId?: string;
 
+  /** Versus Mode (Game Mode 3): no Mansion; an Explore is spent Attacking
+   *  another Character. A defeat awards 1 Decoration and the defeated
+   *  Character is flipped face down (no permanent death); 3 Decorations win. */
+  readonly versusMode?: boolean;
+
   /** Every card instance, keyed by instanceId. */
   readonly cards: Readonly<Record<string, CardInstance>>;
 
@@ -2065,7 +2070,7 @@ export interface GameState {
 
   /** Winner seat(s) once phase === "gameOver". */
   readonly winners: readonly number[];
-  readonly endReason?: "uroborosDefeated" | "allPlayersDead" | "allInfected" | "sherryLastAlive" | "scenarioInfectedDefeated" | "coopBossDefeated" | "coopPermanentDefeat" | "mercenaryScore";
+  readonly endReason?: "uroborosDefeated" | "allPlayersDead" | "allInfected" | "sherryLastAlive" | "scenarioInfectedDefeated" | "coopBossDefeated" | "coopPermanentDefeat" | "mercenaryScore" | "versusVictory";
 
   /** Reactive trash window (AC-018, Jill L2, AC-042): pending off-turn reaction. */
   readonly reactiveTrashWindow?: {
@@ -2462,6 +2467,11 @@ export interface GameSetup {
    *  Mercenaries ammo cards are used. Characters without a custom entry
    *  fall back to the default inventory. */
   readonly customStartingInventories?: boolean;
+  /** Versus Mode (Game Mode 3): PvP, no Mansion. An Explore is spent Attacking
+   *  another Character; a defeat awards the attacker 1 Decoration; 3
+   *  Decorations win. Enabled automatically by the three Versus scenarios and
+   *  usable as a toggle on any Story/Mercenary/Outbreak scenario. */
+  readonly versusMode?: boolean;
   /** Premier Mercenary Mode: teams, Combo Piles, a 15-turn shared clock and
    *  the Mercenary Mansion modification. Enabled automatically by the three
    *  Mercenary scenarios; also usable as a toggle on any Story/Outbreak game. */

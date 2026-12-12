@@ -272,9 +272,9 @@ describe('scenario groups (lobby picker)', () => {
     return out;
   };
 
-  it('partitions every scenario into Story 8 / Campaign 15 / Mercenaries 7 / Versus 1', () => {
-    expect(SCENARIOS).toHaveLength(31);
-    expect(counts()).toEqual({ story: 8, campaign: 15, mercenaries: 7, versus: 1 });
+  it('partitions every scenario into Story 8 / Campaign 15 / Mercenaries 7 / Versus 4', () => {
+    expect(SCENARIOS).toHaveLength(34);
+    expect(counts()).toEqual({ story: 8, campaign: 15, mercenaries: 7, versus: 4 });
   });
 
   it('spot-checks the mapping', () => {
@@ -286,6 +286,9 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioGroup('specialForces')).toBe('mercenaries'); // Premier Mercenary Mode
     expect(scenarioGroup('b4mZombieApocalypseMerc')).toBe('mercenaries');
     expect(scenarioGroup('outbreak')).toBe('versus');
+    expect(scenarioGroup('quickAndEasy')).toBe('versus');
+    expect(scenarioGroup('bigGunsBigExplosions')).toBe('versus');
+    expect(scenarioGroup('iveCoveredWars')).toBe('versus');
   });
 
   it('labels the base sets each scenario is built on', () => {
@@ -296,6 +299,9 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioBaseSets('outbreak')).toBe('Premier + Outbreak');
     expect(scenarioBaseSets('nightmare')).toBe('Premier + Nightmare');
     expect(scenarioBaseSets('mercenaries')).toBe('Premier + Mercenaries');
+    expect(scenarioBaseSets('quickAndEasy')).toBe('Premier');
+    expect(scenarioBaseSets('bigGunsBigExplosions')).toBe('Premier');
+    expect(scenarioBaseSets('iveCoveredWars')).toBe('Premier');
     expect(scenarioBaseSets('b4mAda2')).toBe('Back For More');
     expect(scenarioBaseSets('b4mNeoUmbrellaMerc')).toBe('Back For More');
   });

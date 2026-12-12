@@ -1,5 +1,5 @@
 import type { PlayerInfo, RoomPhase, RoomSnapshot } from './protocol';
-import { ALL_CARDS, CUSTOM_CARDS, canBePartner, BACK_FOR_MORE_CAMPAIGN_SKILLS, b4mCampaignOfScenario } from '@re/game-core';
+import { ALL_CARDS, CUSTOM_CARDS, canBePartner, BACK_FOR_MORE_CAMPAIGN_SKILLS, b4mCampaignOfScenario, supportsVersusMode } from '@re/game-core';
 import type { ScenarioId, MercenaryTeamMode } from '@re/game-core';
 
 /**
@@ -44,6 +44,8 @@ export interface Room {
   readonly mercenaryTeamMode?: MercenaryTeamMode;
   /** Explicit team index per room seat (index = room seat). Empty = defaults. */
   readonly mercenarySeatTeams?: readonly number[];
+  /** Premier Versus Mode: no Mansion, attack other Characters, first to 3 Decorations. */
+  readonly versusMode?: boolean;
   /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
   readonly easyMode: boolean;
   /** Last Back For More campaign this room played (used to reset on a switch). */
@@ -57,7 +59,7 @@ export interface Room {
 export interface RoomStore {
   readonly rooms: ReadonlyMap<string, Room>;
   /** Create a room; the creator becomes host seated at 0. Returns the new room. */
-  createRoom(clientId: string, name: string, scenario?: ScenarioId, partnerMode?: boolean, mainCharacterId?: string, partnerCharacterId?: string, skillSystem?: boolean, customCards?: readonly string[], mansionAttachmentMode?: 1 | 2, mercenariesBasicResources?: boolean, usherMode?: boolean, clockMode?: boolean, ceMode?: boolean, infectionMode?: boolean, customStartingInventories?: boolean, mercenaryMode?: boolean, mercenaryTeamMode?: MercenaryTeamMode, mercenarySeatTeams?: readonly number[]): Room;
+  createRoom(clientId: string, name: string, scenario?: ScenarioId, partnerMode?: boolean, mainCharacterId?: string, partnerCharacterId?: string, skillSystem?: boolean, customCards?: readonly string[], mansionAttachmentMode?: 1 | 2, mercenariesBasicResources?: boolean, usherMode?: boolean, clockMode?: boolean, ceMode?: boolean, infectionMode?: boolean, customStartingInventories?: boolean, mercenaryMode?: boolean, mercenaryTeamMode?: MercenaryTeamMode, mercenarySeatTeams?: readonly number[], versusMode?: boolean): Room;
   /** Add an unseated player (seat -1) to a lobby room. */
   joinRoom(roomCode: string, clientId: string, name: string): Room;
   /** Remove a player; host leaves -> lowest-seat remaining becomes host;
@@ -93,6 +95,8 @@ export interface RoomStore {
   setCustomStartingInventories(roomCode: string, hostClientId: string, customStartingInventories: boolean): Room;
   /** Host only, lobby only: enable/disable Premier Mercenary Mode. */
   setMercenaryMode(roomCode: string, hostClientId: string, mercenaryMode: boolean): Room;
+  /** Host only, lobby only: enable/disable Premier Versus Mode. */
+  setVersusMode(roomCode: string, hostClientId: string, versusMode: boolean): Room;
   /** Host only, lobby only: choose the Mercenary team composition. */
   setMercenaryTeamMode(roomCode: string, hostClientId: string, mercenaryTeamMode: MercenaryTeamMode): Room;
   /** Host only, lobby only: assign each room seat a Mercenary team index. */
@@ -202,8 +206,11 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
   return {
     rooms,
 
-    createRoom(clientId: string, name: string, scenario: ScenarioId = 'firstTimer', partnerMode: boolean = false, mainCharacterId?: string, partnerCharacterId?: string, skillSystem: boolean = false, customCards: readonly string[] = [], mansionAttachmentMode: 1 | 2 = 1, mercenariesBasicResources: boolean = false, usherMode: boolean = false, clockMode: boolean = false, ceMode: boolean = false, infectionMode: boolean = false, customStartingInventories: boolean = false, mercenaryMode: boolean = false, mercenaryTeamMode: MercenaryTeamMode = 'ffa', mercenarySeatTeams: readonly number[] = []): Room {
+    createRoom(clientId: string, name: string, scenario: ScenarioId = 'firstTimer', partnerMode: boolean = false, mainCharacterId?: string, partnerCharacterId?: string, skillSystem: boolean = false, customCards: readonly string[] = [], mansionAttachmentMode: 1 | 2 = 1, mercenariesBasicResources: boolean = false, usherMode: boolean = false, clockMode: boolean = false, ceMode: boolean = false, infectionMode: boolean = false, customStartingInventories: boolean = false, mercenaryMode: boolean = false, mercenaryTeamMode: MercenaryTeamMode = 'ffa', mercenarySeatTeams: readonly number[] = [], versusMode: boolean = false): Room {
       requireLegalPartner(partnerCharacterId);
+      if (versusMode && !supportsVersusMode(scenario)) {
+        throw new Error('scenario does not support Versus Mode');
+      }
       const roomCode = allocateCode();
       const room: Room = {
         roomCode,
@@ -221,9 +228,10 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
         ceMode,
         infectionMode,
         customStartingInventories,
-        mercenaryMode,
+        mercenaryMode: versusMode ? false : mercenaryMode,
         mercenaryTeamMode,
         mercenarySeatTeams,
+        versusMode,
         easyMode: false,
         campaign: b4mCampaignOfScenario(scenario),
         campaignSkills: {},
@@ -380,6 +388,9 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
       return save(roomCode, {
         ...room,
         scenario,
+        // Versus Mode is not available for Back For More Chapters; clear the
+        // toggle when the host leaves a supported scenario.
+        ...(supportsVersusMode(scenario) ? {} : { versusMode: false }),
         ...(nextCampaign !== undefined ? { campaign: nextCampaign } : {}),
         ...(campaignChanged ? { campaignSkills: {}, campaignPoints: {} } : {}),
       });
@@ -459,7 +470,18 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
       const room = requireRoom(roomCode);
       requireLobby(room);
       requireHost(roomCode, hostClientId);
-      return save(roomCode, { ...room, mercenaryMode });
+      // Versus and Mercenary are mutually exclusive overlays.
+      return save(roomCode, { ...room, mercenaryMode, ...(mercenaryMode ? { versusMode: false } : {}) });
+    },
+
+    setVersusMode(roomCode: string, hostClientId: string, versusMode: boolean): Room {
+      const room = requireRoom(roomCode);
+      requireLobby(room);
+      requireHost(roomCode, hostClientId);
+      if (versusMode && !supportsVersusMode(room.scenario)) {
+        throw new Error('scenario does not support Versus Mode');
+      }
+      return save(roomCode, { ...room, versusMode, ...(versusMode ? { mercenaryMode: false } : {}) });
     },
 
     setMercenaryTeamMode(roomCode: string, hostClientId: string, mercenaryTeamMode: MercenaryTeamMode): Room {
@@ -594,6 +616,7 @@ export function createRoomStore(rand: () => number = Math.random): RoomStore {
         mercenaryMode: room.mercenaryMode,
         mercenaryTeamMode: room.mercenaryTeamMode,
         mercenarySeatTeams: room.mercenarySeatTeams,
+        versusMode: room.versusMode,
         easyMode: room.easyMode,
         ...(room.campaign !== undefined ? { campaign: room.campaign } : {}),
         campaignSkills: room.campaignSkills ?? {},

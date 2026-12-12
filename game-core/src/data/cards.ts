@@ -279,6 +279,68 @@ export const LIMITED_MOVEMENT_PILES: ReadonlyArray<{ pileId: string; cardIds: re
   { pileId: 'six', cardIds: ['we-006'] },
 ];
 
+/**
+ * Quick and Easy (Premier Versus Mode, rulebook p.18): the Basic Resources
+ * plus a lean, fast Resource Area built around Struggle for Survival. 18 piles.
+ */
+export const QUICK_AND_EASY_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'merc', cardIds: ['ac-006'] },
+  { pileId: 'foyer', cardIds: ['ac-001'] },
+  { pileId: 'smt', cardIds: ['ac-003'] },
+  { pileId: 'item', cardIds: ['ac-009'] },
+  { pileId: 'reload', cardIds: ['ac-005'] },
+  { pileId: 'aim', cardIds: ['ac-002'] },
+  { pileId: 'struggle', cardIds: ['ac-012'] },
+  { pileId: 'grn', cardIds: ['we-001'] },
+  { pileId: 'sub', cardIds: ['we-003'] },
+  { pileId: 'rf', cardIds: ['we-015', 'we-016'] },
+  { pileId: 'sh', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'six', cardIds: ['we-006'] },
+];
+
+/**
+ * Big Guns, Big Explosions (Premier Versus Mode, rulebook p.19): buy
+ * everything that explodes or destroys, with more defensive cards, Trash
+ * abilities and the heaviest weapons. 18 piles.
+ */
+export const BIG_GUNS_BIG_EXPLOSIONS_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'omin', cardIds: ['ac-010'] },
+  { pileId: 'struggle', cardIds: ['ac-012'] },
+  { pileId: 'smt', cardIds: ['ac-003'] },
+  { pileId: 'foyer', cardIds: ['ac-001'] },
+  { pileId: 'backtoback', cardIds: ['ac-008'] },
+  { pileId: 'grn', cardIds: ['we-001'] },
+  { pileId: 'six', cardIds: ['we-006'] },
+  { pileId: 'longbow', cardIds: ['we-002'] },
+  { pileId: 'sub', cardIds: ['we-003'] },
+  { pileId: 'sh', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'mg', cardIds: ['we-011', 'we-012'] },
+  { pileId: 'rf', cardIds: ['we-015', 'we-016'] },
+];
+
+/**
+ * I've Covered Wars (Premier Versus Mode, rulebook p.20): the Rocket Launcher
+ * and Gatling Gun join the Resource Area. This scenario has 19 piles.
+ */
+export const IVE_COVERED_WARS_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'unlock', cardIds: ['ac-011'] },
+  { pileId: 'struggle', cardIds: ['ac-012'] },
+  { pileId: 'backtoback', cardIds: ['ac-008'] },
+  { pileId: 'omin', cardIds: ['ac-010'] },
+  { pileId: 'foyer', cardIds: ['ac-001'] },
+  { pileId: 'smt', cardIds: ['ac-003'] },
+  { pileId: 'grn', cardIds: ['we-001'] },
+  { pileId: 'six', cardIds: ['we-006'] },
+  { pileId: 'longbow', cardIds: ['we-002'] },
+  { pileId: 'gatling', cardIds: ['we-007'] },
+  { pileId: 'sh', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'rf', cardIds: ['we-015', 'we-016'] },
+  { pileId: 'rocket', cardIds: ['we-008'] },
+];
+
 /** Jack Of All Trades: a little of everything, with Reload and The Merchant. */
 export const JACK_OF_ALL_TRADES_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   ...PREMIER_BASIC_RESOURCE_PILES,
@@ -361,7 +423,7 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   // Basic Resources (Alliance rulebook ch. V)
@@ -578,6 +640,9 @@ export interface ScenarioDef {
   readonly b4m?: B4mScenarioDef;
   /** Premier Mercenary Mode scenario (teams, Combo Piles, 15 turns). */
   readonly mercenary?: boolean;
+  /** Versus Mode (Game Mode 3): no Mansion, attacks between Characters,
+   *  3 Decorations to win. */
+  readonly versus?: boolean;
 }
 
 
@@ -789,7 +854,39 @@ export const MERCENARIES_BASIC_RESOURCE_CARDS: readonly string[] = [
   'we-050',
 ];
 
-export function pilesForScenario(id: ScenarioId, opts?: { readonly customCards?: readonly string[]; readonly mercenariesBasicResources?: boolean; readonly infectionMode?: boolean }): ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }> {
+/** The six Basic Resource pile ids every scenario shares. */
+const BASIC_RESOURCE_PILE_IDS: ReadonlySet<string> = new Set(['am10', 'am20', 'am30', 'hg', 'kn', 'herb']);
+
+/**
+ * Versus Mode pile modification for a non-Versus scenario: add Back to Back
+ * (AC-008) and Struggle for Survival (AC-012) as their own piles. When both are
+ * new, drop two non-Basic piles so the Resource Area stays at the usual size.
+ * The dedicated Versus scenarios already include one or both cards.
+ */
+function withVersusReactionPiles(
+  base: ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }>,
+): ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }> {
+  const present = new Set(base.flatMap(p => p.cardIds));
+  const extras: Array<{ pileId: string; cardIds: readonly string[] }> = [];
+  if (!present.has('ac-008')) extras.push({ pileId: 'backtoback', cardIds: ['ac-008'] });
+  if (!present.has('ac-012')) extras.push({ pileId: 'struggle', cardIds: ['ac-012'] });
+  if (extras.length === 0) return base;
+  const removable = base.filter(p => !BASIC_RESOURCE_PILE_IDS.has(p.pileId)).map(p => p.pileId);
+  const drop = new Set(removable.slice(-extras.length));
+  return [...base.filter(p => !drop.has(p.pileId)), ...extras];
+}
+
+export function isVersusScenario(id: ScenarioId | string | undefined): boolean {
+  if (id === undefined) return false;
+  return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).versus === true);
+}
+
+/** Versus Mode may be switched on for any non-Back-For-More scenario. */
+export function supportsVersusMode(id: ScenarioId): boolean {
+  return !isBackForMoreScenario(id);
+}
+
+export function pilesForScenario(id: ScenarioId, opts?: { readonly customCards?: readonly string[]; readonly mercenariesBasicResources?: boolean; readonly infectionMode?: boolean; readonly versusMode?: boolean }): ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }> {
   // Back For More: the Resource Area is generated from the scenario's Resource
   // setup, not the generic pile picker.
   const b4mDef = b4mScenario(id);
@@ -806,6 +903,14 @@ export function pilesForScenario(id: ScenarioId, opts?: { readonly customCards?:
       const replacement = MERCENARIES_BASIC_RESOURCES[p.pileId];
       return replacement === undefined ? p : { pileId: p.pileId, cardIds: replacement };
     });
+  }
+  // Versus Mode on a non-Versus scenario (Premier rulebook p.18): add Back to
+  // Back and Struggle for Survival, then remove two other Resource Piles to
+  // keep the usual 18. The rules leave the removal "of your choice"; without
+  // an extra pile-picker UI we deterministically drop the last two non-Basic
+  // piles. The three dedicated Versus scenarios already list these cards.
+  if (opts?.versusMode === true && !isVersusScenario(id)) {
+    base = withVersusReactionPiles(base);
   }
   if (opts?.customCards === undefined && opts?.infectionMode !== true) {
     return base;
@@ -967,6 +1072,30 @@ export const SCENARIOS = [
     mansionCards: PREMIER_MERCENARY_MANSION_DECK,
     mercenary: true,
   },
+  {
+    id: 'quickAndEasy',
+    name: 'Quick and Easy (Versus)',
+    description: 'Premier Versus Mode — a lean, fast Resource Area. No Mansion: spend Explores attacking the other survivors. First to 3 Decorations wins.',
+    piles: QUICK_AND_EASY_PILES,
+    mansionCards: [],
+    versus: true,
+  },
+  {
+    id: 'bigGunsBigExplosions',
+    name: 'Big Guns, Big Explosions (Versus)',
+    description: 'Premier Versus Mode — heavy weapons, explosives and defensive reactions. No Mansion; first to 3 Decorations wins.',
+    piles: BIG_GUNS_BIG_EXPLOSIONS_PILES,
+    mansionCards: [],
+    versus: true,
+  },
+  {
+    id: 'iveCoveredWars',
+    name: "I've Covered Wars (Versus)",
+    description: 'Premier Versus Mode — the Rocket Launcher and Gatling Gun join the 19 Resource Piles. No Mansion; first to 3 Decorations wins.',
+    piles: IVE_COVERED_WARS_PILES,
+    mansionCards: [],
+    versus: true,
+  },
   ALLIANCE_SCENARIO_DEF,
   PARTNERS_IN_ESCAPE_SCENARIO_DEF,
   OUTBREAK_SCENARIO_DEF,
@@ -1030,10 +1159,11 @@ export const SCENARIO_GROUPS: ReadonlyArray<{ readonly id: ScenarioGroup; readon
  * The lobby group a scenario belongs to: Back For More chapters and Classic
  * Mansions are Campaign, its Mercenary variants plus the RE5 Mercenaries
  * scenario and Premier Mercenary Mode are Mercenaries, Outbreak (Infected
- * players vs survivors) is Versus, and everything else is Story.
+ * players vs survivors) and the three Premier Versus scenarios are Versus, and
+ * everything else is Story.
  */
 export function scenarioGroup(id: ScenarioId): ScenarioGroup {
-  if (id === 'outbreak') return 'versus';
+  if (id === 'outbreak' || isVersusScenario(id)) return 'versus';
   if (isBackForMoreScenario(id)) {
     return B4M_SCENARIOS.find(d => d.id === id)?.mode === 'mercenary' ? 'mercenaries' : 'campaign';
   }

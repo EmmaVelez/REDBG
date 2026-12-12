@@ -181,6 +181,30 @@ describe('ActionBar unhandled actions fallback', () => {
     expect(html).toContain('Attack Bot');
   });
 
+  it('renders Versus attack targets and the shared weapon picker (no Explore)', () => {
+    const base = startTurn(setup(
+      { seed: 11, players: [{ name: 'Me', controller: 'human' }, { name: 'Bot', controller: 'human' }], scenario: 'quickAndEasy' },
+      cardsForScenario('quickAndEasy'),
+      pilesForScenario('quickAndEasy'),
+    ));
+    const knifeId = 'we-004#probe';
+    const s: GameState = {
+      ...base,
+      cards: { ...base.cards, [knifeId]: { instanceId: knifeId, cardId: 'we-004', location: { zone: 'hand', index: 0 } } },
+      seats: base.seats.map((p, i) => (i === 0
+        ? { ...p, hand: [knifeId, ...p.hand], exploresLeft: 1, turnAmmo: 10 }
+        : p)),
+    };
+    const html = renderToStaticMarkup(<ActionBar state={s} seat={0} onAction={() => {}} />);
+    // Versus has no Mansion, so there is no Explore control — the Attack button
+    // spends the Explore and the picker supplies its weapons.
+    expect(html).toContain('data-attack-foot');
+    expect(html).toContain('data-attack-button="1"');
+    expect(html).toContain('Attack Bot');
+    expect(html).not.toContain('data-explore-picker');
+    expect(html).toContain('data-explore-choose');
+  });
+
   it('offers every Infection card in an Infected attacker\'s hand, all pre-selected', () => {
     const scenarioDef = SCENARIOS.find(s => s.id === 'outbreak');
     const base = startTurn(setup(

@@ -2,13 +2,15 @@ import type { Action, PlayerView, ScenarioId, MercenaryTeamMode } from '@re/game
 import { isBackForMoreScenario } from '@re/game-core';
 
 /**
- * The scenario ids the lobby may create. The ten established scenarios plus
- * every Back For More Chapter / Classic Mansion (registered in `SCENARIOS`).
+ * The scenario ids the lobby may create. The established scenarios (including
+ * the three Premier Versus scenarios) plus every Back For More Chapter /
+ * Classic Mansion (registered in `SCENARIOS`).
  */
 function isKnownScenarioId(value: unknown): value is ScenarioId {
   return value === 'firstTimer' || value === 'classicHorror' || value === 'spyGames'
     || value === 'whaddyaBuyin' || value === 'battleHardenedVeteran'
     || value === 'specialForces' || value === 'limitedMovement' || value === 'jackOfAllTrades'
+    || value === 'quickAndEasy' || value === 'bigGunsBigExplosions' || value === 'iveCoveredWars'
     || value === 'alliance'
     || value === 'partnersInEscape' || value === 'outbreak' || value === 'mercenaries'
     || value === 'nightmare'
@@ -80,6 +82,8 @@ export interface RoomSnapshot {
   readonly mercenaryTeamMode?: MercenaryTeamMode;
   /** Explicit team index per room seat (index = room seat). Empty = defaults. */
   readonly mercenarySeatTeams?: readonly number[];
+  /** Premier Versus Mode: no Mansion, attack other Characters, first to 3 Decorations. */
+  readonly versusMode?: boolean;
   /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
   readonly easyMode: boolean;
   /** Last Back For More campaign played (undefined for non-campaign scenarios). */
@@ -95,7 +99,7 @@ export interface RoomSnapshot {
 // ---------------------------------------------------------------------------
 
 export type ClientMessage =
-  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean; readonly customStartingInventories?: boolean; readonly mercenaryMode?: boolean; readonly mercenaryTeamMode?: MercenaryTeamMode; readonly mercenarySeatTeams?: readonly number[] }
+  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean; readonly customStartingInventories?: boolean; readonly mercenaryMode?: boolean; readonly mercenaryTeamMode?: MercenaryTeamMode; readonly mercenarySeatTeams?: readonly number[]; readonly versusMode?: boolean }
   | { readonly kind: 'joinRoom'; readonly roomCode: string; readonly playerName: string }
   | { readonly kind: 'reconnect'; readonly token: string }
   | { readonly kind: 'leaveRoom' }
@@ -127,6 +131,8 @@ export type ClientMessage =
   | { readonly kind: 'setCustomStartingInventories'; readonly customStartingInventories: boolean }
   /** Host control: enable/disable Premier Mercenary Mode. */
   | { readonly kind: 'setMercenaryMode'; readonly mercenaryMode: boolean }
+  /** Host control: enable/disable Premier Versus Mode (no Mansion, PvP). */
+  | { readonly kind: 'setVersusMode'; readonly versusMode: boolean }
   /** Host control: choose Mercenary team composition (ffa / 2v2 / 1v3). */
   | { readonly kind: 'setMercenaryTeamMode'; readonly mercenaryTeamMode: MercenaryTeamMode }
   /** Host control: assign each room seat a Mercenary team index. */
@@ -229,7 +235,7 @@ export function validateMessage(value: unknown): DecodeResult {
 
   // Client kinds
   if (k === 'createRoom') {
-    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown; customStartingInventories?: unknown; mercenaryMode?: unknown; mercenaryTeamMode?: unknown; mercenarySeatTeams?: unknown };
+    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown; customStartingInventories?: unknown; mercenaryMode?: unknown; mercenaryTeamMode?: unknown; mercenarySeatTeams?: unknown; versusMode?: unknown };
     if (typeof m.playerName !== 'string') {
       return { ok: false, error: 'createRoom requires a playerName string' };
     }
@@ -274,6 +280,16 @@ export function validateMessage(value: unknown): DecodeResult {
     }
     if (m.mercenarySeatTeams !== undefined && (!Array.isArray(m.mercenarySeatTeams) || m.mercenarySeatTeams.some(n => typeof n !== 'number' || !Number.isInteger(n) || n < 0))) {
       return { ok: false, error: 'createRoom requires a mercenarySeatTeams non-negative integer array when present' };
+    }
+    if (m.versusMode !== undefined && typeof m.versusMode !== 'boolean') {
+      return { ok: false, error: 'createRoom requires a versusMode boolean when present' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setVersusMode') {
+    const m = value as { kind: string; versusMode?: unknown };
+    if (typeof m.versusMode !== 'boolean') {
+      return { ok: false, error: 'setVersusMode requires a versusMode boolean' };
     }
     return { ok: true, msg: value as WireMessage };
   }

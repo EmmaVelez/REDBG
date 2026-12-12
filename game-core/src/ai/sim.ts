@@ -35,6 +35,8 @@ export interface SimConfig {
   readonly ceMode?: boolean;
   /** INFECTION game mode: Outbreak cards + Infection Deck on any scenario. */
   readonly infectionMode?: boolean;
+  /** Premier Versus Mode: no Mansion, attack other Characters, first to 3 Decorations. */
+  readonly versusMode?: boolean;
   /** Called with each applied action; can be used for live telemetry or
    *  unit tests that assert action sequences. */
   readonly onAction?: (action: Action, stateBefore: GameState) => void;
@@ -65,7 +67,7 @@ function rngFromSeed(seed: number): () => number {
 export function playBotGame(config: SimConfig): SimResult {
   const scenario = config.scenario ?? 'firstTimer';
   const cards = config.cards ?? cardsForScenario(scenario, { usherMode: config.usherMode, clockMode: config.clockMode, ceMode: config.ceMode, infectionMode: config.infectionMode });
-  const piles = config.piles ?? pilesForScenario(scenario, { infectionMode: config.infectionMode });
+  const piles = config.piles ?? pilesForScenario(scenario, { infectionMode: config.infectionMode, versusMode: config.versusMode });
   const scenarioDef = SCENARIOS.find(s => s.id === scenario);
   const mansionCards =
     config.mansionCards ??
@@ -93,6 +95,7 @@ export function playBotGame(config: SimConfig): SimResult {
     clockMode: config.clockMode,
     ceMode: config.ceMode,
     infectionMode: config.infectionMode,
+    versusMode: config.versusMode,
   };
 
   const initialState = setup(setupConfig, cards, piles, mansionCards, winInfectedCardId, b4mDef as never);

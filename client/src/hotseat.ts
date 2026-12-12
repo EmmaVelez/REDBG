@@ -8,6 +8,7 @@ import {
   pilesForScenario,
   SCENARIOS,
   cardsForScenario,
+  isVersusScenario,
 } from '@re/game-core';
 import type { Action, GameState, PlayerView, ScenarioId, MercenaryTeamMode } from '@re/game-core';
 
@@ -59,6 +60,8 @@ export interface HotseatOptions {
   readonly customStartingInventories?: boolean;
   /** Premier Mercenary Mode: teams, Combo Piles, 15-turn shared clock. */
   readonly mercenaryMode?: boolean;
+  /** Premier Versus Mode: no Mansion, attack other Characters, first to 3 Decorations. */
+  readonly versusMode?: boolean;
   /** Mercenary team composition (4 players): free-for-all, 2v2 or 1v3. */
   readonly mercenaryTeamMode?: MercenaryTeamMode;
   /** Explicit team index per seat (index = setup seat). */
@@ -81,7 +84,7 @@ export function createHotseatGame(names: readonly string[], seed: number, scenar
     characterCardId: undefined,
   }));
   const scenarioDef = SCENARIOS.find((s: any) => s.id === scenario);
-  return setup({ scenario, seed: seed, players, outbreakMode: scenario === 'outbreak', easyMode: opts.easyMode, skillSystem: opts.skillSystem, mansionAttachmentMode: opts.mansionAttachmentMode, mercenariesBasicResources: opts.mercenariesBasicResources, locationsMode: opts.locationsMode, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode, customStartingInventories: opts.customStartingInventories, mercenaryMode: opts.mercenaryMode, mercenaryTeamMode: opts.mercenaryTeamMode, ...(opts.mercenarySeatTeams !== undefined ? { mercenarySeatTeams: opts.mercenarySeatTeams } : {}), ...(opts.campaignSkills !== undefined ? { campaignSkills: opts.campaignSkills } : {}), ...(opts.campaignPoints !== undefined ? { campaignPoints: opts.campaignPoints } : {}) }, cardsForScenario(scenario, { skillSystem: opts.skillSystem, customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode }), pilesForScenario(scenario, { customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, infectionMode: opts.infectionMode }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId, (scenarioDef as any)?.b4m);
+  return setup({ scenario, seed: seed, players, outbreakMode: scenario === 'outbreak', easyMode: opts.easyMode, skillSystem: opts.skillSystem, mansionAttachmentMode: opts.mansionAttachmentMode, mercenariesBasicResources: opts.mercenariesBasicResources, locationsMode: opts.locationsMode, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode, customStartingInventories: opts.customStartingInventories, versusMode: opts.versusMode === true || isVersusScenario(scenario), mercenaryMode: opts.mercenaryMode, mercenaryTeamMode: opts.mercenaryTeamMode, ...(opts.mercenarySeatTeams !== undefined ? { mercenarySeatTeams: opts.mercenarySeatTeams } : {}), ...(opts.campaignSkills !== undefined ? { campaignSkills: opts.campaignSkills } : {}), ...(opts.campaignPoints !== undefined ? { campaignPoints: opts.campaignPoints } : {}) }, cardsForScenario(scenario, { skillSystem: opts.skillSystem, customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode }), pilesForScenario(scenario, { customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, infectionMode: opts.infectionMode, versusMode: opts.versusMode === true }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId, (scenarioDef as any)?.b4m);
 }
 
 /** The view the device holder is entitled to: their seats cards, everyone elses hidden. */

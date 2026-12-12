@@ -426,7 +426,7 @@ export function App(): JSX.Element {
         status={status}
         totalPlayers={totalPlayers}
         roomList={lobbyRooms}
-        onCreateRoom={(name, scenario, partnerMode, mainCharacterId, partnerCharacterId, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, mercenaryMode, mercenaryTeamMode) => dispatchClient({ kind: 'createRoom', playerName: name, scenario, partnerMode, mainCharacterId, partnerCharacterId, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, mercenaryMode, mercenaryTeamMode })}
+        onCreateRoom={(name, scenario, partnerMode, mainCharacterId, partnerCharacterId, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, mercenaryMode, mercenaryTeamMode, versusMode) => dispatchClient({ kind: 'createRoom', playerName: name, scenario, partnerMode, mainCharacterId, partnerCharacterId, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, mercenaryMode, mercenaryTeamMode, versusMode })}
         onJoinRoom={(code, name) => dispatchClient({ kind: 'joinRoom', roomCode: code, playerName: name })}
         onSelectSeat={seat => dispatchClient({ kind: 'selectSeat', seat })}
         onAddBot={seat => dispatchClient({ kind: 'addBot', seat })}
@@ -441,6 +441,7 @@ export function App(): JSX.Element {
         onSetInfectionMode={infectionMode => dispatchClient({ kind: 'setInfectionMode', infectionMode })}
         onSetCustomStartingInventories={customStartingInventories => dispatchClient({ kind: 'setCustomStartingInventories', customStartingInventories })}
         onSetMercenaryMode={mercenaryMode => dispatchClient({ kind: 'setMercenaryMode', mercenaryMode })}
+        onSetVersusMode={versusMode => dispatchClient({ kind: 'setVersusMode', versusMode })}
         onSetMercenaryTeamMode={mercenaryTeamMode => dispatchClient({ kind: 'setMercenaryTeamMode', mercenaryTeamMode })}
         onSetMercenarySeatTeams={mercenarySeatTeams => dispatchClient({ kind: 'setMercenarySeatTeams', mercenarySeatTeams })}
         onSetEasyMode={easyMode => dispatchClient({ kind: 'setEasyMode', easyMode })}
@@ -451,7 +452,7 @@ export function App(): JSX.Element {
         onSetCampaignPoints={points => dispatchClient({ kind: 'setCampaignPoints', points })}
         onResetCampaign={() => dispatchClient({ kind: 'resetCampaign' })}
         onStart={() => dispatchClient({ kind: 'startGame' })}
-        onStartHotseat={(names, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode, mercenaryMode, mercenaryTeamMode, mercenarySeatTeams) => useGameStore.getState().startHotseat(names, Math.floor(Date.now() % 2 ** 31), scenario, { skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode, mercenaryMode, mercenaryTeamMode, mercenarySeatTeams })}
+        onStartHotseat={(names, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode, mercenaryMode, mercenaryTeamMode, mercenarySeatTeams, versusMode) => useGameStore.getState().startHotseat(names, Math.floor(Date.now() % 2 ** 31), scenario, { skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode, mercenaryMode, mercenaryTeamMode, mercenarySeatTeams, versusMode })}
       />
     );
   }

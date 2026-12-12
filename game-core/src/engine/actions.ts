@@ -7,6 +7,7 @@ import type { MultiExploreTarget, ExploreParams, ExploreWeapon } from './explore
 import { isNemesisPursuit, withNemesisPursuitBuff, applyNemesisPursuit, nemesisPursuitBuff, NEMESIS_PURSUIT_ID } from './nemesisPursuit';
 import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDamage, applyDamageWithKevlar } from './outbreak';
 import { flipDown, levelForDecorations, abilitiesForLevel } from './characters';
+import { applyVersusDefeat, resolveVersusLoot, versusLevel } from './versus';
 import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mHealCountdownZombieReveal, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, b4mTurnOrder, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
 import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx } from './b4mMercenary';
 import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
@@ -41,8 +42,10 @@ import {
   queueChrisL1ReductionPrompt,
   attachedKevlarId,
   heldAc012Id,
+  heldAc008Id,
   discardKnives,
   queueAc012Prompt,
+  queueAc008Prompt,
   queueKevlarJacketPrompt,
   queueSloughArmorPrompt,
   baseDamageBonusIfHpAtMost,
@@ -1344,6 +1347,9 @@ function settleHeldDamageLoss(
   // Already out of the game — a second queued window on the same lethal hit
   // must not re-settle (or re-transfer a second trophy).
   if (cur.dead) return state;
+  // A Versus Character already flipped face down has been defeated; another
+  // held window on the same turn must not award a second Decoration.
+  if (cur.downed) return state;
   if (partnerLead) {
     // cu-006 Ashley L1: a hit on the Partner is split with the Main.
     const split = splitPartnerDamage(characterAbilities(state, seat), applied);
@@ -1391,6 +1397,13 @@ function settleHeldDamageLoss(
         : x)),
     };
     return killerSeat === undefined ? killed : transferKillerTrophy(killed, killerSeat, seat);
+  }
+  // Versus: a non-Infected Character at 0 Health is DEFEATED (flipped face
+  // down, attacker gains a Decoration), never permanently killed. The attack
+  // that held this damage knows its killer; a window without one is not a
+  // Versus defeat.
+  if (state.versusMode === true && killerSeat !== undefined) {
+    return applyVersusDefeat(state, killerSeat, seat);
   }
   let rng = makeRng(state.rngState);
   const rngShuffle = (items: readonly string[]): string[] => {
@@ -1697,6 +1710,18 @@ export function applyAction(state: GameState, action: Action): GameState {
   // Trash ruling: trashed cards always return to their corresponding pile;
   // only explicit "remove from the game" texts remove a card for good.
   final = returnTrashedCardsToPiles(state, final);
+  // Versus Mode levels on a SINGLE Decoration (L1 at 1, L2 at 2+), overriding
+  // the card's printed gates. Re-derive after every action so a trophy/token
+  // decoration gained outside the attack helper is reflected too.
+  if (final.versusMode === true) {
+    final = {
+      ...final,
+      seats: final.seats.map(s => {
+        const level = versusLevel(s.decorations);
+        return s.level === level ? s : { ...s, level };
+      }),
+    };
+  }
   return final;
 }
 
@@ -10363,6 +10388,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             newTarget = { ...newTarget, hp: target.hp };
             state = queueAc012Prompt(state, ac012Seat, kevlar.damage, heldAc012Id(state, ac012Seat) as string, targetSeat, seat);
           }
+          // AC-008 Back to Back: the Versus sibling of Struggle for Survival,
+          // lowering 1 opposing Weapon's Damage by 20. Only one reaction window
+          // is offered per attack, so it yields to a queued AC-012/Slough Armor.
+          if (state.versusMode === true && ac012Seat === undefined && !sloughQueued
+            && attackWeaponCost !== undefined && kevlar.damage > 0) {
+            const ac008Seat = state.seats.find(o =>
+              o.seat !== seat && !o.dead && !o.downed && heldAc008Id(state, o.seat) !== undefined)?.seat;
+            if (ac008Seat !== undefined) {
+              newTarget = { ...newTarget, hp: target.hp };
+              state = queueAc008Prompt(state, ac008Seat, kevlar.damage, 20, heldAc008Id(state, ac008Seat) as string, targetSeat, seat);
+            }
+          }
           let finalPlayer: PlayerState = {
             ...player,
             hand: newHand,
@@ -10381,6 +10418,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             counterDamage = Math.max(0, finalPlayer.hp - ric.hp);
             finalPlayer = { ...finalPlayer, hp: ric.hp };
           }
+          // Versus follows the Explore rules "as if you had Revealed an
+          // Infected": a target that is not Defeated strikes back with its own
+          // base Damage. Characters print no Damage value, so this is 0 unless
+          // an ability raises it (CH-030 Hunk L2 while at 10 Health or less).
+          if (targetSurvives && state.versusMode === true && target.isInfectedCharacter !== true) {
+            const retaliation = (targetDef?.baseDamage ?? 0)
+              + baseDamageBonusIfHpAtMost(characterAbilities(state, targetSeat), target.hp);
+            if (retaliation > 0) {
+              const ric = applyRicardoDamage(state, seat, finalPlayer.hp, retaliation);
+              state = ric.state;
+              counterDamage += Math.max(0, finalPlayer.hp - ric.hp);
+              finalPlayer = { ...finalPlayer, hp: ric.hp };
+            }
+          }
           // CH-031 Zombie A: when this infected character attacks, all other
           // non-infected characters that are not being attacked take damage.
           const aoeAmount = seatAbilities(state, seat)
@@ -10388,9 +10439,29 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             .reduce((sum, a) => (a.kind === 'zombieAAoEOnAttack' ? sum + a.amount : sum), 0);
           // CH-032 Zombie B reacts to the target's Infection Level rising.
           const infectionIncreased = targetInfectionCards.length > (target.infectionCards ?? []).length;
+          // WE-001 Grenade (Versus only): 5 splash Damage to the Characters
+          // seated on either side of the target (linear seat adjacency).
+          const versusSplash = new Map<number, number>();
+          if (state.versusMode === true && !infectedAttacker) {
+            const grenades = usedWeaponIds.reduce((n, id) =>
+              n + (state.cards[id]?.cardId === 'we-001' ? 1 : 0), 0);
+            if (grenades > 0) {
+              for (const s of state.seats) {
+                if (s.seat === seat || s.seat === targetSeat || s.dead || s.downed) continue;
+                // Infected Characters (Outbreak) are not Versus Characters.
+                if (s.isInfectedCharacter === true) continue;
+                if (Math.abs(s.seat - targetSeat) !== 1) continue;
+                const ric = applyRicardoDamage(state, s.seat, s.hp, 5 * grenades);
+                state = ric.state;
+                versusSplash.set(s.seat, ric.hp);
+              }
+            }
+          }
           const seatsAfter: readonly PlayerState[] = state.seats.map(s => {
             if (s.seat === seat) return finalPlayer;
             if (s.seat === targetSeat) return newTarget;
+            const splashHp = versusSplash.get(s.seat);
+            if (splashHp !== undefined) return { ...s, hp: splashHp };
             // CH-031 Zombie A: other non-infected characters take damage.
             if (aoeAmount > 0 && s.isInfectedCharacter !== true && !s.dead) {
               const ric = applyRicardoDamage(state, s.seat, s.hp, aoeAmount);
@@ -10426,13 +10497,29 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           if (target.isInfectedCharacter === true && newTarget.hp <= 0) {
             postAttackState = transferKillerTrophy(postAttackState, seat, targetSeat);
           }
+          // Versus: a non-Infected Character reduced to 0 is defeated, not
+          // killed. Award the attacker 1 Decoration, flip the victim face down
+          // and raise the optional loot prompt. A held-damage reaction keeps
+          // the victim at pre-attack Health, so its resolver performs this.
+          if (state.versusMode === true && target.isInfectedCharacter !== true && newTarget.hp <= 0) {
+            postAttackState = applyVersusDefeat(postAttackState, seat, targetSeat);
+          }
+          // WE-001 Grenade splash: adjacent Characters at 0 are defeated too.
+          if (state.versusMode === true) {
+            for (const [splashSeat, hpAfter] of versusSplash) {
+              if (hpAfter > 0) continue;
+              const victim = postAttackState.seats[splashSeat];
+              if (victim === undefined || victim.downed || victim.dead || victim.isInfectedCharacter === true) continue;
+              postAttackState = applyVersusDefeat(postAttackState, seat, splashSeat);
+            }
+          }
           // Built from the POST-attack state so it only offers cards still in hand.
           const zombieBAttackPrompts = infectionIncreased ? zombieBPrompts(postAttackState, targetSeat, state.version) : [];
           const attackPrompts = [...frenzyPrompts, ...zombieBAttackPrompts];
           return {
             ...postAttackState,
             ...(attackPrompts.length > 0
-              ? { prompts: [...state.prompts, ...attackPrompts] }
+              ? { prompts: [...postAttackState.prompts, ...attackPrompts] }
               : {}),
           };
         }
@@ -11313,6 +11400,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       const kind = prompt.payload?.kind;
       const chosenId = prompt.options[option];
       const instanceId = String(prompt.payload?.instanceId ?? '');
+
+      // Versus Mode: the attacker may take one Weapon from the defeated
+      // Character's Inventory/Hand/Discard, then the defender draws a new Hand.
+      if (kind === 'versusLoot') {
+        const defenderSeat = Number(prompt.payload?.defenderSeat ?? -1);
+        return resolveVersusLoot(
+          { ...state, ...nextBase, prompts: newPrompts },
+          seat,
+          defenderSeat,
+          chosenId,
+        );
+      }
 
       // Mercenaries Skill draft: advance the draft state machine.
       if (kind === 'skillDraftPick' || kind === 'skillDraftKeep') {
@@ -16917,6 +17016,28 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             : x)) };
         }
         return settleHeldDamageLoss(s, targetSeat, decline ? loss : 0, false, killerSeat);
+      }
+
+      if (kind === 'ac008BackToBack' && chosenId !== undefined) {
+        // AC-008 Back to Back: accepting discards it from the HOLDER's hand and
+        // lowers the attack by 20 on the TARGET seat; declining applies the
+        // full loss there.
+        const decline = chosenId === 'Decline';
+        const loss = Number(prompt.payload?.loss ?? '0');
+        const amount = Number(prompt.payload?.amount ?? '20');
+        const cardId = String(prompt.payload?.instanceId ?? '');
+        const targetSeat = Number(prompt.payload?.targetSeat ?? seat);
+        const killerRaw = prompt.payload?.killerSeat;
+        const killerSeat = killerRaw === undefined ? undefined : Number(killerRaw);
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        if ((cleared.seats[targetSeat] as PlayerState | undefined) === undefined || loss <= 0) return cleared;
+        let s: GameState = cleared;
+        if (!decline && cardId !== '') {
+          s = { ...s, seats: s.seats.map(x => (x.seat === seat
+            ? { ...x, hand: x.hand.filter(id => id !== cardId), discard: [...x.discard, cardId] }
+            : x)) };
+        }
+        return settleHeldDamageLoss(s, targetSeat, decline ? loss : Math.max(loss - amount, 0), false, killerSeat);
       }
 
       if (kind === 'sloughArmor' && chosenId !== undefined) {

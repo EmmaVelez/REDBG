@@ -35,6 +35,8 @@ function canExploreLegally(state: GameState, seat: number): boolean {
   const player = state.seats[seat];
   if (player === undefined) return false;
   if (player.downed || player.dead) return false;
+  // Versus Mode has no Mansion: the Explore action is an Attack instead.
+  if (state.versusMode === true) return false;
   // Outbreak rulebook ("Infected Characters"): an Infected Character CANNOT
   // Explore the Mansion. Its single Explore is spent on Attacking other
   // Characters, so a forced-Explore debt must not deadlock its turn.
@@ -448,6 +450,11 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       return { ok: true };
 
     case 'explore':
+      // Versus Mode: there is no Mansion to Explore — spend the Explore on an
+      // Attack instead.
+      if (state.versusMode === true) {
+        return { ok: false, reason: 'explore: Versus Mode has no Mansion — Attack instead' };
+      }
       // Fan Location (Bedroom): no Mansion reveals this turn.
       if (state.mansionRevealBlockedSeat === action.seat) {
         return { ok: false, reason: 'explore: the Bedroom blocks Mansion reveals this turn' };
@@ -665,12 +672,17 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       // non-Infected Character can only attack Infected Characters, and an
       // Infected Character can only attack non-Infected Characters (and only
       // with Infection cards, never weapons — enforced by the branches below).
-      if (player.isInfectedCharacter === true && target.isInfectedCharacter === true) {
-        return { ok: false, reason: 'attack: infected cannot attack infected' };
+      // Versus Mode is free-for-all: any living, face-up Character may be
+      // attacked, and a non-Infected attacker uses Weapons normally.
+      if (state.versusMode !== true) {
+        if (player.isInfectedCharacter === true && target.isInfectedCharacter === true) {
+          return { ok: false, reason: 'attack: infected cannot attack infected' };
+        }
+        if (player.isInfectedCharacter !== true && target.isInfectedCharacter !== true) {
+          return { ok: false, reason: 'attack: non-infected can only attack infected characters' };
+        }
       }
-      if (player.isInfectedCharacter !== true && target.isInfectedCharacter !== true) {
-        return { ok: false, reason: 'attack: non-infected can only attack infected characters' };
-      }      // IN-005 Drag: the attacked character cannot attack back next turn.
+      // IN-005 Drag: the attacked character cannot attack back next turn.
       if (player.cannotAttackSeatNextTurn === action.targetSeat) {
         return { ok: false, reason: 'attack: Drag prevents attacking back' };
       }

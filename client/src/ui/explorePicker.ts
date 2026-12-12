@@ -23,6 +23,7 @@ import { defForInstance } from './cards';
  */
 
 type ExploreAction = Extract<Action, { type: 'explore' }>;
+type AttackAction = Extract<Action, { type: 'attack' }>;
 
 export interface ExploreWeaponOption {
   readonly instanceId: string;
@@ -78,6 +79,17 @@ export function exploreWeaponOptions(
 export function legalExplores(state: GameState, seat: number): readonly ExploreAction[] {
   return enumerateLegalActions(state, seat).filter(
     (a): a is ExploreAction => a.type === 'explore' && a.seat === seat,
+  );
+}
+
+/**
+ * The seat's legal attack actions, in enumeration order. Versus Mode has no
+ * Mansion, so the weapon picker is driven by Attack instead of Explore; the
+ * engine enumerates the same weapon combos for both.
+ */
+export function legalAttacks(state: GameState, seat: number): readonly AttackAction[] {
+  return enumerateLegalActions(state, seat).filter(
+    (a): a is AttackAction => a.type === 'attack' && a.seat === seat,
   );
 }
 
@@ -178,8 +190,13 @@ export function bestExploreCombo(
   state: GameState,
   seat: number,
   leader?: 'main' | 'partner',
+  mode: 'explore' | 'attack' = 'explore',
 ): readonly string[] | null {
-  const legal = legalExplores(state, seat);
+  // Versus Mode has no Explore, so the default selection is drawn from the
+  // engine's Attack combos instead (Attack spends the same Explore).
+  const legal = mode === 'attack'
+    ? legalAttacks(state, seat).map(a => ({ weapons: a.weapons ?? [], leader: a.leader }))
+    : legalExplores(state, seat);
   if (legal.length === 0) return null;
   const abilities = leaderAbilities(state, seat, leader ?? 'main');
   const damageOf = (ids: readonly string[]): number =>
@@ -189,7 +206,7 @@ export function bestExploreCombo(
     }, 0);
   const ammoOf = (ids: readonly string[]): number =>
     requiredAmmoForWeapons(state, seat, ids, wid => defForInstance(state, wid) ?? undefined, abilities);
-  const best = legal.reduce<ExploreAction>((b, a) => {
+  const best = legal.reduce<{ weapons: readonly string[]; leader?: 'main' | 'partner' }>((b, a) => {
     if (a.weapons.length !== b.weapons.length) return a.weapons.length > b.weapons.length ? a : b;
     const d = damageOf(a.weapons);
     const bd = damageOf(b.weapons);
@@ -242,6 +259,7 @@ export function evaluateExploreCombo(
   exploreCount = 1,
   leader?: 'main' | 'partner',
   ammoByWeapon?: Readonly<Record<string, number>>,
+  mode: 'explore' | 'attack' = 'explore',
 ): ComboEvaluation {
   const who = leader ?? 'main';
   const abilities = leaderAbilities(state, seat, who);
@@ -252,9 +270,15 @@ export function evaluateExploreCombo(
   // affordable because of the Partner's abilities must not read as illegal
   // while the Main leads, and vice versa. The empty selection is the unarmed
   // explore, which the engine enumerates whenever exploring is possible.
-  const legal = legalExplores(state, seat);
-  const exact = legal.some(e =>
-    (e.leader ?? 'main') === who && comboKey(e.weapons, e.exploreCount, e.ammoByWeapon) === comboKey(weaponIds, exploreCount, ammoByWeapon));
+  // Versus has no Explore, so Attack is the action the picker submits; its
+  // weapon combos come from the same enumeration.
+  const legal = mode === 'attack' ? legalAttacks(state, seat) : legalExplores(state, seat);
+  const exact = legal.some(e => {
+    if ((e.leader ?? 'main') !== who) return false;
+    const count = mode === 'attack' ? 1 : (e as ExploreAction).exploreCount;
+    return comboKey(e.weapons ?? [], count, e.ammoByWeapon)
+      === comboKey(weaponIds, mode === 'attack' ? 1 : exploreCount, ammoByWeapon);
+  });
 
   // An X-ammo weapon accepts ANY amount up to what the seat can afford, but the
   // bot's enumeration only carries two allocations (none / all-in), so an
@@ -262,8 +286,11 @@ export function evaluateExploreCombo(
   // is enumerated and every allocation is itself legal.
   const allocationError = xAmmoAllocationError(state, weaponIds, ammoByWeapon);
   const hasX = weaponIds.some(id => defForInstance(state, id)?.xAmmo === true);
-  const shape = legal.some(e =>
-    (e.leader ?? 'main') === who && comboKey(e.weapons, e.exploreCount) === comboKey(weaponIds, exploreCount));
+  const shape = legal.some(e => {
+    if ((e.leader ?? 'main') !== who) return false;
+    const count = mode === 'attack' ? 1 : (e as ExploreAction).exploreCount;
+    return comboKey(e.weapons ?? [], count) === comboKey(weaponIds, mode === 'attack' ? 1 : exploreCount);
+  });
   const isLegal = exact
     || (hasX && allocationError === null && shape && (state.seats[seat]?.turnAmmo ?? 0) >= ammo);
   if (isLegal) {

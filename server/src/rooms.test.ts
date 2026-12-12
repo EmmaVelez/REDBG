@@ -199,6 +199,7 @@ describe('createRoomStore', () => {
       mercenaryMode: false,
       mercenaryTeamMode: 'ffa',
       mercenarySeatTeams: [],
+      versusMode: false,
       easyMode: false,
       campaignSkills: {},
       campaignPoints: {},
@@ -249,6 +250,31 @@ describe('createRoomStore', () => {
     expect(() => store.setMercenaryMode(room.roomCode, 'stranger', false)).toThrow('not the host');
     store.startGame(room.roomCode, 'c1');
     expect(() => store.setMercenaryMode(room.roomCode, 'c1', false)).toThrow('game already started');
+  });
+
+  it('versus settings record the mode, clear Mercenary, and are guarded', () => {
+    const store = createRoomStore(() => 0.3);
+    const room = store.createRoom('c1', 'Host', 'firstTimer');
+    expect(room.versusMode).toBe(false);
+
+    expect(store.setVersusMode(room.roomCode, 'c1', true).versusMode).toBe(true);
+    expect(store.toSnapshot(room).versusMode).toBe(false); // snapshot of the old object
+    expect(store.toSnapshot(store.setVersusMode(room.roomCode, 'c1', true)).versusMode).toBe(true);
+
+    // Versus and Mercenary are mutually exclusive overlays.
+    const merc = store.setMercenaryMode(room.roomCode, 'c1', true);
+    expect(merc.mercenaryMode).toBe(true);
+    expect(merc.versusMode).toBe(false);
+    const versus = store.setVersusMode(room.roomCode, 'c1', true);
+    expect(versus.versusMode).toBe(true);
+    expect(versus.mercenaryMode).toBe(false);
+
+    expect(() => store.setVersusMode(room.roomCode, 'stranger', false)).toThrow('not the host');
+    const b4mStore = createRoomStore(() => 0.4);
+    const b4m = b4mStore.createRoom('c2', 'Host2', 'b4mJake1');
+    expect(() => b4mStore.setVersusMode(b4m.roomCode, 'c2', true)).toThrow('does not support Versus Mode');
+    store.startGame(room.roomCode, 'c1');
+    expect(() => store.setVersusMode(room.roomCode, 'c1', false)).toThrow('game already started');
   });
 
   it('setUsherMode records the flag; guarded to host + lobby', () => {

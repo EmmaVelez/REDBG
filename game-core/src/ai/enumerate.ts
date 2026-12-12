@@ -349,6 +349,8 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
         for (const leader of leaders) {
           for (const exploreCount of exploreCounts) {
             for (const allocation of allocations) {
+              // Versus Mode has no Mansion; Explore is replaced by Attack.
+              if (state.versusMode === true) continue;
               generatedActions.push({
                 type: 'explore',
                 seat,
@@ -368,16 +370,16 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
   // weapon pool, same ability-aware Ammo Requirement, same damage), with the
   // chosen Character in place of a revealed Mansion card. Infected attackers
   // treat their Infection cards as Weapons and play them ALL at once.
-  if (state.infectionDeck !== undefined && player.exploresLeft >= 1) {
+  if ((state.infectionDeck !== undefined || state.versusMode === true) && player.exploresLeft >= 1) {
     const infectedAttacker = player.isInfectedCharacter === true;
     for (let t = 0; t < state.seats.length; t++) {
       const target = state.seats[t];
       if (target === undefined || t === seat || target.dead || target.downed) continue;
       // Outbreak PvP is strictly cross-type: Infected only attack
       // non-Infected, non-Infected only attack Infected. A pair of humans
-      // (or a pair of zombies) cannot fight each other.
+      // (or a pair of zombies) cannot fight each other. Versus is free-for-all.
       const targetIsInfected = target.isInfectedCharacter === true;
-      if (infectedAttacker === targetIsInfected) continue;
+      if (state.versusMode !== true && infectedAttacker === targetIsInfected) continue;
       if (infectedAttacker) {
         // Infection cards are the Infected Character's Weapon cards: one
         // attack plays every eligible Infection card in hand together.

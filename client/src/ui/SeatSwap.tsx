@@ -43,7 +43,11 @@ export function SeatSwap({ mode, nextName, winners, endReason, playerNames, stan
         ? 'Every Character has reanimated. Decorations decide the winner.'
         : endReason === 'sherryLastAlive'
           ? 'Sherry Birkin is the last Character standing. The match is over.'
-          : 'The Mansion is cleared. Congratulations!';
+          : endReason === 'versusVictory'
+            ? 'First to 3 Decorations. The Versus match is over.'
+            : endReason === 'mercenaryScore'
+              ? 'The Mercenary clock has run out. Decorations decide the winner.'
+              : 'The Mansion is cleared. Congratulations!';
 
     return (
       <div className="seat-swap-backdrop" data-seat-swap="gameover">

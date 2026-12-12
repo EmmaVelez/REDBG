@@ -10,6 +10,7 @@ import {
   SCENARIOS,
   cardsForScenario,
   seatAwaitingAction,
+  isVersusScenario,
 } from '@re/game-core';
 import type { Action, GameState, PlayerView, BotDifficulty } from '@re/game-core';
 import type { PlayerInfo } from './protocol';
@@ -29,7 +30,7 @@ import type { Room } from './rooms';
  */
 
 export type HostResult =
-  | { readonly ok: true; readonly state: GameState; readonly gameOver: boolean; readonly winners: readonly number[]; readonly endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'allHumansDead' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' }
+  | { readonly ok: true; readonly state: GameState; readonly gameOver: boolean; readonly winners: readonly number[]; readonly endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'allHumansDead' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' }
   | { readonly ok: false; readonly reason: string };
 
 export interface GameHost {
@@ -92,7 +93,7 @@ export function createHost(room: Room): GameHost {
       const seatTeams = (room.mercenarySeatTeams?.length ?? 0) > 0
         ? seated.map(p => room.mercenarySeatTeams?.[p.seat] ?? p.seat)
         : undefined;
-      state = setup({ scenario: room.scenario, seed, players, partnerMode: room.partnerMode, outbreakMode: room.scenario === 'outbreak', easyMode: room.easyMode, skillSystem: room.skillSystem, mansionAttachmentMode: room.mansionAttachmentMode, mercenariesBasicResources: room.mercenariesBasicResources, usherMode: room.usherMode, clockMode: room.clockMode, ceMode: room.ceMode, infectionMode: room.infectionMode, customStartingInventories: room.customStartingInventories, mercenaryMode: room.mercenaryMode === true || isMercenaryScenarioDef, mercenaryTeamMode: room.mercenaryTeamMode, ...(seatTeams !== undefined ? { mercenarySeatTeams: seatTeams } : {}), ...(room.campaignSkills !== undefined ? { campaignSkills: room.campaignSkills } : {}), ...(room.campaignPoints !== undefined ? { campaignPoints: room.campaignPoints } : {}) }, cardsForScenario(room.scenario, { skillSystem: room.skillSystem, customCards: room.customCards, mercenariesBasicResources: room.mercenariesBasicResources, usherMode: room.usherMode, clockMode: room.clockMode, ceMode: room.ceMode, infectionMode: room.infectionMode }), pilesForScenario(room.scenario, { customCards: room.customCards, mercenariesBasicResources: room.mercenariesBasicResources, infectionMode: room.infectionMode }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId, (scenarioDef as any)?.b4m);
+      state = setup({ scenario: room.scenario, seed, players, partnerMode: room.partnerMode, outbreakMode: room.scenario === 'outbreak', easyMode: room.easyMode, skillSystem: room.skillSystem, mansionAttachmentMode: room.mansionAttachmentMode, mercenariesBasicResources: room.mercenariesBasicResources, usherMode: room.usherMode, clockMode: room.clockMode, ceMode: room.ceMode, infectionMode: room.infectionMode, customStartingInventories: room.customStartingInventories, versusMode: room.versusMode === true || isVersusScenario(room.scenario), mercenaryMode: room.mercenaryMode === true || isMercenaryScenarioDef, mercenaryTeamMode: room.mercenaryTeamMode, ...(seatTeams !== undefined ? { mercenarySeatTeams: seatTeams } : {}), ...(room.campaignSkills !== undefined ? { campaignSkills: room.campaignSkills } : {}), ...(room.campaignPoints !== undefined ? { campaignPoints: room.campaignPoints } : {}) }, cardsForScenario(room.scenario, { skillSystem: room.skillSystem, customCards: room.customCards, mercenariesBasicResources: room.mercenariesBasicResources, usherMode: room.usherMode, clockMode: room.clockMode, ceMode: room.ceMode, infectionMode: room.infectionMode }), pilesForScenario(room.scenario, { customCards: room.customCards, mercenariesBasicResources: room.mercenariesBasicResources, infectionMode: room.infectionMode, versusMode: room.versusMode === true }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId, (scenarioDef as any)?.b4m);
       return state;
     },
 

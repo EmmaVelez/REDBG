@@ -11,7 +11,7 @@ import { b4mCampaignSkillCleanup } from './campaignSkills';
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { returnTrashedCardsToPiles } from './cards';
-import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario } from '../data/cards';
+import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
@@ -628,9 +628,15 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // face-down Infection Deck, turn-start/end-of-turn draws) WITHOUT the
   // Outbreak win condition — see GameSetup.infectionMode.
   const infectionMode = outbreakMode || setup.infectionMode === true;
+  // Versus Mode (Premier rulebook p.18-20). Turned on by the dedicated Versus
+  // scenarios or by the toggle on any supported (non-Back-For-More) scenario.
+  // Versus takes precedence over Mercenary: the two modes are mutually
+  // exclusive, and a Versus game never builds a Mansion.
+  const versusMode = isVersusScenario(setup.scenario)
+    || (setup.versusMode === true && b4m === undefined);
   // Premier Mercenary Mode (rulebook p.10). Back For More has its own Mercenary
-  // branch and must never be treated as Premier.
-  const premierMercenaryMode = b4m === undefined
+  // branch and must never be treated as Premier. Versus suppresses it.
+  const premierMercenaryMode = !versusMode && b4m === undefined
     && (setup.mercenaryMode === true || isMercenaryScenario(setup.scenario));
   // Characters are unique per game (user ruling): each seat gets its own
   // character card. Random picks draw from the remaining pool (no
@@ -1005,7 +1011,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // INFECTION game mode consults this so it never doubles the Outbreak
   // scenario's own copies.
   const mansionCardIds = new Set<string>();
-  let flatMansion = mansionCards ?? b4m?.mansionList;
+  let flatMansion = versusMode ? [] : (mansionCards ?? b4m?.mansionList);
   // Premier Mercenary Mode: replace the Story Mansion cards the rulebook
   // removes with the Bonus cards (MA-018..MA-021). Also applies when the toggle
   // is used on an arbitrary Story/Outbreak scenario.
@@ -1068,7 +1074,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // INFECTION game mode: the Outbreak mansion cards join ANY scenario's
   // Mansion deck. The '#inf' suffix keeps these instances distinct from
   // any same-numbered copy a scenario already listed.
-  if (setup.infectionMode === true) {
+  if (setup.infectionMode === true && !versusMode) {
     for (const mc of OUTBREAK_MANSION) {
       const c = defsById.get(mc.cardId);
       if (c === undefined || mansionCardIds.has(c.id)) continue;
@@ -1086,7 +1092,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // custom card's own copies join — so the crates scale with the scenario and
   // never inflate each other's count.
   const mansionSizeBeforeCustom = mansionIds.length;
-  for (const c of customMansion) {
+  for (const c of (versusMode ? [] : customMansion)) {
     const copies = c.mansionScaleDivisor !== undefined
       ? Math.floor(mansionSizeBeforeCustom / c.mansionScaleDivisor)
       : c.copies;
@@ -1100,7 +1106,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // Locations hide in the Mansion deck (X is computed BEFORE they are added).
   // Shuffle until no two Locations are adjacent; a deterministic interleave
   // is the fallback (X <= ceil(N/15) always leaves enough gaps).
-  const clockPool = setup.clockMode === true ? cards.filter(c => c.type === 'location') : [];
+  const clockPool = setup.clockMode === true && !versusMode ? cards.filter(c => c.type === 'location') : [];
   const clockWant = Math.min(Math.ceil(mansionIds.length / 15), clockPool.length);
   const clockPicked = clockWant > 0 ? rngShuffle(clockPool.map(c => c.id)).slice(0, clockWant) : [];
   const clockIds = clockPicked.map(cardId => {
@@ -1111,7 +1117,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // CE mode: X = floor(Mansion size / 10) random CE-001..CE-012 event cards join
   // the Mansion deck. X is computed BEFORE they are added, exactly like the
   // Clock mode above, so the two options do not inflate each other's count.
-  const cePool = setup.ceMode === true ? CE_CARD_IDS.filter(id => defsById.has(id)) : [];
+  const cePool = setup.ceMode === true && !versusMode ? CE_CARD_IDS.filter(id => defsById.has(id)) : [];
   const ceWant = Math.min(Math.floor(mansionIds.length / 10), cePool.length);
   const cePicked = ceWant > 0 ? rngShuffle(cePool).slice(0, ceWant) : [];
   const ceIds = cePicked.map(cardId => {
@@ -1370,6 +1376,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     ...(b4mRoundState !== undefined ? { b4mCountdown: [] } : {}),
     ...(b4mRoundState !== undefined ? { b4mEasyMode: setup.easyMode === true } : {}),
     ...(b4mRoundState !== undefined && setup.campaignPoints !== undefined ? { b4mCampaignPoints: setup.campaignPoints } : {}),
+    ...(versusMode ? { versusMode: true } : {}),
   };
 
   // Usher mode deals Locations face-up at setup, so their Setup effects (XP
@@ -1672,6 +1679,53 @@ function startTurnInternal(state: GameState): GameState {
         ? { ...s, attached: remaining, hand: [...s.hand, ...d.hand], inventory: d.deck, discard: [...d.discard, ...discarded] }
         : s)),
     });
+  }
+
+  if (player.downed && state.versusMode === true) {
+    // Versus defeat recovery: the Character was already shuffled and drew a
+    // fresh Hand of 5 when it was Defeated. On its next turn it only flips
+    // face up (at full Health, no Maximum-Health loss) and passes.
+    // A downing that did not come from an attack (e.g. EX-009 Poison) never
+    // shuffled or drew, so deal a fresh Hand when the hand is empty.
+    const strayPlayArea = [...player.playArea];
+    const baseInventory = [...player.inventory, ...strayPlayArea];
+    const drawn = player.hand.length === 0
+      ? drawWithReshuffle({ deck: baseInventory, discard: player.discard, count: 5, rngState: state.rngState })
+      : { hand: player.hand, deck: baseInventory, discard: player.discard, rngState: state.rngState };
+    const revivedPlayer: PlayerState = {
+      ...player,
+      hp: player.maxHp,
+      downed: false,
+      dead: false,
+      hand: drawn.hand,
+      inventory: drawn.deck,
+      discard: drawn.discard,
+      playArea: [],
+      turnAmmo: 0,
+      turnGold: 0,
+      actionsLeft: 0,
+      buysLeft: 0,
+      exploresLeft: 0,
+      weaponDamageBonusThisTurn: 0,
+      exploredOrAttackedThisTurn: false,
+      targetedBy: undefined,
+    };
+    const aliveSeats = state.seats.map((s, i) => (isTurnEligible(s) ? i : -1)).filter(i => i >= 0);
+    const ctx = advanceTurn({
+      seatCount: state.seats.length,
+      activeSeat: state.activeSeat,
+      turnNumber: state.turnNumber,
+      aliveSeats,
+      order: b4mTurnOrder(state),
+    });
+    return {
+      ...state,
+      version: state.version + 1,
+      rngState: drawn.rngState,
+      seats: state.seats.map((s, i) => (i === state.activeSeat ? revivedPlayer : s)),
+      activeSeat: ctx.activeSeat,
+      turnNumber: ctx.turnNumber,
+    };
   }
 
   if (player.downed) {
@@ -2462,7 +2516,7 @@ export function sherrySeat(state: GameState): number | undefined {
   return undefined;
 }
 
-export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' } {
+export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' } {
   const base = checkWinBase(state);
   if (!base.gameOver) return base;
   // Storeroom (loc-030): each living investor gets one final extra turn after
@@ -2477,7 +2531,19 @@ export function checkWin(state: GameState): { gameOver: boolean; winners: readon
   return base;
 }
 
-export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' } {
+export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' } {
+  // Versus Mode: the first Character to 3 Decorations wins immediately. There
+  // is no Mansion/boss ending and no permanent death, so none of the Story/
+  // Outbreak conditions below apply.
+  if (state.versusMode === true) {
+    const winners = state.seats
+      .filter(seat => seat.decorations >= 3)
+      .map(seat => seat.seat)
+      .sort((a, b) => a - b);
+    return winners.length > 0
+      ? { gameOver: true, winners, endReason: 'versusVictory' }
+      : { gameOver: false, winners: [] };
+  }
   // Back For More Mercenary Mode (B4M p.24-25): the game ends when the shared
   // turn pool empties, the Mansion empties, or a Team is wiped out; the
   // highest Combo total wins (tie: most Health). Defeating a BOSS never ends a
