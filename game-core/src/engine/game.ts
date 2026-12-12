@@ -11,7 +11,7 @@ import { b4mCampaignSkillCleanup } from './campaignSkills';
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { returnTrashedCardsToPiles } from './cards';
-import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario, scenarioUsesMercenariesBasics } from '../data/cards';
+import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario, isOutbreakScenario, scenarioUsesMercenariesBasics } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
@@ -623,7 +623,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     return extra;
   };
   // Outbreak mode: infection levels, the Infection Deck and Infected Characters.
-  const outbreakMode = setup.outbreakMode === true || setup.scenario === 'outbreak';
+  const outbreakMode = setup.outbreakMode === true || isOutbreakScenario(setup.scenario);
   // INFECTION game mode turns on the same infection rules (levels, the
   // face-down Infection Deck, turn-start/end-of-turn draws) WITHOUT the
   // Outbreak win condition — see GameSetup.infectionMode.

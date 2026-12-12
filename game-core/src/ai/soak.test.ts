@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { playBotGame } from './sim';
 import type { SimResult } from './sim';
-import { SCENARIOS, cardsForScenario, pilesForScenario } from '../data/cards';
+import { SCENARIOS, cardsForScenario, pilesForScenario, isOutbreakScenario } from '../data/cards';
 import type { ScenarioId } from '../data/cards';
 import { B4M_SCENARIO_IDS, b4mScenario } from '../data/backForMoreScenarios';
 import { checkWin } from '../engine/game';
@@ -105,7 +105,7 @@ function assertSane(state: GameState, scenario: ScenarioId): void {
     expect(seat.hp, `seat ${seat.seat} hp <= maxHp`).toBeLessThanOrEqual(Math.max(seat.maxHp, 0));
   }
 
-  if (scenario === 'outbreak') {
+  if (isOutbreakScenario(scenario)) {
     expect(Array.isArray(state.infectionDeck), 'outbreak has an Infection Deck').toBe(true);
     for (const seat of state.seats) {
       const level = (seat.infectionCards ?? []).length;
@@ -129,7 +129,7 @@ describe('M5-T04 full-game bot soak', () => {
     const scenarioIds = SCENARIOS
       .map(s => s.id as ScenarioId)
       .filter(id => !B4M_SCENARIO_IDS.includes(id));
-    expect(scenarioIds).toHaveLength(52);
+    expect(scenarioIds).toHaveLength(60);
 
     let natural = 0;
     let total = 0;

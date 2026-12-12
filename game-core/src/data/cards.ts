@@ -423,7 +423,7 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   // Basic Resources (Alliance rulebook ch. V)
@@ -1370,6 +1370,87 @@ export const COMPETITIVE_PILES: PileList = [
   { pileId: 'we-028', cardIds: ['we-028'] },
 ];
 
+/**
+ * Complete Scenario Booklet v2 — Outbreak Mode scenarios (pp.4-5). All play
+ * on the Outbreak mansion with Outbreak mode rules (Infection Deck/levels,
+ * Tyrant T-002 win condition); `outbreak: true` on the def turns that on.
+ */
+export const DAWN_OF_NIGHTMARES_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-022', cardIds: ['ac-022'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-021', cardIds: ['ac-021'] }, { pileId: 'ac-024', cardIds: ['ac-024'] },
+  { pileId: 'ac-026', cardIds: ['ac-026'] }, { pileId: 'ac-023', cardIds: ['ac-023'] },
+  { pileId: 'ac-019', cardIds: ['ac-019'] }, { pileId: 'ac-025', cardIds: ['ac-025'] },
+  { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+];
+export const QUICK_GAME_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-021', cardIds: ['ac-021'] },
+  { pileId: 'ac-015', cardIds: ['ac-015'] }, { pileId: 'ac-029', cardIds: ['ac-029'] },
+  { pileId: 'ac-019', cardIds: ['ac-019'] }, { pileId: 'ac-030', cardIds: ['ac-030'] },
+  { pileId: 'we-025', cardIds: ['we-025'] }, { pileId: 'we-024', cardIds: ['we-024'] },
+  { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const TROUBLE_AROUND_EVERY_CORNER_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-021', cardIds: ['ac-021'] }, { pileId: 'ac-024', cardIds: ['ac-024'] },
+  { pileId: 'ac-019', cardIds: ['ac-019'] }, { pileId: 'ac-031', cardIds: ['ac-031'] },
+  { pileId: 'ac-018', cardIds: ['ac-018'] }, { pileId: 'ac-025', cardIds: ['ac-025'] },
+  { pileId: 'we-025', cardIds: ['we-025'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'we-026-027', cardIds: ['we-026', 'we-027'] }, { pileId: 'we-028', cardIds: ['we-028'] },
+];
+export const RESIDENT_REAPER_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-026', cardIds: ['ac-026'] },
+  { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'we-025', cardIds: ['we-025'] }, { pileId: 'we-024', cardIds: ['we-024'] },
+  { pileId: 'we-017', cardIds: ['we-017'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'we-026-027', cardIds: ['we-026', 'we-027'] }, { pileId: 'we-028', cardIds: ['we-028'] },
+  { pileId: 'we-019', cardIds: ['we-019'] },
+];
+export const EXPLOSIONS_AND_FLAMES_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-027', cardIds: ['ac-027'] }, { pileId: 'ac-022', cardIds: ['ac-022'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'we-024', cardIds: ['we-024'] }, { pileId: 'we-001', cardIds: ['we-001'] },
+  { pileId: 'we-002', cardIds: ['we-002'] }, { pileId: 'we-008', cardIds: ['we-008'] },
+  { pileId: 'we-022-023', cardIds: ['we-022', 'we-023'] }, { pileId: 'we-026-027', cardIds: ['we-026', 'we-027'] },
+  { pileId: 'we-028', cardIds: ['we-028'] }, { pileId: 'we-003', cardIds: ['we-003'] },
+  { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const INFECTION_BALANCE_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-027', cardIds: ['ac-027'] }, { pileId: 'ac-002', cardIds: ['ac-002'] },
+  { pileId: 'ac-004', cardIds: ['ac-004'] }, { pileId: 'ac-026', cardIds: ['ac-026'] },
+  { pileId: 'ac-009', cardIds: ['ac-009'] }, { pileId: 'ac-010', cardIds: ['ac-010'] },
+  { pileId: 'ac-023', cardIds: ['ac-023'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-002', cardIds: ['we-002'] }, { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+];
+export const DUPLICITY_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-004', cardIds: ['ac-004'] },
+  { pileId: 'ac-026', cardIds: ['ac-026'] }, { pileId: 'ac-005', cardIds: ['ac-005'] },
+  { pileId: 'ac-030', cardIds: ['ac-030'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'we-015', cardIds: ['we-015'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] }, { pileId: 'we-026-027', cardIds: ['we-026', 'we-027'] },
+  { pileId: 'we-028', cardIds: ['we-028'] }, { pileId: 'we-003', cardIds: ['we-003'] },
+];
+export const EMBRACE_THE_DARKNESS_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-027', cardIds: ['ac-027'] }, { pileId: 'ac-002', cardIds: ['ac-002'] },
+  { pileId: 'ac-028', cardIds: ['ac-028'] }, { pileId: 'ac-010', cardIds: ['ac-010'] },
+  { pileId: 'ac-023', cardIds: ['ac-023'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-031', cardIds: ['ac-031'] },
+  { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] }, { pileId: 'we-001', cardIds: ['we-001'] },
+  { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] }, { pileId: 'we-006', cardIds: ['we-006'] },
+  { pileId: 'we-003', cardIds: ['we-003'] },
+];
+
 /** Scenarios whose Basic Resources are the Mercenaries printings (their
  *  starting inventories swap to am-005 / we-049 / we-050 automatically). */
 const MERCENARIES_BASIC_SCENARIOS: ReadonlySet<ScenarioId> = new Set([
@@ -1743,6 +1824,70 @@ export const SCENARIOS = [
     piles: COMPETITIVE_PILES,
     mansionCards: NIGHTMARE_MANSION,
   },
+  {
+    id: 'dawnOfNightmares',
+    name: 'Dawn Of Nightmares',
+    description: 'Alliance + Outbreak Outbreak Mode — introduction to Outbreak using the Alliance set.',
+    piles: DAWN_OF_NIGHTMARES_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'quickGame',
+    name: 'Quick Game',
+    description: 'Alliance + Outbreak Outbreak Mode — do not have the full hour to play? Use this scenario.',
+    piles: QUICK_GAME_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'troubleAroundEveryCorner',
+    name: 'Trouble Around Every Corner',
+    description: 'Alliance + Outbreak Outbreak Mode — find inventive ways to keep your opponents away from winning.',
+    piles: TROUBLE_AROUND_EVERY_CORNER_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'residentReaper',
+    name: 'Resident Reaper',
+    description: 'Alliance + Outbreak Outbreak Mode — arm yourself to the teeth with this near Weapons-only setup.',
+    piles: RESIDENT_REAPER_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'explosionsAndFlames',
+    name: 'Explosions And Flames',
+    description: 'Premier + Alliance + Outbreak Outbreak Mode — hardly any Ammo is required in this quirky scenario.',
+    piles: EXPLOSIONS_AND_FLAMES_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'infectionBalance',
+    name: 'Infection Balance',
+    description: 'Premier + Outbreak Outbreak Mode — learn to master the Virus within you in order to get the most out of this scenario.',
+    piles: INFECTION_BALANCE_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'duplicity',
+    name: 'Duplicity',
+    description: 'Premier + Outbreak Outbreak Mode — sometimes having multiple copies of the same card is not a bad idea.',
+    piles: DUPLICITY_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'embraceTheDarkness',
+    name: 'Embrace The Darkness',
+    description: 'Premier + Outbreak Outbreak Mode — being an Infected is not all that bad, is it?',
+    piles: EMBRACE_THE_DARKNESS_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
   // Back For More: 12 Co-Op Chapters + 3 Classic Mansions. Their piles are
   // computed by `pilesForScenario` from the scenario's Resource setup, and
   // `setup` builds the split Mansion from `b4m.mansion`.
@@ -1770,7 +1915,7 @@ export const SCENARIOS = [
 export const ALL_CARDS: ReadonlyArray<CardDef> = [...PREMIER_CARDS, ...ALLIANCE_CARDS, ...OUTBREAK_CARDS, ...MERCENARIES_CARDS, ...NIGHTMARE_CARDS];
 
 /** Scenarios played with the FULL database (Premier + Alliance + Outbreak). */
-const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
+const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper', 'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
 
 export function isExpansionScenario(id: ScenarioId): boolean {
   return EXPANSION_SCENARIOS.has(id);
@@ -1785,6 +1930,13 @@ export function isBackForMoreScenario(id: ScenarioId): boolean {
 export function isMercenaryScenario(id: ScenarioId | string | undefined): boolean {
   if (id === undefined) return false;
   return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).mercenary === true);
+}
+
+/** True for Outbreak Mode scenarios (the original Outbreak plus the booklet
+ *  Outbreak Mode scenarios), whose defs carry `outbreak: true`. */
+export function isOutbreakScenario(id: ScenarioId | string | undefined): boolean {
+  if (id === undefined) return false;
+  return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).outbreak === true);
 }
 
 /** Lobby scenario groups (Manny): Story / Campaign / Mercenaries / Versus. */
@@ -1805,7 +1957,7 @@ export const SCENARIO_GROUPS: ReadonlyArray<{ readonly id: ScenarioGroup; readon
  * everything else is Story.
  */
 export function scenarioGroup(id: ScenarioId): ScenarioGroup {
-  if (id === 'outbreak' || isVersusScenario(id)) return 'versus';
+  if (isOutbreakScenario(id) || isVersusScenario(id)) return 'versus';
   if (isBackForMoreScenario(id)) {
     return B4M_SCENARIOS.find(d => d.id === id)?.mode === 'mercenary' ? 'mercenaries' : 'campaign';
   }
@@ -1821,6 +1973,17 @@ export function scenarioBaseSets(id: ScenarioId): string {
     case 'partnersInEscape':
       return 'Premier + Alliance';
     case 'outbreak':
+      return 'Premier + Outbreak';
+    case 'dawnOfNightmares':
+    case 'quickGame':
+    case 'troubleAroundEveryCorner':
+    case 'residentReaper':
+      return 'Alliance + Outbreak';
+    case 'explosionsAndFlames':
+      return 'Premier + Alliance + Outbreak';
+    case 'infectionBalance':
+    case 'duplicity':
+    case 'embraceTheDarkness':
       return 'Premier + Outbreak';
     case 'nightmare':
       return 'Premier + Nightmare';
