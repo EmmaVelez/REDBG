@@ -77,7 +77,7 @@ export function B4mStatus({ state, mySeat, onAction, disabled = false }: B4mStat
         <div className="b4m-mercenary">
           <div className="b4m-header">
             <h2 className="board-section-title">Mercenary Mode</h2>
-            <span className="b4m-chip" title="Shared turn pool (7 per Player, or 15 solo)">
+            <span className="b4m-chip" title={mercenary.mode === 'premier' ? 'Premier Mercenary: 15 turns; one is spent after every Team has acted' : 'Shared turn pool (7 per Player, or 15 solo)'}>
               Turns left: {mercenary.turnsRemaining}
               <span className="b4m-chip-muted"> / {mercenary.initialTurns}</span>
             </span>
@@ -93,7 +93,7 @@ export function B4mStatus({ state, mySeat, onAction, disabled = false }: B4mStat
                     {team.seats.length > 1 ? 'Team' : 'Solo'} {i + 1}
                     <span className="b4m-chip-muted"> — {team.seats.map(seatName).join(' & ')}</span>
                   </strong>
-                  <span className="b4m-chip b4m-chip-score" title="Σ printed Decorations × cards scored">
+                  <span className="b4m-chip b4m-chip-score" title={mercenary.mode === 'premier' ? 'Printed Decorations × Infected (Combo Bonuses add +1 each)' : 'Σ printed Decorations × cards scored'}>
                     Score: {team.score}
                   </span>
                 </div>

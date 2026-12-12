@@ -65,15 +65,39 @@ Open **http://localhost:1724**.
 | `spyGames` | Spy Games — Master of Unlocking |
 | `whaddyaBuyin` | Whaddya Buyin? — Merchant economy |
 | `battleHardenedVeteran` | Battle Hardened Veteran |
+| `specialForces` | Special Forces *(Mercenary Mode)* |
+| `limitedMovement` | Limited Movement *(Mercenary Mode)* |
+| `jackOfAllTrades` | Jack Of All Trades *(Mercenary Mode)* |
 | `partnersInEscape` | Partners in Escape *(Alliance)* |
 | `alliance` | Alliance — stand-alone expansion |
 | `outbreak` | Outbreak — infection levels + Infection Deck |
+
+### Mercenary Mode (Premier)
+
+The three Mercenary scenarios above always use Mercenary Mode. It can also be
+switched on for any Premier Story or Outbreak scenario from the lobby.
+
+- Teams share Decorations/Levels. Free-for-all, 2v2 and 1v3 are selected
+  explicitly in the lobby (2v2/1v3 need four players).
+- Defeated Infected go to the Team's Combo Pile. A Team that fails to defeat an
+  Infected during a Round scores the pile (printed Decorations × cards, Combo
+  Bonus excluded from the multiplier) and returns it to the Mansion.
+- The table starts with a fixed 15-turn clock; Time Bonus cards add turns. The
+  Mercenary Mansion uses the rulebook modification (MA-018..MA-021 replace the
+  removed Story cards).
+- Mercenary scenarios use the rulebook p.10 character starting inventories.
+- Highest Decoration total wins when the clock or Mansion runs out; ties go to
+  the Team with the best individual Character Health. All Characters on a Team
+  at 0 Health eliminates that Team.
+
+The separate **Mercenaries** scenario is the RE5 expansion card set and does
+*not* use Mercenary Mode.
 
 ## Card sets
 
 | File | Contents |
 | --- | --- |
-| `game-core/src/data/cards.ts` | Premier Edition base + promos (65 defs, 14 characters) |
+| `game-core/src/data/cards.ts` | Premier Edition base + promos (75 defs, 20 characters) |
 | `game-core/src/data/nightmare.ts` | Nightmare expansion (50 defs, 10 characters) |
 | `game-core/src/data/alliance.ts` | Alliance expansion (96 defs, 10 characters) |
 | `game-core/src/data/outbreak.ts` | Outbreak expansion (52 defs, 13 characters) |

@@ -46,6 +46,8 @@ function zoneInstanceIds(state: GameState): string[] {
   ids.push(...(state.supply ?? []));
   // Custom item CIT-001 Storage Box: the shared face-down storage deck.
   ids.push(...(state.storage ?? []));
+  // Mercenary Mode: defeated Infected wait on the Team's Combo Pile.
+  for (const team of state.b4mMercenary?.teams ?? []) ids.push(...team.comboPile);
   return ids;
 }
 
@@ -119,11 +121,13 @@ describe('M5-T04 full-game bot soak', () => {
   test('every scenario plays a full game with conserved, sane, terminating state', () => {
     // Back For More Co-Op Chapters are not bot-ready until M5 (their card
     // abilities/round rules land later), so the full-game soak stays on the
-    // ten established scenarios. Their setup is covered by the B4M setup test.
+    // thirteen established scenarios (five Story, three Mercenary, the two
+    // Alliance scenarios, Outbreak, the RE5 Mercenaries set and Nightmare).
+    // Their setup is covered by the B4M setup test.
     const scenarioIds = SCENARIOS
       .map(s => s.id as ScenarioId)
       .filter(id => !B4M_SCENARIO_IDS.includes(id));
-    expect(scenarioIds).toHaveLength(10);
+    expect(scenarioIds).toHaveLength(13);
 
     let natural = 0;
     let total = 0;

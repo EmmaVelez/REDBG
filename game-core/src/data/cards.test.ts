@@ -15,9 +15,9 @@ const pile = (pileId: string): { pileId: string; cardIds: readonly string[] } =>
 };
 
 test('database size and uniqueness', () => {
-  expect(PREMIER_CARDS.length).toBe(71);
+  expect(PREMIER_CARDS.length).toBe(75);
   const ids = PREMIER_CARDS.map(c => c.id);
-  expect(new Set(ids).size).toBe(71);
+  expect(new Set(ids).size).toBe(75);
 });
 
 test('all ids follow the printed numbering scheme', () => {
@@ -29,7 +29,7 @@ test('all ids follow the printed numbering scheme', () => {
 test('every card has required base fields', () => {
   for (const card of PREMIER_CARDS) {
     expect(['premier', 'promo']).toContain(card.set);
-    expect(['character', 'weapon', 'ammunition', 'action', 'item', 'infected', 'token']).toContain(card.type);
+    expect(['character', 'weapon', 'ammunition', 'action', 'item', 'infected', 'token', 'event']).toContain(card.type);
     expect(card.copies).toBeGreaterThanOrEqual(1);
     expect(card.text).not.toBe('');
   }

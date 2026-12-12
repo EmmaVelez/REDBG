@@ -94,7 +94,14 @@ export const PREMIER_CARDS: ReadonlyArray<CardDef> = [
   { id: 'ma-017', name: 'Executioner', type: 'infected', set: 'premier', text: 'On defeat: choose a player; they skip their next turn.', copies: 1, hp: 30, attack: 25, decorations: 3, infectedEffects: [{ kind: 'skipNextTurnOfAPlayerOnDefeat' }] },
   // Tokens
   { id: 'ma-012', name: 'Rocket Launcher Case', type: 'token', set: 'premier', text: 'Gain the Rocket Launcher weapon. Trash this token.', copies: 1, tokenEffects: [{ kind: 'gainWeaponAndTrashToken', weaponCardId: 'we-008' }] },
-  { id: 'ma-013', name: 'Gatling Gun Case', type: 'token', set: 'premier', text: 'Gain the Gatling Gun weapon. Trash this token.', copies: 1, tokenEffects: [{ kind: 'gainWeaponAndTrashToken', weaponCardId: 'we-007' }] }
+  { id: 'ma-013', name: 'Gatling Gun Case', type: 'token', set: 'premier', text: 'Gain the Gatling Gun weapon. Trash this token.', copies: 1, tokenEffects: [{ kind: 'gainWeaponAndTrashToken', weaponCardId: 'we-007' }] },
+  // Mercenary Mode Bonus cards (Premier). These are Mansion-only Events: they
+  // resolve on reveal, are never dealt into the market, and only appear when a
+  // Mercenary Mode Mansion is built.
+  { id: 'ma-018', name: 'Time Bonus +1', type: 'event', set: 'premier', text: 'When this Bonus is Gained, Players gain 1 extra turn. Remove this card from the Game afterwards instead.', copies: 1, mansion: true },
+  { id: 'ma-019', name: 'Time Bonus +2', type: 'event', set: 'premier', text: 'When this Bonus is Gained, Players gain 2 extra turns. Remove this card from the Game afterwards instead.', copies: 1, mansion: true },
+  { id: 'ma-020', name: 'Time Bonus +3', type: 'event', set: 'premier', text: 'When this Bonus is Gained, Players gain 3 extra turns. Remove this card from the Game afterwards instead.', copies: 1, mansion: true },
+  { id: 'ma-021', name: 'Combo Bonus', type: 'event', set: 'premier', text: 'When this Bonus is Gained, add this card to your Team\'s Combo Pile instead. When you count the Decorations, you get +1 Decoration to each Infected in your Team\'s Combo Pile.', copies: 2, mansion: true }
 ];
 
 export const FIRST_TIMER_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
@@ -224,7 +231,137 @@ export const BATTLE_HARDENED_VETERAN_PILES: ReadonlyArray<{ pileId: string; card
   { pileId: 'sub', cardIds: ['we-003'] }
 ];
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+/**
+ * Premier Edition Mercenary Mode Resource Areas (Complete Scenario Booklet v2,
+ * Mercenary Mode). All three add Basic Resources plus the Bonus-card Mansion
+ * modifications. `pilesForScenario` returns these directly.
+ */
+const PREMIER_BASIC_RESOURCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  { pileId: 'am10', cardIds: ['am-001'] },
+  { pileId: 'am20', cardIds: ['am-002'] },
+  { pileId: 'am30', cardIds: ['am-003'] },
+  { pileId: 'hg', cardIds: ['we-009', 'we-010'] },
+  { pileId: 'kn', cardIds: ['we-004', 'we-005'] },
+  { pileId: 'herb', cardIds: ['it-001'] },
+];
+
+/** Special Forces: fast, aggressive Basic Resources + heavy weapons. */
+export const SPECIAL_FORCES_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'aim', cardIds: ['ac-002'] },
+  { pileId: 'item', cardIds: ['ac-009'] },
+  { pileId: 'unlock', cardIds: ['ac-011'] },
+  { pileId: 'ominous', cardIds: ['ac-010'] },
+  { pileId: 'reload', cardIds: ['ac-005'] },
+  { pileId: 'smt', cardIds: ['ac-003'] },
+  { pileId: 'umb', cardIds: ['ac-007'] },
+  { pileId: 'spray', cardIds: ['it-003'] },
+  { pileId: 'mg', cardIds: ['we-011', 'we-012'] },
+  { pileId: 'grn', cardIds: ['we-001'] },
+  { pileId: 'sh', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'six', cardIds: ['we-006'] },
+];
+
+/** Limited Movement: only one or two Actions per turn, so every card counts. */
+export const LIMITED_MOVEMENT_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'aim', cardIds: ['ac-002'] },
+  { pileId: 'item', cardIds: ['ac-009'] },
+  { pileId: 'foyer', cardIds: ['ac-001'] },
+  { pileId: 'unlock', cardIds: ['ac-011'] },
+  { pileId: 'ominous', cardIds: ['ac-010'] },
+  { pileId: 'smt', cardIds: ['ac-003'] },
+  { pileId: 'merc', cardIds: ['ac-006'] },
+  { pileId: 'mg', cardIds: ['we-011', 'we-012'] },
+  { pileId: 'rf', cardIds: ['we-015', 'we-016'] },
+  { pileId: 'grn', cardIds: ['we-001'] },
+  { pileId: 'sh', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'six', cardIds: ['we-006'] },
+];
+
+/** Jack Of All Trades: a little of everything, with Reload and The Merchant. */
+export const JACK_OF_ALL_TRADES_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'aim', cardIds: ['ac-002'] },
+  { pileId: 'escape', cardIds: ['ac-004'] },
+  { pileId: 'item', cardIds: ['ac-009'] },
+  { pileId: 'unlock', cardIds: ['ac-011'] },
+  { pileId: 'reload', cardIds: ['ac-005'] },
+  { pileId: 'smt', cardIds: ['ac-003'] },
+  { pileId: 'merc', cardIds: ['ac-006'] },
+  { pileId: 'mg', cardIds: ['we-011', 'we-012'] },
+  { pileId: 'rf', cardIds: ['we-015', 'we-016'] },
+  { pileId: 'grn', cardIds: ['we-001'] },
+  { pileId: 'sh', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'six', cardIds: ['we-006'] },
+];
+
+/**
+ * Mercenary Mode Mansion (Premier): the Story Mansion with the rulebook's
+ * removals (Tokens, Nemesis T-Type, Yellow Herbs, Uroboros Aheri, Hunters,
+ * El Gigante) replaced by the Bonus cards (MA-018..MA-021).
+ */
+export const PREMIER_MERCENARY_MANSION_DECK: ReadonlyArray<{ cardId: string; count: number }> = [
+  { cardId: 'ma-001', count: 3 },
+  { cardId: 'ma-002', count: 2 },
+  { cardId: 'ma-003', count: 2 },
+  { cardId: 'ma-004', count: 3 },
+  { cardId: 'ma-005', count: 3 },
+  { cardId: 'ma-006', count: 3 },
+  { cardId: 'ma-009', count: 2 },
+  { cardId: 'ma-011', count: 3 },
+  { cardId: 'ma-014', count: 3 },
+  { cardId: 'ma-015', count: 3 },
+  { cardId: 'ma-017', count: 1 },
+  { cardId: 'ma-018', count: 1 },
+  { cardId: 'ma-019', count: 1 },
+  { cardId: 'ma-020', count: 1 },
+  { cardId: 'ma-021', count: 2 },
+];
+
+/** Cards the Mercenary Mode Mansion modification removes (by card id). */
+export const PREMIER_MERCENARY_MANSION_REMOVALS: Readonly<Record<string, number>> = {
+  'ma-012': 1,
+  'ma-013': 1,
+  'ma-007': 1,
+  'it-002': 3,
+  'ma-010': 1,
+  'ma-008': 2,
+  'ma-016': 1,
+};
+
+/** Bonus cards the Mercenary Mode Mansion modification adds. */
+export const PREMIER_MERCENARY_MANSION_BONUS: ReadonlyArray<{ cardId: string; count: number }> = [
+  { cardId: 'ma-018', count: 1 },
+  { cardId: 'ma-019', count: 1 },
+  { cardId: 'ma-020', count: 1 },
+  { cardId: 'ma-021', count: 2 },
+];
+
+/**
+ * Apply the Premier Mercenary Mode Mansion modification to any Story Mode
+ * Mansion list: remove the rulebook's cards, then add the Bonus cards. It is
+ * idempotent, so a list that already used PREMIER_MERCENARY_MANSION_DECK is
+ * left untouched.
+ */
+export function mercenaryMansionFor(
+  mansion: ReadonlyArray<{ cardId: string; count: number }> | undefined,
+): ReadonlyArray<{ cardId: string; count: number }> {
+  if (mansion === undefined) return PREMIER_MERCENARY_MANSION_DECK;
+  const out: Array<{ cardId: string; count: number }> = [];
+  for (const entry of mansion) {
+    const remove = PREMIER_MERCENARY_MANSION_REMOVALS[entry.cardId] ?? 0;
+    const count = entry.count - remove;
+    if (count > 0) out.push({ cardId: entry.cardId, count });
+  }
+  const present = new Set(out.map(entry => entry.cardId));
+  for (const bonus of PREMIER_MERCENARY_MANSION_BONUS) {
+    if (!present.has(bonus.cardId)) out.push({ ...bonus });
+  }
+  return out;
+}
+
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   // Basic Resources (Alliance rulebook ch. V)
@@ -439,6 +576,8 @@ export interface ScenarioDef {
   readonly winInfectedCardId?: string;
   /** Back For More: the split-Mansion / Co-Op scenario definition. */
   readonly b4m?: B4mScenarioDef;
+  /** Premier Mercenary Mode scenario (teams, Combo Piles, 15 turns). */
+  readonly mercenary?: boolean;
 }
 
 
@@ -804,6 +943,30 @@ export const SCENARIOS = [
     description: 'A final surge of Infected — Deadly Aim, Merchant and Umbrella Corp with every major weapon.',
     piles: BATTLE_HARDENED_VETERAN_PILES,
   },
+  {
+    id: 'specialForces',
+    name: 'Special Forces (Mercenary)',
+    description: 'Premier Mercenary Mode — fast weapons and heavy firepower. Teams race the 15-turn clock for the highest Combo score.',
+    piles: SPECIAL_FORCES_PILES,
+    mansionCards: PREMIER_MERCENARY_MANSION_DECK,
+    mercenary: true,
+  },
+  {
+    id: 'limitedMovement',
+    name: 'Limited Movement (Mercenary)',
+    description: 'Premier Mercenary Mode — one or two Actions per turn, so make every card count. Teams race the 15-turn clock.',
+    piles: LIMITED_MOVEMENT_PILES,
+    mansionCards: PREMIER_MERCENARY_MANSION_DECK,
+    mercenary: true,
+  },
+  {
+    id: 'jackOfAllTrades',
+    name: 'Jack Of All Trades (Mercenary)',
+    description: 'Premier Mercenary Mode — a little of everything, with Reload and The Merchant. Teams race the 15-turn clock.',
+    piles: JACK_OF_ALL_TRADES_PILES,
+    mansionCards: PREMIER_MERCENARY_MANSION_DECK,
+    mercenary: true,
+  },
   ALLIANCE_SCENARIO_DEF,
   PARTNERS_IN_ESCAPE_SCENARIO_DEF,
   OUTBREAK_SCENARIO_DEF,
@@ -845,6 +1008,27 @@ export function isExpansionScenario(id: ScenarioId): boolean {
 /** Back For More scenarios play with the B4M card pool only. */
 export function isBackForMoreScenario(id: ScenarioId): boolean {
   return B4M_SCENARIO_IDS.includes(id);
+}
+
+/** True for the three Premier Mercenary Mode scenarios. */
+export function isMercenaryScenario(id: ScenarioId | string | undefined): boolean {
+  if (id === undefined) return false;
+  return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).mercenary === true);
+}
+
+/**
+ * Mercenary Mode may also be switched on for any Premier Story or Outbreak
+ * scenario (rulebook p.10). It is deliberately NOT offered for Back For More
+ * (which has its own Mercenary Mode) or for the other expansion scenarios.
+ */
+export function supportsMercenaryMode(id: ScenarioId): boolean {
+  if (isBackForMoreScenario(id) || isMercenaryScenario(id)) return false;
+  return id === 'firstTimer'
+    || id === 'classicHorror'
+    || id === 'spyGames'
+    || id === 'whaddyaBuyin'
+    || id === 'battleHardenedVeteran'
+    || id === 'outbreak';
 }
 
 /**

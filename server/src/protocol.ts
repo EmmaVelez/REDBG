@@ -1,4 +1,4 @@
-import type { Action, PlayerView, ScenarioId } from '@re/game-core';
+import type { Action, PlayerView, ScenarioId, MercenaryTeamMode } from '@re/game-core';
 import { isBackForMoreScenario } from '@re/game-core';
 
 /**
@@ -7,7 +7,9 @@ import { isBackForMoreScenario } from '@re/game-core';
  */
 function isKnownScenarioId(value: unknown): value is ScenarioId {
   return value === 'firstTimer' || value === 'classicHorror' || value === 'spyGames'
-    || value === 'whaddyaBuyin' || value === 'battleHardenedVeteran' || value === 'alliance'
+    || value === 'whaddyaBuyin' || value === 'battleHardenedVeteran'
+    || value === 'specialForces' || value === 'limitedMovement' || value === 'jackOfAllTrades'
+    || value === 'alliance'
     || value === 'partnersInEscape' || value === 'outbreak' || value === 'mercenaries'
     || value === 'nightmare'
     || (typeof value === 'string' && isBackForMoreScenario(value as ScenarioId));
@@ -72,6 +74,12 @@ export interface RoomSnapshot {
   readonly infectionMode: boolean;
   /** Custom Starting Inventories: character-specific 10-card inventories from RESchar.pdf. */
   readonly customStartingInventories: boolean;
+  /** Premier Mercenary Mode: teams, Combo Piles, 15-turn shared clock. */
+  readonly mercenaryMode?: boolean;
+  /** Mercenary team composition (4 players): free-for-all, 2v2 or 1v3. */
+  readonly mercenaryTeamMode?: MercenaryTeamMode;
+  /** Explicit team index per room seat (index = room seat). Empty = defaults. */
+  readonly mercenarySeatTeams?: readonly number[];
   /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
   readonly easyMode: boolean;
   /** Last Back For More campaign played (undefined for non-campaign scenarios). */
@@ -87,7 +95,7 @@ export interface RoomSnapshot {
 // ---------------------------------------------------------------------------
 
 export type ClientMessage =
-  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean; readonly customStartingInventories?: boolean }
+  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean; readonly customStartingInventories?: boolean; readonly mercenaryMode?: boolean; readonly mercenaryTeamMode?: MercenaryTeamMode; readonly mercenarySeatTeams?: readonly number[] }
   | { readonly kind: 'joinRoom'; readonly roomCode: string; readonly playerName: string }
   | { readonly kind: 'reconnect'; readonly token: string }
   | { readonly kind: 'leaveRoom' }
@@ -117,6 +125,12 @@ export type ClientMessage =
   | { readonly kind: 'setCeMode'; readonly ceMode: boolean }
   | { readonly kind: 'setInfectionMode'; readonly infectionMode: boolean }
   | { readonly kind: 'setCustomStartingInventories'; readonly customStartingInventories: boolean }
+  /** Host control: enable/disable Premier Mercenary Mode. */
+  | { readonly kind: 'setMercenaryMode'; readonly mercenaryMode: boolean }
+  /** Host control: choose Mercenary team composition (ffa / 2v2 / 1v3). */
+  | { readonly kind: 'setMercenaryTeamMode'; readonly mercenaryTeamMode: MercenaryTeamMode }
+  /** Host control: assign each room seat a Mercenary team index. */
+  | { readonly kind: 'setMercenarySeatTeams'; readonly mercenarySeatTeams: readonly number[] }
   /** Host control: Back For More Easy Mode (4 safe Rounds instead of 2). */
   | { readonly kind: 'setEasyMode'; readonly easyMode: boolean }
   /** B4M campaign: buy a Campaign Skill with this seat's banked points. */
@@ -215,7 +229,7 @@ export function validateMessage(value: unknown): DecodeResult {
 
   // Client kinds
   if (k === 'createRoom') {
-    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown; customStartingInventories?: unknown };
+    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown; customStartingInventories?: unknown; mercenaryMode?: unknown; mercenaryTeamMode?: unknown; mercenarySeatTeams?: unknown };
     if (typeof m.playerName !== 'string') {
       return { ok: false, error: 'createRoom requires a playerName string' };
     }
@@ -251,6 +265,15 @@ export function validateMessage(value: unknown): DecodeResult {
     }
     if (m.customStartingInventories !== undefined && typeof m.customStartingInventories !== 'boolean') {
       return { ok: false, error: 'createRoom requires a customStartingInventories boolean when present' };
+    }
+    if (m.mercenaryMode !== undefined && typeof m.mercenaryMode !== 'boolean') {
+      return { ok: false, error: 'createRoom requires a mercenaryMode boolean when present' };
+    }
+    if (m.mercenaryTeamMode !== undefined && m.mercenaryTeamMode !== 'ffa' && m.mercenaryTeamMode !== '2v2' && m.mercenaryTeamMode !== '1v3') {
+      return { ok: false, error: 'createRoom requires mercenaryTeamMode ffa, 2v2 or 1v3 when present' };
+    }
+    if (m.mercenarySeatTeams !== undefined && (!Array.isArray(m.mercenarySeatTeams) || m.mercenarySeatTeams.some(n => typeof n !== 'number' || !Number.isInteger(n) || n < 0))) {
+      return { ok: false, error: 'createRoom requires a mercenarySeatTeams non-negative integer array when present' };
     }
     return { ok: true, msg: value as WireMessage };
   }
@@ -328,6 +351,27 @@ export function validateMessage(value: unknown): DecodeResult {
     const m = value as { kind: string; customStartingInventories?: unknown };
     if (typeof m.customStartingInventories !== 'boolean') {
       return { ok: false, error: 'setCustomStartingInventories requires a customStartingInventories boolean' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setMercenaryMode') {
+    const m = value as { kind: string; mercenaryMode?: unknown };
+    if (typeof m.mercenaryMode !== 'boolean') {
+      return { ok: false, error: 'setMercenaryMode requires a mercenaryMode boolean' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setMercenaryTeamMode') {
+    const m = value as { kind: string; mercenaryTeamMode?: unknown };
+    if (m.mercenaryTeamMode !== 'ffa' && m.mercenaryTeamMode !== '2v2' && m.mercenaryTeamMode !== '1v3') {
+      return { ok: false, error: 'setMercenaryTeamMode requires ffa, 2v2 or 1v3' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setMercenarySeatTeams') {
+    const m = value as { kind: string; mercenarySeatTeams?: unknown };
+    if (!Array.isArray(m.mercenarySeatTeams) || m.mercenarySeatTeams.some(n => typeof n !== 'number' || !Number.isInteger(n) || n < 0)) {
+      return { ok: false, error: 'setMercenarySeatTeams requires a non-negative integer array' };
     }
     return { ok: true, msg: value as WireMessage };
   }

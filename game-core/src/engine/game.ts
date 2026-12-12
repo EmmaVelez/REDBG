@@ -11,14 +11,14 @@ import { b4mCampaignSkillCleanup } from './campaignSkills';
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { returnTrashedCardsToPiles } from './cards';
-import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION } from '../data/cards';
+import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
 import { scoreTotal, revealedLocations, muralCubes, researcherInvested, shedInvested, diningXp, storeroomInvestors, teaRoomInvested, teaRoomCubes, stuffedDeerInvested, taxidermyActionBonus, applySetupEffects } from './locations';
 import { sumBonuses, applyBonusPools } from './cards';
 import { helenaLowHpDrawAvailable } from './abilities';
-import { getCustomStartingInventory, usesMercenariesAmmoForCustomInventory } from '../data/customStartingInventories';
+import { getCustomStartingInventory, getPremierMercenaryStartingInventory, usesMercenariesAmmoForCustomInventory } from '../data/customStartingInventories';
 import { b4mBasicInfectedCount, b4mMutationPool } from '../data/backForMoreScenarios';
 import type { B4mScenarioDef } from '../data/backForMoreScenarios';
 import { b4mTurnStart, b4mTurnOrder } from './backForMore';
@@ -628,6 +628,10 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // face-down Infection Deck, turn-start/end-of-turn draws) WITHOUT the
   // Outbreak win condition — see GameSetup.infectionMode.
   const infectionMode = outbreakMode || setup.infectionMode === true;
+  // Premier Mercenary Mode (rulebook p.10). Back For More has its own Mercenary
+  // branch and must never be treated as Premier.
+  const premierMercenaryMode = b4m === undefined
+    && (setup.mercenaryMode === true || isMercenaryScenario(setup.scenario));
   // Characters are unique per game (user ruling): each seat gets its own
   // character card. Random picks draw from the remaining pool (no
   // replacement), and explicit picks consume their slot — a duplicate
@@ -740,9 +744,17 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
 
     // Starting deck: either custom character-specific inventory (from RESchar.pdf)
     // or the default rulebook starter (7x Ammo x10, 1x Handgun, 2x Combat Knife).
+    // Premier Mercenary Mode ALWAYS uses the p.10 inventories for the ten
+    // Premier Characters, regardless of the Custom Starting Inventories toggle.
+    const premierMercEntry = premierMercenaryMode
+      ? getPremierMercenaryStartingInventory(characterCardId)
+      : undefined;
     const useCustomInventory = setup.customStartingInventories === true;
-    const customEntry = useCustomInventory ? getCustomStartingInventory(characterCardId) : undefined;
-    const customUsesMercAmmo = useCustomInventory && usesMercenariesAmmoForCustomInventory(characterCardId);
+    const customEntry = premierMercEntry
+      ?? (useCustomInventory ? getCustomStartingInventory(characterCardId) : undefined);
+    const customUsesMercAmmo = premierMercEntry === undefined
+      && useCustomInventory
+      && usesMercenariesAmmoForCustomInventory(characterCardId);
 
     // Mercenaries Basic Resources: prefer the Mercenaries printings of the basic
     // three cards (am-005/we-049/we-050) so the opening deck matches the
@@ -756,8 +768,9 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     const deckCards: string[] = [];
     const deckId = (cardId: string, n: number): string => `${cardId}#s${i + 1}_${n}`;
 
-    if (useCustomInventory && customEntry) {
-      // Custom character-specific starting inventory from RESchar.pdf
+    if (customEntry) {
+      // Custom character-specific starting inventory from RESchar.pdf (or the
+      // Premier Mercenary p.10 table, which uses real Premier card ids).
       for (const { cardId, count } of customEntry.cards) {
         // For CH-044..CH-051, use Mercenaries ammo cards instead of standard
         let finalCardId = cardId;
@@ -992,7 +1005,11 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // INFECTION game mode consults this so it never doubles the Outbreak
   // scenario's own copies.
   const mansionCardIds = new Set<string>();
-  const flatMansion = mansionCards ?? b4m?.mansionList;
+  let flatMansion = mansionCards ?? b4m?.mansionList;
+  // Premier Mercenary Mode: replace the Story Mansion cards the rulebook
+  // removes with the Bonus cards (MA-018..MA-021). Also applies when the toggle
+  // is used on an arbitrary Story/Outbreak scenario.
+  if (premierMercenaryMode) flatMansion = mercenaryMansionFor(flatMansion);
   if (flatMansion !== undefined) {
     for (const mc of flatMansion) {
       const c = defsById.get(mc.cardId);
@@ -1037,9 +1054,16 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
       }
     }
   }
-  // Mercenary Mode (B4M p.24-25): teams, Combo Piles and the shared turn pool.
+  // Mercenary Mode (B4M p.24-25 / Premier p.10): teams, Combo Piles and the
+  // shared turn pool.
   if (b4m?.mode === 'mercenary') {
-    b4mMercenaryState = b4mMercenarySetup(setup.players.length);
+    b4mMercenaryState = b4mMercenarySetup(setup.players.length, { mode: 'b4m' });
+  } else if (premierMercenaryMode) {
+    b4mMercenaryState = b4mMercenarySetup(setup.players.length, {
+      mode: 'premier',
+      teamMode: setup.mercenaryTeamMode,
+      seatTeams: setup.mercenarySeatTeams,
+    });
   }
   // INFECTION game mode: the Outbreak mansion cards join ANY scenario's
   // Mansion deck. The '#inf' suffix keeps these instances distinct from

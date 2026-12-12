@@ -1704,6 +1704,9 @@ export interface B4mCountdownEntry {
   readonly returnCounters?: number;
 }
 
+/** Mercenary Mode team composition (Premier rulebook p.10 / B4M p.24). */
+export type MercenaryTeamMode = 'ffa' | '2v2' | '1v3';
+
 /** One Mercenary Mode team (B4M p.24-25). */
 export interface B4mMercenaryTeam {
   /** Seats on this team, in seat order. */
@@ -1718,8 +1721,10 @@ export interface B4mMercenaryTeam {
 
 /** Mercenary Mode tracker: teams, Combo Piles and the shared turn pool. */
 export interface B4mMercenaryState {
+  /** Which rulebook the mode follows: Back For More or Premier. */
+  readonly mode?: 'b4m' | 'premier';
   readonly teams: readonly B4mMercenaryTeam[];
-  /** Turns left in the shared pool (7 × Players, or 15 solo). */
+  /** Turns left in the shared pool (7 × Players B4M; 15 Premier). */
   readonly turnsRemaining: number;
   /** Turns the table started with (before Time Bonus cards). */
   readonly initialTurns: number;
@@ -2415,7 +2420,7 @@ export interface GameSetup {
     readonly partnerCharacterId?: string;
   }>;
   /** Scenario config (defaults to First Timer Story Mode). */
-  readonly scenario?: "firstTimer" | "outbreak";
+  readonly scenario?: string;
   /** Outbreak mode: infection levels, the Infection Deck and Infected
    *  Characters. Implied by scenario === 'outbreak'. */
   readonly outbreakMode?: boolean;
@@ -2457,6 +2462,15 @@ export interface GameSetup {
    *  Mercenaries ammo cards are used. Characters without a custom entry
    *  fall back to the default inventory. */
   readonly customStartingInventories?: boolean;
+  /** Premier Mercenary Mode: teams, Combo Piles, a 15-turn shared clock and
+   *  the Mercenary Mansion modification. Enabled automatically by the three
+   *  Mercenary scenarios; also usable as a toggle on any Story/Outbreak game. */
+  readonly mercenaryMode?: boolean;
+  /** Mercenary Mode team composition. Ignored unless `mercenaryMode` is on. */
+  readonly mercenaryTeamMode?: MercenaryTeamMode;
+  /** Explicit team index per setup seat (index = 0-based seat). Chosen in the
+   *  lobby; when omitted, teams are derived from `mercenaryTeamMode`. */
+  readonly mercenarySeatTeams?: ReadonlyArray<number>;
   /** Back For More: the campaign chapter scenario id ('b4m-jake-1', …).
    *  Enables the Co-Op campaign rules (split Mansion, Countdown, Locations,
    *  mandatory Explore, shared defeat/win). */

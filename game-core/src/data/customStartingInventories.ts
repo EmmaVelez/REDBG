@@ -101,3 +101,27 @@ export function usesMercenariesAmmoForCustomInventory(characterId: string): bool
   const entry = getCustomStartingInventory(characterId);
   return entry?.useMercenariesAmmo === true;
 }
+
+/**
+ * Premier Edition Mercenary Mode Custom Starting Inventories (rulebook p.10).
+ *
+ * Unlike the RESchar.pdf table above, this uses the real Premier printings
+ * (am-001/am-002, we-009, ac-011, …). Mercenary games always use this table for
+ * the ten Premier Characters; other Characters fall back to the normal starter.
+ */
+export const PREMIER_MERCENARY_STARTING_INVENTORIES: ReadonlyArray<CustomStartingInventoryEntry> = [
+  { characterId: 'ch-001', cards: [{ cardId: 'am-001', count: 7 }, { cardId: 'we-009', count: 2 }, { cardId: 'ac-011', count: 1 }] },
+  { characterId: 'ch-002', cards: [{ cardId: 'am-001', count: 7 }, { cardId: 'we-009', count: 2 }, { cardId: 'ac-005', count: 1 }] },
+  { characterId: 'ch-003', cards: [{ cardId: 'am-001', count: 6 }, { cardId: 'am-002', count: 2 }, { cardId: 'we-011', count: 2 }] },
+  { characterId: 'ch-004', cards: [{ cardId: 'am-001', count: 7 }, { cardId: 'ac-002', count: 1 }, { cardId: 'we-015', count: 2 }] },
+  { characterId: 'ch-005', cards: [{ cardId: 'am-001', count: 6 }, { cardId: 'ac-002', count: 1 }, { cardId: 'we-009', count: 2 }, { cardId: 'ac-005', count: 1 }] },
+  { characterId: 'ch-006', cards: [{ cardId: 'am-001', count: 7 }, { cardId: 'ac-011', count: 2 }, { cardId: 'we-009', count: 1 }] },
+  { characterId: 'ch-007', cards: [{ cardId: 'am-001', count: 6 }, { cardId: 'we-004', count: 4 }] },
+  { characterId: 'ch-008', cards: [{ cardId: 'am-001', count: 7 }, { cardId: 'we-013', count: 1 }, { cardId: 'we-003', count: 2 }] },
+  { characterId: 'ch-009', cards: [{ cardId: 'am-001', count: 7 }, { cardId: 'we-001', count: 2 }, { cardId: 'we-009', count: 1 }] },
+  { characterId: 'ch-010', cards: [{ cardId: 'am-001', count: 7 }, { cardId: 'it-003', count: 1 }, { cardId: 'it-001', count: 1 }, { cardId: 'ac-003', count: 1 }] },
+];
+
+export function getPremierMercenaryStartingInventory(characterId: string): CustomStartingInventoryEntry | undefined {
+  return PREMIER_MERCENARY_STARTING_INVENTORIES.find(entry => entry.characterId === characterId);
+}

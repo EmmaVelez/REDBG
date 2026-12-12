@@ -196,6 +196,9 @@ describe('createRoomStore', () => {
       ceMode: false,
       infectionMode: false,
       customStartingInventories: false,
+      mercenaryMode: false,
+      mercenaryTeamMode: 'ffa',
+      mercenarySeatTeams: [],
       easyMode: false,
       campaignSkills: {},
       campaignPoints: {},
@@ -229,6 +232,23 @@ describe('createRoomStore', () => {
     expect(() => store.setMercenariesBasicResources(room.roomCode, 'stranger', true)).toThrow('not the host');
     store.startGame(room.roomCode, 'c1');
     expect(() => store.setMercenariesBasicResources(room.roomCode, 'c1', true)).toThrow('game already started');
+  });
+
+  it('mercenary settings record mode, team composition and seat teams', () => {
+    const store = createRoomStore(() => 0.3);
+    const room = store.createRoom('c1', 'Host', 'specialForces');
+    expect(room.mercenaryMode).toBe(false); // scenario auto-enables at setup
+    expect(store.toSnapshot(room).mercenaryTeamMode).toBe('ffa');
+
+    expect(store.setMercenaryMode(room.roomCode, 'c1', true).mercenaryMode).toBe(true);
+    expect(store.setMercenaryTeamMode(room.roomCode, 'c1', '2v2').mercenaryTeamMode).toBe('2v2');
+    const assigned = store.setMercenarySeatTeams(room.roomCode, 'c1', [0, 0, 1, 1]);
+    expect(assigned.mercenarySeatTeams).toEqual([0, 0, 1, 1]);
+    expect(store.toSnapshot(assigned).mercenarySeatTeams).toEqual([0, 0, 1, 1]);
+
+    expect(() => store.setMercenaryMode(room.roomCode, 'stranger', false)).toThrow('not the host');
+    store.startGame(room.roomCode, 'c1');
+    expect(() => store.setMercenaryMode(room.roomCode, 'c1', false)).toThrow('game already started');
   });
 
   it('setUsherMode records the flag; guarded to host + lobby', () => {

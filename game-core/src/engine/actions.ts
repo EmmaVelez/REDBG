@@ -6476,8 +6476,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
         }
         if (oscarTrample) out = trashHighestDamageUsedWeapons(out, weapons);
-        // MA-098 Combo Bonus joins the Team's Combo Pile on reveal.
+        // MA-098 / MA-021 Combo Bonus joins the Team's Combo Pile on reveal.
         if (mercFx.comboIds.length > 0) out = b4mMercenaryAddToCombo(out, seat, mercFx.comboIds);
+        // Premier Time Bonus: "Players gain N extra turns" automatically.
+        if (mercFx.turnsAdded > 0) out = b4mMercenaryAddTurns(out, mercFx.turnsAdded);
         // One-shot prompt answers (Co-Op allocation / MA-037CM weapon choice)
         // are consumed by this resolved Explore — clear them so they do not
         // leak into the next one. A re-parked Explore keeps them.
@@ -7610,12 +7612,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         };
       }
 
-      // Back For More Mercenary Mode: Combo Bonus / Time Bonus Events resolve
-      // on reveal (+1 Explore; the Time Bonus also offers extra turns and is
-      // removed). Combo Bonus joins the Team's Combo Pile.
+      // Back For More / Premier Mercenary Mode: Combo Bonus / Time Bonus Events
+      // resolve on reveal. B4M versions also grant +1 Explore; the Premier
+      // versions do not. Combo Bonuses join the Team's Combo Pile; Time
+      // Bonuses are removed (B4M prompts for optional turns, Premier adds them
+      // automatically).
       if (state.b4mMercenary !== undefined && revealedDef?.type === 'event') {
         const mercFx = b4mMercenaryRevealFx(state, seat, [revealedInstanceId]);
-        if (mercFx.extraExplores > 0) {
+        if (mercFx.extraExplores > 0 || mercFx.turnsAdded > 0 || mercFx.comboIds.length > 0) {
           let s: GameState = {
             ...state,
             ...nextBase,
@@ -7626,6 +7630,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             prompts: [...reactivePrompts, ...mercFx.prompts],
           };
           if (mercFx.comboIds.length > 0) s = b4mMercenaryAddToCombo(s, seat, mercFx.comboIds);
+          if (mercFx.turnsAdded > 0) s = b4mMercenaryAddTurns(s, mercFx.turnsAdded);
           return s;
         }
       }

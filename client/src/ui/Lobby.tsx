@@ -2,8 +2,8 @@ import type { JSX } from 'react';
 import { useState } from 'react';
 import { useGameStore } from '../store';
 import type { RoomSnapshot, PlayerInfo } from '@re/server';
-import type { ScenarioId } from '@re/game-core';
-import { SCENARIOS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS, BACK_FOR_MORE_CAMPAIGN_SKILLS, isBackForMoreScenario, b4mCampaignName, b4mCampaignOfScenario, b4mChapterOfScenario, b4mScenarioForChapter } from '@re/game-core';
+import type { ScenarioId, MercenaryTeamMode } from '@re/game-core';
+import { SCENARIOS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS, BACK_FOR_MORE_CAMPAIGN_SKILLS, isBackForMoreScenario, isMercenaryScenario, supportsMercenaryMode, b4mCampaignName, b4mCampaignOfScenario, b4mChapterOfScenario, b4mScenarioForChapter } from '@re/game-core';
 import type { CardDef } from '@re/game-core';
 
 /**
@@ -34,7 +34,7 @@ export interface LobbyProps {
   readonly room: RoomSnapshot | null;
   readonly clientId: string | null;
   readonly status: string;
-  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
+  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, mercenaryMode?: boolean, mercenaryTeamMode?: MercenaryTeamMode) => void;
   readonly onJoinRoom: (roomCode: string, name: string) => void;
   readonly onSelectSeat: (seat: number) => void;
   readonly onAddBot: (seat: number | undefined) => void;
@@ -50,13 +50,16 @@ export interface LobbyProps {
   readonly onSetCeMode: (ceMode: boolean) => void;
   readonly onSetInfectionMode: (infectionMode: boolean) => void;
   readonly onSetCustomStartingInventories: (customStartingInventories: boolean) => void;
+  readonly onSetMercenaryMode?: (mercenaryMode: boolean) => void;
+  readonly onSetMercenaryTeamMode?: (mercenaryTeamMode: MercenaryTeamMode) => void;
+  readonly onSetMercenarySeatTeams?: (mercenarySeatTeams: readonly number[]) => void;
   readonly onSetEasyMode: (easyMode: boolean) => void;
   readonly onSetCharacterSelection: (mainCharacterId?: string, partnerCharacterId?: string) => void;
   readonly onBuyCampaignSkill: (cardId: string) => void;
   readonly onSetCampaignPoints: (points: Readonly<Record<number, number>>) => void;
   readonly onResetCampaign: () => void;
   readonly onStart: () => void;
-  readonly onStartHotseat: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, easyMode: boolean) => void;
+  readonly onStartHotseat: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, easyMode: boolean, mercenaryMode?: boolean, mercenaryTeamMode?: MercenaryTeamMode, mercenarySeatTeams?: readonly number[]) => void;
   /** Number of non-bot players currently seated in the room. */
   readonly totalPlayers?: number;
   /** List of all active room snapshots for lobby overview. */
@@ -64,6 +67,16 @@ export interface LobbyProps {
 }
 
 const DEFAULT_NAMES = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
+
+/** Default team index per seat for a Mercenary team composition. */
+function defaultSeatTeams(count: number, mode: MercenaryTeamMode): number[] {
+  if (mode === '2v2') return Array.from({ length: count }, (_, i) => (i < 2 ? 0 : 1));
+  if (mode === '1v3') return Array.from({ length: count }, (_, i) => (i === 0 ? 0 : 1));
+  return Array.from({ length: count }, (_, i) => i);
+}
+
+/** Team labels for the lobby pickers. */
+const TEAM_LABELS = ['Team A', 'Team B', 'Team C', 'Team D'];
 
 /**
  * Back For More Campaign Skills shop (B4M p.31-32). Points are banked between
@@ -433,7 +446,7 @@ function CustomCardsPicker(props: {
 }
 
 function PassAndPlay(props: {
-  readonly onStart: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, easyMode: boolean) => void;
+  readonly onStart: (names: readonly string[], scenario: ScenarioId, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, easyMode: boolean, mercenaryMode?: boolean, mercenaryTeamMode?: MercenaryTeamMode, mercenarySeatTeams?: readonly number[]) => void;
 }): JSX.Element {
   const campaign = useGameStore(s => s.campaign);
   // Return to the lobby between Chapters with the same players and options.
@@ -457,6 +470,9 @@ function PassAndPlay(props: {
   const [ceMode, setCeMode] = useState(last?.opts.ceMode ?? false);
   const [infectionMode, setInfectionMode] = useState(last?.opts.infectionMode ?? false);
   const [customStartingInventories, setCustomStartingInventories] = useState(last?.opts.customStartingInventories ?? false);
+  const [mercenaryMode, setMercenaryMode] = useState(last?.opts.mercenaryMode ?? false);
+  const [mercenaryTeamMode, setMercenaryTeamMode] = useState<MercenaryTeamMode>(last?.opts.mercenaryTeamMode ?? 'ffa');
+  const [mercenarySeatTeams, setMercenarySeatTeams] = useState<readonly number[]>(last?.opts.mercenarySeatTeams ?? []);
   const [easyMode, setEasyMode] = useState(last?.opts.easyMode ?? false);
 
   const changeScenario = (next: ScenarioId): void => {
@@ -474,6 +490,17 @@ function PassAndPlay(props: {
   };
   const effective = names.slice(0, count).map((n, i) => (n.trim() === '' ? (DEFAULT_NAMES[i] ?? `Player ${i + 1}`) : n.trim()));
   const ready = effective.length >= 2 && effective.every(n => n !== '');
+  const mercenaryAvailable = supportsMercenaryMode(scenario) || isMercenaryScenario(scenario);
+  const mercenaryOn = isMercenaryScenario(scenario) || mercenaryMode;
+  const defaultTeams = defaultSeatTeams(count, mercenaryTeamMode);
+  const effectiveSeatTeams = mercenaryTeamMode === 'ffa'
+    ? []
+    : Array.from({ length: count }, (_, seat) => mercenarySeatTeams[seat] ?? defaultTeams[seat] ?? 0);
+  const setSeatTeam = (seat: number, team: number): void => {
+    const next = Array.from({ length: count }, (_, i) => effectiveSeatTeams[i] ?? defaultTeams[i] ?? 0);
+    next[seat] = team;
+    setMercenarySeatTeams(next);
+  };
 
   // Check if any selected custom cards are attachment events
   const hasAttachmentCards = customCards.some(id => {
@@ -594,6 +621,57 @@ function PassAndPlay(props: {
         </label>
       )}
       </details>
+      {mercenaryAvailable && (
+        <label style={{ display: 'flex', alignItems: 'center', marginTop: '8px' }}>
+          <input
+            type="checkbox"
+            checked={mercenaryOn}
+            disabled={isMercenaryScenario(scenario)}
+            onChange={e => setMercenaryMode(e.target.checked)}
+            data-testid="hotseat-mercenary-mode-toggle"
+            title="Premier Mercenary Mode: Teams share Decorations/Levels, defeated Infected form Combo Piles, and the table races a fixed 15-turn clock. The three Mercenary scenarios always use this mode."
+          />
+          <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Mercenary Mode (Premier)</span>
+        </label>
+      )}
+      {mercenaryOn && (
+        <div className="mercenary-teams" style={{ marginTop: '8px' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>Teams:</span>
+            <select
+              value={mercenaryTeamMode}
+              onChange={e => {
+                const mode = e.target.value as MercenaryTeamMode;
+                setMercenaryTeamMode(mode);
+                setMercenarySeatTeams(defaultSeatTeams(count, mode));
+              }}
+              data-testid="hotseat-mercenary-team-mode"
+            >
+              <option value="ffa">Free-for-all</option>
+              <option value="2v2">2 vs 2 (4 players)</option>
+              <option value="1v3">1 vs 3 (4 players)</option>
+            </select>
+          </label>
+          {mercenaryTeamMode !== 'ffa' && count === 4 && (
+            <div style={{ marginTop: '6px' }}>
+              {effective.map((name, seat) => (
+                <label key={seat} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.9em' }}>
+                  <span style={{ minWidth: '7em' }}>{name}</span>
+                  <select
+                    value={effectiveSeatTeams[seat] ?? 0}
+                    onChange={e => setSeatTeam(seat, Number(e.target.value))}
+                    data-testid={`hotseat-mercenary-team-seat-${seat}`}
+                  >
+                    <option value={0}>{TEAM_LABELS[0]}</option>
+                    <option value={1}>{TEAM_LABELS[1]}</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="lobby-hint-small">2v2 and 1v3 need four players; otherwise every player is their own Team.</p>
+        </div>
+      )}
       <CustomCardsPicker selected={customCards} onChange={setCustomCards} />
       {(hasAttachmentCards || ceMode) && (
         <div className="mansion-attachment-mode" style={{ marginTop: '8px' }}>
@@ -638,7 +716,7 @@ function PassAndPlay(props: {
         type="button"
         className="btn-primary"
         disabled={!ready}
-        onClick={() => props.onStart(effective, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode)}
+        onClick={() => props.onStart(effective, scenario, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, easyMode, mercenaryOn, mercenaryTeamMode, effectiveSeatTeams)}
       >
         Start pass &amp; play
       </button>
@@ -677,6 +755,9 @@ export function Lobby({
   onSetCeMode,
   onSetInfectionMode,
   onSetCustomStartingInventories,
+  onSetMercenaryMode,
+  onSetMercenaryTeamMode,
+  onSetMercenarySeatTeams,
   onSetEasyMode,
   onSetCharacterSelection,
   onBuyCampaignSkill,
@@ -688,6 +769,19 @@ export function Lobby({
   const me: PlayerInfo | undefined = room?.players.find(p => p.clientId === clientId);
   const isHost = me?.seat === 0;
   const scenarioName = room ? (SCENARIOS.find(s => s.id === room.scenario)?.name ?? room.scenario) : '';
+  const mercenaryAvailable = room !== null && (supportsMercenaryMode(room.scenario) || isMercenaryScenario(room.scenario));
+  const mercenaryOn = room !== null && (room.mercenaryMode || isMercenaryScenario(room.scenario));
+  const mercenaryDefaultTeams = defaultSeatTeams(room?.maxSeats ?? 4, room?.mercenaryTeamMode ?? 'ffa');
+  const seatedPlayers = room === null
+    ? []
+    : room.players.filter(p => p.seat >= 0).sort((a, b) => a.seat - b.seat);
+  const seatTeam = (seat: number): number => room?.mercenarySeatTeams?.[seat] ?? mercenaryDefaultTeams[seat] ?? 0;
+  const setRoomSeatTeam = (seat: number, team: number): void => {
+    if (room === null) return;
+    const next = Array.from({ length: room.maxSeats }, (_, i) => seatTeam(i));
+    next[seat] = team;
+    onSetMercenarySeatTeams?.(next);
+  };
 
   return (
     <div className="lobby">
@@ -855,6 +949,59 @@ export function Lobby({
                   {' '}Custom Starting Inventories
                 </label>
               </div>
+              {mercenaryAvailable && (
+                <div className="lobby-partner-toggle">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={mercenaryOn}
+                      disabled={isMercenaryScenario(room.scenario)}
+                      onChange={e => onSetMercenaryMode?.(e.target.checked)}
+                      data-testid="mercenary-mode-toggle"
+                      title="Premier Mercenary Mode: Teams share Decorations/Levels, defeated Infected form Combo Piles, and the table races a fixed 15-turn clock. The three Mercenary scenarios always use this mode."
+                    />
+                    {' '}Mercenary Mode (Premier)
+                  </label>
+                </div>
+              )}
+              {mercenaryOn && (
+                <div className="mercenary-teams" style={{ marginTop: '8px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span>Mercenary teams:</span>
+                    <select
+                      value={room.mercenaryTeamMode ?? 'ffa'}
+                      onChange={e => {
+                        const mode = e.target.value as MercenaryTeamMode;
+                        onSetMercenaryTeamMode?.(mode);
+                        onSetMercenarySeatTeams?.(defaultSeatTeams(room.maxSeats, mode));
+                      }}
+                      data-testid="mercenary-team-mode"
+                    >
+                      <option value="ffa">Free-for-all</option>
+                      <option value="2v2">2 vs 2 (4 players)</option>
+                      <option value="1v3">1 vs 3 (4 players)</option>
+                    </select>
+                  </label>
+                  {room.mercenaryTeamMode !== undefined && room.mercenaryTeamMode !== 'ffa' && (
+                    <div style={{ marginTop: '6px' }}>
+                      {seatedPlayers.map(p => (
+                        <label key={p.seat} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.9em' }}>
+                          <span style={{ minWidth: '7em' }}>{p.name}</span>
+                          <select
+                            value={seatTeam(p.seat)}
+                            onChange={e => setRoomSeatTeam(p.seat, Number(e.target.value))}
+                            data-testid={`mercenary-team-seat-${p.seat}`}
+                          >
+                            <option value={0}>{TEAM_LABELS[0]}</option>
+                            <option value={1}>{TEAM_LABELS[1]}</option>
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <p className="lobby-hint-small">2v2 and 1v3 need four players; otherwise every player is their own Team.</p>
+                </div>
+              )}
               </details>
               <CustomCardsPicker selected={room.customCards} onChange={onSetCustomCards} />
               {(room.ceMode || room.customCards.some(id => {
@@ -1016,7 +1163,7 @@ function LobbyOverview(props: {
 }
 
 function RoomEntry(props: {
-  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean) => void;
+  readonly onCreateRoom: (name: string, scenario: ScenarioId, partnerMode: boolean, mainCharacterId: string | undefined, partnerCharacterId: string | undefined, skillSystem: boolean, customCards: readonly string[], mansionAttachmentMode: 1 | 2, mercenariesBasicResources: boolean, usherMode: boolean, clockMode: boolean, ceMode: boolean, infectionMode: boolean, customStartingInventories: boolean, mercenaryMode?: boolean, mercenaryTeamMode?: MercenaryTeamMode) => void;
   readonly onJoinRoom: (code: string, name: string) => void;
 }): JSX.Element {
   const [scenario, setScenario] = useState<ScenarioId>('firstTimer');
@@ -1030,13 +1177,15 @@ function RoomEntry(props: {
   const [ceMode, setCeMode] = useState(false);
   const [infectionMode, setInfectionMode] = useState(false);
   const [customStartingInventories, setCustomStartingInventories] = useState(false);
+  const [mercenaryMode, setMercenaryMode] = useState(false);
+  const [mercenaryTeamMode, setMercenaryTeamMode] = useState<MercenaryTeamMode>('ffa');
   const [mainChar, setMainChar] = useState<string>('');
   const [partnerChar, setPartnerChar] = useState<string>('');
   function handleCreate(e: React.FormEvent<HTMLFormElement>): void {
     e.preventDefault();
     const name = new FormData(e.currentTarget).get('name');
     if (typeof name === 'string' && name.trim() !== '') {
-      props.onCreateRoom(name.trim(), scenario, partnerMode, undefined, undefined, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories);
+      props.onCreateRoom(name.trim(), scenario, partnerMode, undefined, undefined, skillSystem, customCards, mansionAttachmentMode, mercenariesBasicResources, usherMode, clockMode, ceMode, infectionMode, customStartingInventories, isMercenaryScenario(scenario) || mercenaryMode, mercenaryTeamMode);
     }
   }
   function handleJoin(e: React.FormEvent<HTMLFormElement>): void {
@@ -1137,6 +1286,33 @@ function RoomEntry(props: {
           />
           <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Custom Starting Inventories</span>
         </label>
+        {(supportsMercenaryMode(scenario) || isMercenaryScenario(scenario)) && (
+          <label style={{ display: 'flex', alignItems: 'center', marginTop: '8px' }}>
+            <input
+              type="checkbox"
+              checked={isMercenaryScenario(scenario) || mercenaryMode}
+              disabled={isMercenaryScenario(scenario)}
+              onChange={e => setMercenaryMode(e.target.checked)}
+              data-testid="create-mercenary-mode-toggle"
+              title="Premier Mercenary Mode: Teams share Decorations/Levels, defeated Infected form Combo Piles, and the table races a fixed 15-turn clock."
+            />
+            <span style={{ marginLeft: '6px', fontSize: '0.9em' }}>Mercenary Mode (Premier)</span>
+          </label>
+        )}
+        {(isMercenaryScenario(scenario) || mercenaryMode) && (
+          <label style={{ display: 'flex', alignItems: 'center', marginTop: '8px', gap: '8px' }}>
+            <span style={{ fontSize: '0.9em' }}>Mercenary teams:</span>
+            <select
+              value={mercenaryTeamMode}
+              onChange={e => setMercenaryTeamMode(e.target.value as MercenaryTeamMode)}
+              data-testid="create-mercenary-team-mode"
+            >
+              <option value="ffa">Free-for-all</option>
+              <option value="2v2">2 vs 2 (4 players)</option>
+              <option value="1v3">1 vs 3 (4 players)</option>
+            </select>
+          </label>
+        )}
         </details>
         <CustomCardsPicker selected={customCards} onChange={setCustomCards} />
         {(ceMode || customCards.some(id => {

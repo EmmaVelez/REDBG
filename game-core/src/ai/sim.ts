@@ -83,6 +83,7 @@ export function playBotGame(config: SimConfig): SimResult {
   }));
 
   const setupConfig: GameSetup = {
+    scenario,
     seed: config.seed,
     players,
     outbreakMode: config.outbreakMode ?? scenario === 'outbreak',

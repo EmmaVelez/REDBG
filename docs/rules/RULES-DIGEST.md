@@ -118,8 +118,10 @@ Each turn you get: **1 Action, 1 Buy, 1 Explore**.
 - Gatling Gun Majini: +5 dmg per full increment of 10 total Ammo (60 ammo → +30).
 
 ## Out of scope for v1
-Mercenary Mode (combos, turns, teams), Versus Mode (PvP, no mansion), difficulty variants,
-custom scenarios/inventories, Nightmare/Mercenaries expansions.
+Versus Mode (PvP, no mansion), difficulty variants, custom scenarios.
+Mercenary Mode is implemented for Premier Story/Outbreak scenarios (three
+dedicated scenarios plus a lobby toggle) and for Back For More Chapters; see
+`README.md` and `HANDOFF.md`.
 Engine must keep modes addable (setup config, win-condition strategy) but Story Mode only.
 Alliance expansion (Set 2): fully specced in `ALLIANCE-ENGINE-SPEC.md` — Partner
 Modification mode (second character, attach-to-partner, leader choice) + 51 cards

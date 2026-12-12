@@ -9,11 +9,18 @@ describe('protocol round trips', () => {
     { name: 'createRoom spyGames', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'spyGames', partnerMode: false } },
     { name: 'createRoom whaddyaBuyin', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'whaddyaBuyin', partnerMode: false } },
     { name: 'createRoom battleHardenedVeteran', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'battleHardenedVeteran', partnerMode: false } },
+    { name: 'createRoom specialForces', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'specialForces', partnerMode: false } },
+    { name: 'createRoom limitedMovement', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'limitedMovement', partnerMode: false, mercenaryMode: true, mercenaryTeamMode: '2v2', mercenarySeatTeams: [0, 0, 1, 1] } },
+    { name: 'createRoom jackOfAllTrades', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'jackOfAllTrades', partnerMode: false } },
     { name: 'createRoom alliance', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'alliance', partnerMode: false } },
     { name: 'setScenario', msg: { kind: 'setScenario', scenario: 'classicHorror' } },
     { name: 'setScenario whaddyaBuyin', msg: { kind: 'setScenario', scenario: 'whaddyaBuyin' } },
     { name: 'setScenario battleHardenedVeteran', msg: { kind: 'setScenario', scenario: 'battleHardenedVeteran' } },
+    { name: 'setScenario specialForces', msg: { kind: 'setScenario', scenario: 'specialForces' } },
     { name: 'setScenario alliance', msg: { kind: 'setScenario', scenario: 'alliance' } },
+    { name: 'setMercenaryMode', msg: { kind: 'setMercenaryMode', mercenaryMode: true } },
+    { name: 'setMercenaryTeamMode', msg: { kind: 'setMercenaryTeamMode', mercenaryTeamMode: '1v3' } },
+    { name: 'setMercenarySeatTeams', msg: { kind: 'setMercenarySeatTeams', mercenarySeatTeams: [0, 1, 1, 1] } },
     { name: 'setPartnerMode', msg: { kind: 'setPartnerMode', partnerMode: true } },
     { name: 'createRoom with custom cards', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'firstTimer', partnerMode: false, skillSystem: true, customCards: ['mx-001'] } },
     { name: 'setCustomCards', msg: { kind: 'setCustomCards', customCards: ['mx-001'] } },
@@ -161,6 +168,27 @@ describe('protocol validation', () => {
     expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, usherMode: true }).ok).toBe(true);
     expect(validateMessage({ kind: 'setUsherMode', usherMode: 1 }).ok).toBe(false);
     expect(validateMessage({ kind: 'setUsherMode', usherMode: false }).ok).toBe(true);
+  });
+
+  it('validates mercenary settings', () => {
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'specialForces', partnerMode: false }).ok).toBe(true);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'notAScenario', partnerMode: false }).ok).toBe(false);
+    expect(validateMessage({ kind: 'setScenario', scenario: 'limitedMovement' }).ok).toBe(true);
+    expect(validateMessage({ kind: 'setScenario', scenario: 'jackOfAllTrades' }).ok).toBe(true);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, mercenaryMode: 'yes' }).ok).toBe(false);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, mercenaryMode: true }).ok).toBe(true);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, mercenaryTeamMode: '3v1' }).ok).toBe(false);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, mercenaryTeamMode: '2v2' }).ok).toBe(true);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, mercenarySeatTeams: [0, -1] }).ok).toBe(false);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'firstTimer', partnerMode: false, mercenarySeatTeams: [0, 0, 1, 1] }).ok).toBe(true);
+    expect(validateMessage({ kind: 'setMercenaryMode', mercenaryMode: 1 }).ok).toBe(false);
+    expect(validateMessage({ kind: 'setMercenaryMode', mercenaryMode: false }).ok).toBe(true);
+    expect(validateMessage({ kind: 'setMercenaryTeamMode', mercenaryTeamMode: 'ffa' }).ok).toBe(true);
+    expect(validateMessage({ kind: 'setMercenaryTeamMode', mercenaryTeamMode: '2v2' }).ok).toBe(true);
+    expect(validateMessage({ kind: 'setMercenaryTeamMode', mercenaryTeamMode: '1v3' }).ok).toBe(true);
+    expect(validateMessage({ kind: 'setMercenaryTeamMode', mercenaryTeamMode: 'free-for-all' }).ok).toBe(false);
+    expect(validateMessage({ kind: 'setMercenarySeatTeams', mercenarySeatTeams: 'nope' }).ok).toBe(false);
+    expect(validateMessage({ kind: 'setMercenarySeatTeams', mercenarySeatTeams: [0, 1, 2, 3] }).ok).toBe(true);
   });
 
   it('validates clockMode as a boolean', () => {

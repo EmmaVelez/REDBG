@@ -1684,6 +1684,70 @@ describe('Lobby (T08)', () => {
     expect(html).toContain('Spy Games');
   });
 
+  it('shows Premier Mercenary controls and explicit seat teams in the lobby', () => {
+    const room = {
+      roomCode: 'ABCDEF',
+      phase: 'lobby' as const,
+      maxSeats: 4,
+      scenario: 'specialForces' as const,
+      players: [
+        { clientId: 'c1', name: 'Me', seat: 0, isBot: false, connected: true },
+        { clientId: 'c2', name: 'Ada', seat: 1, isBot: false, connected: true },
+        { clientId: 'c3', name: 'Leon', seat: 2, isBot: false, connected: true },
+        { clientId: 'c4', name: 'Jill', seat: 3, isBot: false, connected: true },
+      ],
+      partnerMode: false,
+      skillSystem: false,
+      customCards: [] as string[],
+      mansionAttachmentMode: 1 as const,
+      mercenariesBasicResources: false,
+      usherMode: false,
+      clockMode: false,
+      ceMode: false,
+      infectionMode: false,
+      customStartingInventories: false,
+      mercenaryMode: true,
+      mercenaryTeamMode: '2v2' as const,
+      mercenarySeatTeams: [0, 0, 1, 1] as number[],
+      easyMode: false,
+    };
+    const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
+    expect(html).toContain('data-testid="mercenary-mode-toggle"');
+    expect(html).toContain('checked=""');
+    expect(html).toContain('data-testid="mercenary-team-mode"');
+    expect(html).toContain('data-testid="mercenary-team-seat-0"');
+    expect(html).toContain('data-testid="mercenary-team-seat-3"');
+    expect(html).toContain('Team A');
+    expect(html).toContain('Team B');
+  });
+
+  it('offers the Mercenary toggle for a Premier Story scenario', () => {
+    const room = {
+      roomCode: 'ABCDEF',
+      phase: 'lobby' as const,
+      maxSeats: 2,
+      scenario: 'firstTimer' as const,
+      players: [{ clientId: 'c1', name: 'Me', seat: 0, isBot: false, connected: true }],
+      partnerMode: false,
+      skillSystem: false,
+      customCards: [] as string[],
+      mansionAttachmentMode: 1 as const,
+      mercenariesBasicResources: false,
+      usherMode: false,
+      clockMode: false,
+      ceMode: false,
+      infectionMode: false,
+      customStartingInventories: false,
+      mercenaryMode: false,
+      mercenaryTeamMode: 'ffa' as const,
+      mercenarySeatTeams: [] as number[],
+      easyMode: false,
+    };
+    const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
+    expect(html).toContain('data-testid="mercenary-mode-toggle"');
+    expect(html).not.toContain('data-testid="mercenary-team-seat-0"');
+  });
+
   it('shows campaign progress, Easy Mode and the Chapter 1 restart for B4M', () => {
     const room = {
       roomCode: 'ABCDEF',
