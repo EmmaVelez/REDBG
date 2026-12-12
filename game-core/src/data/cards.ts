@@ -1016,6 +1016,49 @@ export function isMercenaryScenario(id: ScenarioId | string | undefined): boolea
   return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).mercenary === true);
 }
 
+/** Lobby scenario groups (Manny): Story / Campaign / Mercenaries / Versus. */
+export type ScenarioGroup = 'story' | 'campaign' | 'mercenaries' | 'versus';
+
+export const SCENARIO_GROUPS: ReadonlyArray<{ readonly id: ScenarioGroup; readonly label: string }> = [
+  { id: 'story', label: 'Story' },
+  { id: 'campaign', label: 'Campaign' },
+  { id: 'mercenaries', label: 'Mercenaries' },
+  { id: 'versus', label: 'Versus' },
+];
+
+/**
+ * The lobby group a scenario belongs to: Back For More chapters and Classic
+ * Mansions are Campaign, its Mercenary variants plus the RE5 Mercenaries
+ * scenario and Premier Mercenary Mode are Mercenaries, Outbreak (Infected
+ * players vs survivors) is Versus, and everything else is Story.
+ */
+export function scenarioGroup(id: ScenarioId): ScenarioGroup {
+  if (id === 'outbreak') return 'versus';
+  if (isBackForMoreScenario(id)) {
+    return B4M_SCENARIOS.find(d => d.id === id)?.mode === 'mercenary' ? 'mercenaries' : 'campaign';
+  }
+  if (id === 'mercenaries' || isMercenaryScenario(id)) return 'mercenaries';
+  return 'story';
+}
+
+/** The base sets a scenario is built on, shown in parentheses in the lobby. */
+export function scenarioBaseSets(id: ScenarioId): string {
+  if (isBackForMoreScenario(id)) return 'Back For More';
+  switch (id) {
+    case 'alliance':
+    case 'partnersInEscape':
+      return 'Premier + Alliance';
+    case 'outbreak':
+      return 'Premier + Outbreak';
+    case 'nightmare':
+      return 'Premier + Nightmare';
+    case 'mercenaries':
+      return 'Premier + Mercenaries';
+    default:
+      return 'Premier';
+  }
+}
+
 /**
  * Mercenary Mode may also be switched on for any Premier Story or Outbreak
  * scenario (rulebook p.10). It is deliberately NOT offered for Back For More

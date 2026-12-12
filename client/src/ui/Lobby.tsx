@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useGameStore } from '../store';
 import type { RoomSnapshot, PlayerInfo } from '@re/server';
 import type { ScenarioId, MercenaryTeamMode } from '@re/game-core';
-import { SCENARIOS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS, BACK_FOR_MORE_CAMPAIGN_SKILLS, isBackForMoreScenario, isMercenaryScenario, supportsMercenaryMode, b4mCampaignName, b4mCampaignOfScenario, b4mChapterOfScenario, b4mScenarioForChapter } from '@re/game-core';
+import { SCENARIOS, scenarioGroup, scenarioBaseSets, SCENARIO_GROUPS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS, BACK_FOR_MORE_CAMPAIGN_SKILLS, isBackForMoreScenario, isMercenaryScenario, supportsMercenaryMode, b4mCampaignName, b4mCampaignOfScenario, b4mChapterOfScenario, b4mScenarioForChapter } from '@re/game-core';
 import type { CardDef } from '@re/game-core';
 
 /**
@@ -197,8 +197,34 @@ function ScenarioDropdown(props: {
   readonly disabled?: boolean;
   readonly onChange: (scenario: ScenarioId) => void;
 }): JSX.Element {
+  // Two-step picker: the group selector (Story / Campaign / Mercenaries /
+  // Versus) narrows the scenario list so neither dropdown is a wall of text.
+  // Picking a group jumps to that group's first scenario; the group shown
+  // always derives from the current scenario value.
+  const group = scenarioGroup(props.value);
+  const inGroup = SCENARIOS.filter(s => scenarioGroup(s.id as ScenarioId) === group);
   return (
     <div className="scenario-picker">
+      <label className="lobby-hint" htmlFor={`scenario-group-${props.value}`}>
+        Game type
+      </label>
+      <select
+        id={`scenario-group-${props.value}`}
+        className="scenario-select"
+        value={group}
+        disabled={props.disabled === true}
+        onChange={e => {
+          const first = SCENARIOS.find(s => scenarioGroup(s.id as ScenarioId) === e.target.value);
+          if (first !== undefined) props.onChange(first.id as ScenarioId);
+        }}
+        data-testid="scenario-group-select"
+      >
+        {SCENARIO_GROUPS.map(g => (
+          <option key={g.id} value={g.id}>
+            {g.label}
+          </option>
+        ))}
+      </select>
       <label className="lobby-hint" htmlFor={`scenario-${props.value}`}>
         Scenario
       </label>
@@ -210,14 +236,14 @@ function ScenarioDropdown(props: {
         onChange={e => props.onChange(e.target.value as ScenarioId)}
         data-testid="scenario-select"
       >
-        {SCENARIOS.map(s => (
+        {inGroup.map(s => (
           <option key={s.id} value={s.id}>
             {s.name}
           </option>
         ))}
       </select>
       <p className="scenario-desc">
-        {SCENARIOS.find(s => s.id === props.value)?.description ?? ''}
+        {SCENARIOS.find(s => s.id === props.value)?.description ?? ''} ({scenarioBaseSets(props.value)})
       </p>
     </div>
   );

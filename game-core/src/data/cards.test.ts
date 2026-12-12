@@ -1,5 +1,6 @@
 import type { CardDef } from '../types';
-import { PREMIER_CARDS, FIRST_TIMER_PILES, STARTING_DECK, MANSION_EXTRA_ITEM_IDS, FIRST_TIMER_SCENARIO_ID, pilesForScenario, cardsForScenario, MERCENARIES_BASIC_RESOURCES, MERCENARIES_BASIC_RESOURCE_CARDS } from './cards';
+import type { ScenarioId } from './cards';
+import { PREMIER_CARDS, FIRST_TIMER_PILES, STARTING_DECK, MANSION_EXTRA_ITEM_IDS, FIRST_TIMER_SCENARIO_ID, pilesForScenario, cardsForScenario, scenarioGroup, scenarioBaseSets, SCENARIOS, MERCENARIES_BASIC_RESOURCES, MERCENARIES_BASIC_RESOURCE_CARDS } from './cards';
 import { MERCENARIES_CARDS } from './mercenaries';
 
 const byId = new Map(PREMIER_CARDS.map(c => [c.id, c]));
@@ -259,4 +260,43 @@ test('Mercenaries Basic Resources: composes with custom cards', () => {
   const ids = new Set(cardsForScenario('firstTimer', { mercenariesBasicResources: true, customCards: ['cw-005'] }).map(c => c.id));
   expect(ids.has('am-005')).toBe(true);
   expect(ids.has('cw-005')).toBe(true);
+});
+
+describe('scenario groups (lobby picker)', () => {
+  const counts = (): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const s of SCENARIOS) {
+      const g = scenarioGroup(s.id as ScenarioId);
+      out[g] = (out[g] ?? 0) + 1;
+    }
+    return out;
+  };
+
+  it('partitions every scenario into Story 8 / Campaign 15 / Mercenaries 7 / Versus 1', () => {
+    expect(SCENARIOS).toHaveLength(31);
+    expect(counts()).toEqual({ story: 8, campaign: 15, mercenaries: 7, versus: 1 });
+  });
+
+  it('spot-checks the mapping', () => {
+    expect(scenarioGroup('firstTimer')).toBe('story');
+    expect(scenarioGroup('nightmare')).toBe('story');
+    expect(scenarioGroup('b4mJake1')).toBe('campaign');
+    expect(scenarioGroup('b4mZombieApocalypse')).toBe('campaign'); // Classic Mansion
+    expect(scenarioGroup('mercenaries')).toBe('mercenaries');
+    expect(scenarioGroup('specialForces')).toBe('mercenaries'); // Premier Mercenary Mode
+    expect(scenarioGroup('b4mZombieApocalypseMerc')).toBe('mercenaries');
+    expect(scenarioGroup('outbreak')).toBe('versus');
+  });
+
+  it('labels the base sets each scenario is built on', () => {
+    expect(scenarioBaseSets('firstTimer')).toBe('Premier');
+    expect(scenarioBaseSets('specialForces')).toBe('Premier');
+    expect(scenarioBaseSets('alliance')).toBe('Premier + Alliance');
+    expect(scenarioBaseSets('partnersInEscape')).toBe('Premier + Alliance');
+    expect(scenarioBaseSets('outbreak')).toBe('Premier + Outbreak');
+    expect(scenarioBaseSets('nightmare')).toBe('Premier + Nightmare');
+    expect(scenarioBaseSets('mercenaries')).toBe('Premier + Mercenaries');
+    expect(scenarioBaseSets('b4mAda2')).toBe('Back For More');
+    expect(scenarioBaseSets('b4mNeoUmbrellaMerc')).toBe('Back For More');
+  });
 });

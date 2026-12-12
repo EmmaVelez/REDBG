@@ -1648,6 +1648,19 @@ describe('Lobby (T08)', () => {
     expect(html.indexOf('Create room')).toBeLessThan(html.indexOf('or pass'));
   });
 
+  it('splits the scenario selector into a group picker and a filtered scenario picker', () => {
+    const html = renderToStaticMarkup(<Lobby {...lobbyProps()} />);
+    expect(html).toContain('scenario-group-select');
+    expect(html).toContain('Game type');
+    for (const label of ['Story', 'Campaign', 'Mercenaries', 'Versus']) {
+      expect(html).toContain(`>${label}<`);
+    }
+    // The default group is Story, so campaign chapters are not offered here.
+    expect(html).not.toContain('Chris 1 - Edonia');
+    // Base sets are shown in parentheses next to the scenario description.
+    expect(html).toContain('(Premier)');
+  });
+
   it('shows the players-online count and open games at the bottom of the landing screen', () => {
     const openRoom = {
       roomCode: 'QWERTY',
