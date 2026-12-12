@@ -11,7 +11,7 @@ import { b4mCampaignSkillCleanup } from './campaignSkills';
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { returnTrashedCardsToPiles } from './cards';
-import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario, isOutbreakScenario, scenarioUsesMercenariesBasics } from '../data/cards';
+import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario, isOutbreakScenario, isSkillSystemScenario, scenarioUsesMercenariesBasics } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
@@ -624,6 +624,8 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   };
   // Outbreak mode: infection levels, the Infection Deck and Infected Characters.
   const outbreakMode = setup.outbreakMode === true || isOutbreakScenario(setup.scenario);
+  // Booklet Skill System scenarios always run the draft, toggle or not.
+  const skillSystemOn = setup.skillSystem === true || isSkillSystemScenario(setup.scenario);
   // INFECTION game mode turns on the same infection rules (levels, the
   // face-down Infection Deck, turn-start/end-of-turn draws) WITHOUT the
   // Outbreak win condition — see GameSetup.infectionMode.
@@ -1281,7 +1283,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // Mercenaries Skill System: build the 30-card Skill deck (one copy each),
   // shuffle it, and deal 5 cards to each seat. The pass-left draft then runs
   // as a sequence of chooseOption prompts (see engine/skill.ts).
-  const skillDefs = setup.skillSystem === true ? skillCardDefs(cards) : [];
+  const skillDefs = skillSystemOn ? skillCardDefs(cards) : [];
   const skillIds: string[] = [];
   for (const def of skillDefs) {
     for (let j = 0; j < def.copies; j++) {
@@ -1390,7 +1392,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // +1 Action, Wesker's forced Explore, skill ammo/gold) and fires the
   // beginning-of-turn ability prompts. Without it the opening turn ran on the
   // raw setup pools and silently ignored all of those.
-  if (setup.skillSystem !== true) {
+  if (!skillSystemOn) {
     return startTurn(baseState);
   }
 

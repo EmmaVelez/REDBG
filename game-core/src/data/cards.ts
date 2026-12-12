@@ -423,7 +423,7 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'additionalBenefits' | 'handToHand' | 'lawOfThieves' | 'oldMeetsNew' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   // Basic Resources (Alliance rulebook ch. V)
@@ -643,6 +643,8 @@ export interface ScenarioDef {
   /** Versus Mode (Game Mode 3): no Mansion, attacks between Characters,
    *  3 Decorations to win. */
   readonly versus?: boolean;
+  /** Booklet Skill System Modification scenario: the Skill draft always runs. */
+  readonly skillSystem?: boolean;
 }
 
 
@@ -1451,6 +1453,48 @@ export const EMBRACE_THE_DARKNESS_PILES: PileList = [
   { pileId: 'we-003', cardIds: ['we-003'] },
 ];
 
+/**
+ * Complete Scenario Booklet v2 — Skill System Modification scenarios (p.6):
+ * designed to introduce the Skill System, so the draft always runs for
+ * them. All use the Mercenaries Basic Resources (MERC_BASIC_PILES).
+ */
+export const ADDITIONAL_BENEFITS_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-048', cardIds: ['ac-048'] },
+  { pileId: 'ac-049', cardIds: ['ac-049'] }, { pileId: 'ac-044', cardIds: ['ac-044'] },
+  { pileId: 'ac-045', cardIds: ['ac-045'] }, { pileId: 'ac-051', cardIds: ['ac-051'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-045', cardIds: ['we-045'] },
+  { pileId: 'we-046', cardIds: ['we-046'] }, { pileId: 'we-044', cardIds: ['we-044'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+];
+export const HAND_TO_HAND_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-047', cardIds: ['ac-047'] }, { pileId: 'ac-048', cardIds: ['ac-048'] },
+  { pileId: 'ac-045', cardIds: ['ac-045'] }, { pileId: 'ac-046', cardIds: ['ac-046'] },
+  { pileId: 'ac-051', cardIds: ['ac-051'] }, { pileId: 'ac-043', cardIds: ['ac-043'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-045', cardIds: ['we-045'] },
+  { pileId: 'we-046', cardIds: ['we-046'] }, { pileId: 'we-044', cardIds: ['we-044'] },
+  { pileId: 'we-048', cardIds: ['we-048'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+];
+export const LAW_OF_THIEVES_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-048', cardIds: ['ac-048'] }, { pileId: 'ac-049', cardIds: ['ac-049'] },
+  { pileId: 'ac-004', cardIds: ['ac-004'] }, { pileId: 'ac-005', cardIds: ['ac-005'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] }, { pileId: 'ac-043', cardIds: ['ac-043'] },
+  { pileId: 'we-047', cardIds: ['we-047'] }, { pileId: 'we-045', cardIds: ['we-045'] },
+  { pileId: 'we-046', cardIds: ['we-046'] }, { pileId: 'we-044', cardIds: ['we-044'] },
+  { pileId: 'we-001', cardIds: ['we-001'] }, { pileId: 'we-043', cardIds: ['we-043'] },
+];
+export const OLD_MEETS_NEW_PILES: PileList = [
+  ...MERC_BASIC_PILES,
+  { pileId: 'ac-048', cardIds: ['ac-048'] }, { pileId: 'ac-042', cardIds: ['ac-042'] },
+  { pileId: 'ac-015', cardIds: ['ac-015'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'ac-051', cardIds: ['ac-051'] }, { pileId: 'ac-018', cardIds: ['ac-018'] },
+  { pileId: 'we-025', cardIds: ['we-025'] }, { pileId: 'we-047', cardIds: ['we-047'] },
+  { pileId: 'we-045', cardIds: ['we-045'] }, { pileId: 'we-044', cardIds: ['we-044'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+];
+
 /** Scenarios whose Basic Resources are the Mercenaries printings (their
  *  starting inventories swap to am-005 / we-049 / we-050 automatically). */
 const MERCENARIES_BASIC_SCENARIOS: ReadonlySet<ScenarioId> = new Set([
@@ -1458,6 +1502,7 @@ const MERCENARIES_BASIC_SCENARIOS: ReadonlySet<ScenarioId> = new Set([
   'neophyte', 'standardPlay', 'easyActions', 'giveaway',
   'goldenStandard', 'interaction', 'buyingSpree', 'control',
   'bigInventoryWins', 'everyWayOut',
+  'additionalBenefits', 'handToHand', 'lawOfThieves', 'oldMeetsNew',
 ]);
 
 export function scenarioUsesMercenariesBasics(id: ScenarioId | string | undefined): boolean {
@@ -1888,6 +1933,38 @@ export const SCENARIOS = [
     mansionCards: OUTBREAK_MANSION,
     outbreak: true,
   },
+  {
+    id: 'additionalBenefits',
+    name: 'Additional Benefits',
+    description: 'Mercenaries Skill System Modification — your introduction to the Skill System gives additional benefits to new cards.',
+    piles: ADDITIONAL_BENEFITS_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    skillSystem: true,
+  },
+  {
+    id: 'handToHand',
+    name: 'Hand To Hand',
+    description: 'Mercenaries Skill System Modification — using Actions to win the game may be quicker than going the standard route.',
+    piles: HAND_TO_HAND_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    skillSystem: true,
+  },
+  {
+    id: 'lawOfThieves',
+    name: 'Law Of Thieves',
+    description: 'Premier + Mercenaries Skill System Modification — stealing what you need from your opponents will boost you up and push them down.',
+    piles: LAW_OF_THIEVES_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    skillSystem: true,
+  },
+  {
+    id: 'oldMeetsNew',
+    name: 'Old Meets New',
+    description: 'Alliance + Mercenaries Skill System Modification — an equal amount of old cards with a mix of new cards for disruptive opportunities.',
+    piles: OLD_MEETS_NEW_PILES,
+    mansionCards: MERCENARIES_MANSION,
+    skillSystem: true,
+  },
   // Back For More: 12 Co-Op Chapters + 3 Classic Mansions. Their piles are
   // computed by `pilesForScenario` from the scenario's Resource setup, and
   // `setup` builds the split Mansion from `b4m.mansion`.
@@ -1915,7 +1992,7 @@ export const SCENARIOS = [
 export const ALL_CARDS: ReadonlyArray<CardDef> = [...PREMIER_CARDS, ...ALLIANCE_CARDS, ...OUTBREAK_CARDS, ...MERCENARIES_CARDS, ...NIGHTMARE_CARDS];
 
 /** Scenarios played with the FULL database (Premier + Alliance + Outbreak). */
-const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper', 'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
+const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'additionalBenefits', 'handToHand', 'lawOfThieves', 'oldMeetsNew', 'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper', 'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
 
 export function isExpansionScenario(id: ScenarioId): boolean {
   return EXPANSION_SCENARIOS.has(id);
@@ -1937,6 +2014,13 @@ export function isMercenaryScenario(id: ScenarioId | string | undefined): boolea
 export function isOutbreakScenario(id: ScenarioId | string | undefined): boolean {
   if (id === undefined) return false;
   return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).outbreak === true);
+}
+
+/** True for booklet Skill System Modification scenarios (the Skill draft
+ *  always runs for them, no lobby toggle needed). */
+export function isSkillSystemScenario(id: ScenarioId | string | undefined): boolean {
+  if (id === undefined) return false;
+  return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).skillSystem === true);
 }
 
 /** Lobby scenario groups (Manny): Story / Campaign / Mercenaries / Versus. */
@@ -2005,16 +2089,20 @@ export function scenarioBaseSets(id: ScenarioId): string {
     case 'neophyte':
     case 'standardPlay':
     case 'easyActions':
+    case 'additionalBenefits':
+    case 'handToHand':
       return 'Mercenaries';
     case 'quickTactics':
     case 'weaponClub':
     case 'giveaway':
     case 'goldenStandard':
+    case 'lawOfThieves':
       return 'Premier + Mercenaries';
     case 'drawPower':
     case 'differentMethods':
     case 'interaction':
     case 'buyingSpree':
+    case 'oldMeetsNew':
       return 'Alliance + Mercenaries';
     case 'control':
       return 'Premier + Alliance + Nightmare + Mercenaries';
@@ -2072,7 +2160,7 @@ export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?:
     return BACK_FOR_MORE_CARDS;
   }
   const base = isExpansionScenario(id) ? ALL_CARDS : PREMIER_CARDS;
-  if (opts?.skillSystem !== true && opts?.customCards === undefined && opts?.mercenariesBasicResources !== true && opts?.usherMode !== true && opts?.clockMode !== true && opts?.ceMode !== true && opts?.infectionMode !== true) {
+  if (opts?.skillSystem !== true && !isSkillSystemScenario(id) && opts?.customCards === undefined && opts?.mercenariesBasicResources !== true && opts?.usherMode !== true && opts?.clockMode !== true && opts?.ceMode !== true && opts?.infectionMode !== true) {
     return base;
   }
   const known = new Set(base.map(c => c.id));
@@ -2139,12 +2227,13 @@ export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?:
       if (def !== undefined && !known.has(def.id) && !extras.some(e => e.id === def.id)) extras.push(def);
     }
   }
-  if (opts?.skillSystem === true) {
+  if (opts?.skillSystem === true || isSkillSystemScenario(id)) {
     // The Mercenaries Skill System is a Game Modification available on ANY
     // scenario (Manny ruling 2026-11-06), so its 30 Skill cards must be present
     // even when the scenario's own list is the base set. Only the Skill cards are
     // added — the rest of the Mercenaries set is expansion content, not part of
     // the modification. Ids already present (an expansion scenario) are skipped.
+    // Booklet Skill System scenarios always include them.
     for (const c of MERCENARIES_CARDS) {
       if (c.type === 'skill' && !known.has(c.id)) extras.push(c);
     }

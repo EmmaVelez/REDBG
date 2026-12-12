@@ -272,9 +272,9 @@ describe('scenario groups (lobby picker)', () => {
     return out;
   };
 
-  it('partitions every scenario into Story 28 / Campaign 15 / Mercenaries 23 / Versus 12', () => {
-    expect(SCENARIOS).toHaveLength(78);
-    expect(counts()).toEqual({ story: 28, campaign: 15, mercenaries: 23, versus: 12 });
+  it('partitions every scenario into Story 32 / Campaign 15 / Mercenaries 23 / Versus 12', () => {
+    expect(SCENARIOS).toHaveLength(82);
+    expect(counts()).toEqual({ story: 32, campaign: 15, mercenaries: 23, versus: 12 });
   });
 
   it('spot-checks the mapping', () => {
@@ -282,6 +282,7 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioGroup('nightmare')).toBe('story');
     expect(scenarioGroup('neophyte')).toBe('story'); // Mercenaries-set Story Mode
     expect(scenarioGroup('goldenStandard')).toBe('story');
+    expect(scenarioGroup('additionalBenefits')).toBe('story'); // Skill System scenario, Story group
     expect(scenarioGroup('biggerIsBetter')).toBe('story');
     expect(scenarioGroup('disposable')).toBe('story');
     expect(scenarioGroup('b4mJake1')).toBe('campaign');
@@ -318,6 +319,9 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioBaseSets('specialForcesOutbreak')).toBe('Premier + Outbreak');
     expect(scenarioBaseSets('infestedShoppingMall')).toBe('Alliance');
     expect(scenarioBaseSets('neophyte')).toBe('Mercenaries');
+    expect(scenarioBaseSets('additionalBenefits')).toBe('Mercenaries');
+    expect(scenarioBaseSets('lawOfThieves')).toBe('Premier + Mercenaries');
+    expect(scenarioBaseSets('oldMeetsNew')).toBe('Alliance + Mercenaries');
     expect(scenarioBaseSets('biggerIsBetter')).toBe('Premier + Nightmare');
     expect(scenarioBaseSets('biohazard')).toBe('Alliance + Nightmare');
     expect(scenarioBaseSets('disposable')).toBe('Premier + Alliance + Outbreak + Nightmare');

@@ -201,6 +201,7 @@ test('SCENARIOS registry includes all scenarios', () => {
     'disposable', 'millionaire', 'competitive',
     'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper',
     'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness',
+    'additionalBenefits', 'handToHand', 'lawOfThieves', 'oldMeetsNew',
     'b4mJake1', 'b4mJake2', 'b4mJake3', 'b4mChris1', 'b4mChris2', 'b4mChris3', 'b4mLeon1', 'b4mLeon2', 'b4mLeon3', 'b4mAda1', 'b4mAda2', 'b4mAda3',
     'b4mZombieApocalypse', 'b4mNeoUmbrella', 'b4mMutationMayhem',
     'b4mZombieApocalypseMerc', 'b4mNeoUmbrellaMerc', 'b4mMutationMayhemMerc',
