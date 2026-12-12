@@ -129,7 +129,7 @@ describe('M5-T04 full-game bot soak', () => {
     const scenarioIds = SCENARIOS
       .map(s => s.id as ScenarioId)
       .filter(id => !B4M_SCENARIO_IDS.includes(id));
-    expect(scenarioIds).toHaveLength(42);
+    expect(scenarioIds).toHaveLength(52);
 
     let natural = 0;
     let total = 0;

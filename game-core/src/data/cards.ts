@@ -423,7 +423,7 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   // Basic Resources (Alliance rulebook ch. V)
@@ -1268,6 +1268,108 @@ export const INFESTED_SUPPLY_DEPOT_PILES: PileList = [
   { pileId: 'we-019', cardIds: ['we-019'] },
 ];
 
+/**
+ * Complete Scenario Booklet v2 — Nightmare-set Story Mode scenarios
+ * (pp.5,7,8): Premier + Nightmare, Alliance + Nightmare, and the combined
+ * Premier + Alliance + Outbreak + Nightmare setups, on the Nightmare
+ * mansion. Booklet "Desperate Escape" is ac-022 Desperate Forces (the only
+ * desperate-named Alliance action); "Night Scope Rocket Launcher" is the
+ * premier Rocket Launcher (we-008), matching the Versus implementation.
+ */
+export const BIGGER_IS_BETTER_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-004', cardIds: ['ac-004'] },
+  { pileId: 'ac-033', cardIds: ['ac-033'] }, { pileId: 'ac-032', cardIds: ['ac-032'] },
+  { pileId: 'ac-010', cardIds: ['ac-010'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-006', cardIds: ['ac-006'] }, { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-015-016', cardIds: ['we-015', 'we-016'] }, { pileId: 'we-035', cardIds: ['we-035'] },
+  { pileId: 'we-002', cardIds: ['we-002'] }, { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+];
+export const SURGING_FORWARD_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-038', cardIds: ['ac-038'] },
+  { pileId: 'ac-034', cardIds: ['ac-034'] }, { pileId: 'ac-005', cardIds: ['ac-005'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] }, { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-035', cardIds: ['we-035'] }, { pileId: 'we-002', cardIds: ['we-002'] },
+  { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] }, { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] },
+  { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] }, { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] },
+];
+export const AMBITION_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-037', cardIds: ['ac-037'] }, { pileId: 'ac-002', cardIds: ['ac-002'] },
+  { pileId: 'ac-038', cardIds: ['ac-038'] }, { pileId: 'ac-010', cardIds: ['ac-010'] },
+  { pileId: 'ac-035', cardIds: ['ac-035'] }, { pileId: 'ac-041', cardIds: ['ac-041'] },
+  { pileId: 'ac-040', cardIds: ['ac-040'] },
+  { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] }, { pileId: 'we-034', cardIds: ['we-034'] },
+  { pileId: 'we-013-014', cardIds: ['we-013', 'we-014'] }, { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] },
+  { pileId: 'we-006', cardIds: ['we-006'] },
+];
+export const BIOHAZARD_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-037', cardIds: ['ac-037'] }, { pileId: 'ac-022', cardIds: ['ac-022'] },
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-033', cardIds: ['ac-033'] },
+  { pileId: 'ac-035', cardIds: ['ac-035'] }, { pileId: 'ac-034', cardIds: ['ac-034'] },
+  { pileId: 'ac-041', cardIds: ['ac-041'] }, { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-035', cardIds: ['we-035'] }, { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] },
+];
+export const LOADED_FOR_BEAR_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-021', cardIds: ['ac-021'] },
+  { pileId: 'ac-015', cardIds: ['ac-015'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'we-035', cardIds: ['we-035'] }, { pileId: 'we-024', cardIds: ['we-024'] },
+  { pileId: 'we-041', cardIds: ['we-041'] }, { pileId: 'we-034', cardIds: ['we-034'] },
+  { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] }, { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] },
+  { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] }, { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const GRIEFING_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-037', cardIds: ['ac-037'] }, { pileId: 'ac-039', cardIds: ['ac-039'] },
+  { pileId: 'ac-038', cardIds: ['ac-038'] }, { pileId: 'ac-019', cardIds: ['ac-019'] },
+  { pileId: 'ac-036', cardIds: ['ac-036'] }, { pileId: 'ac-018', cardIds: ['ac-018'] },
+  { pileId: 'we-035', cardIds: ['we-035'] }, { pileId: 'we-040', cardIds: ['we-040'] },
+  { pileId: 'we-034', cardIds: ['we-034'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] }, { pileId: 'we-036-037', cardIds: ['we-036', 'we-037'] },
+];
+export const HOARDING_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-033', cardIds: ['ac-033'] },
+  { pileId: 'ac-032', cardIds: ['ac-032'] }, { pileId: 'ac-034', cardIds: ['ac-034'] },
+  { pileId: 'ac-036', cardIds: ['ac-036'] }, { pileId: 'ac-040', cardIds: ['ac-040'] },
+  { pileId: 'we-042', cardIds: ['we-042'] }, { pileId: 'we-038-039', cardIds: ['we-038', 'we-039'] },
+  { pileId: 'we-034', cardIds: ['we-034'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] }, { pileId: 'we-019', cardIds: ['we-019'] },
+];
+export const DISPOSABLE_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-022', cardIds: ['ac-022'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-010', cardIds: ['ac-010'] }, { pileId: 'ac-034', cardIds: ['ac-034'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] }, { pileId: 'ac-006', cardIds: ['ac-006'] },
+  { pileId: 'we-040', cardIds: ['we-040'] }, { pileId: 'we-041', cardIds: ['we-041'] },
+  { pileId: 'we-042', cardIds: ['we-042'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-008', cardIds: ['we-008'] }, { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const MILLIONAIRE_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-017', cardIds: ['ac-017'] }, { pileId: 'ac-021', cardIds: ['ac-021'] },
+  { pileId: 'ac-033', cardIds: ['ac-033'] }, { pileId: 'ac-009', cardIds: ['ac-009'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] }, { pileId: 'ac-006', cardIds: ['ac-006'] },
+  { pileId: 'ac-036', cardIds: ['ac-036'] },
+  { pileId: 'we-024', cardIds: ['we-024'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-034', cardIds: ['we-034'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const COMPETITIVE_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-002', cardIds: ['ac-002'] }, { pileId: 'ac-017', cardIds: ['ac-017'] },
+  { pileId: 'ac-021', cardIds: ['ac-021'] }, { pileId: 'ac-026', cardIds: ['ac-026'] },
+  { pileId: 'ac-029', cardIds: ['ac-029'] }, { pileId: 'ac-003', cardIds: ['ac-003'] },
+  { pileId: 'ac-006', cardIds: ['ac-006'] },
+  { pileId: 'we-035', cardIds: ['we-035'] }, { pileId: 'we-034', cardIds: ['we-034'] },
+  { pileId: 'we-008', cardIds: ['we-008'] }, { pileId: 'we-032-033', cardIds: ['we-032', 'we-033'] },
+  { pileId: 'we-028', cardIds: ['we-028'] },
+];
+
 /** Scenarios whose Basic Resources are the Mercenaries printings (their
  *  starting inventories swap to am-005 / we-049 / we-050 automatically). */
 const MERCENARIES_BASIC_SCENARIOS: ReadonlySet<ScenarioId> = new Set([
@@ -1571,6 +1673,76 @@ export const SCENARIOS = [
     piles: EVERY_WAY_OUT_PILES,
     mansionCards: MERCENARIES_MANSION,
   },
+  {
+    id: 'biggerIsBetter',
+    name: 'Bigger Is Better',
+    description: 'Premier + Nightmare Story Mode — having a bigger Inventory allows a player more options, and greater power.',
+    piles: BIGGER_IS_BETTER_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'surgingForward',
+    name: 'Surging Forward',
+    description: 'Premier + Nightmare Story Mode — will you rush through the Mansion, or take your time gathering everything?',
+    piles: SURGING_FORWARD_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'ambition',
+    name: 'Ambition',
+    description: 'Premier + Nightmare Story Mode — you only have 1 goal: Complete. Global. Saturation.',
+    piles: AMBITION_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'biohazard',
+    name: 'Biohazard',
+    description: 'Alliance + Nightmare Story Mode — introduction to Nightmare using the Alliance set.',
+    piles: BIOHAZARD_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'loadedForBear',
+    name: 'Loaded For Bear',
+    description: 'Alliance + Nightmare Story Mode — itching for a fight? Make sure to go in with an ample supply of Weaponry.',
+    piles: LOADED_FOR_BEAR_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'griefing',
+    name: 'Griefing',
+    description: 'Alliance + Nightmare Story Mode — hold back the other players from winning, and you may find yourself in the lead.',
+    piles: GRIEFING_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'hoarding',
+    name: 'Hoarding',
+    description: 'Alliance + Nightmare Story Mode — "No Trash" is the centerpiece of this scenario.',
+    piles: HOARDING_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'disposable',
+    name: 'Disposable',
+    description: 'Premier + Alliance + Outbreak + Nightmare Story Mode — one and done is the easiest way to sum up this odd scenario.',
+    piles: DISPOSABLE_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'millionaire',
+    name: 'Millionaire',
+    description: 'Premier + Alliance + Outbreak + Nightmare Story Mode — you will feel like a million bucks when everything is within your grasp.',
+    piles: MILLIONAIRE_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
+  {
+    id: 'competitive',
+    name: 'Competitive',
+    description: 'Premier + Alliance + Outbreak + Nightmare Story Mode — there is no one way to win with this scenario.',
+    piles: COMPETITIVE_PILES,
+    mansionCards: NIGHTMARE_MANSION,
+  },
   // Back For More: 12 Co-Op Chapters + 3 Classic Mansions. Their piles are
   // computed by `pilesForScenario` from the scenario's Resource setup, and
   // `setup` builds the split Mansion from `b4m.mansion`.
@@ -1598,7 +1770,7 @@ export const SCENARIOS = [
 export const ALL_CARDS: ReadonlyArray<CardDef> = [...PREMIER_CARDS, ...ALLIANCE_CARDS, ...OUTBREAK_CARDS, ...MERCENARIES_CARDS, ...NIGHTMARE_CARDS];
 
 /** Scenarios played with the FULL database (Premier + Alliance + Outbreak). */
-const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
+const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
 
 export function isExpansionScenario(id: ScenarioId): boolean {
   return EXPANSION_SCENARIOS.has(id);
@@ -1652,6 +1824,19 @@ export function scenarioBaseSets(id: ScenarioId): string {
       return 'Premier + Outbreak';
     case 'nightmare':
       return 'Premier + Nightmare';
+    case 'biggerIsBetter':
+    case 'surgingForward':
+    case 'ambition':
+      return 'Premier + Nightmare';
+    case 'biohazard':
+    case 'loadedForBear':
+    case 'griefing':
+    case 'hoarding':
+      return 'Alliance + Nightmare';
+    case 'disposable':
+    case 'millionaire':
+    case 'competitive':
+      return 'Premier + Alliance + Outbreak + Nightmare';
     case 'mercenaries':
       return 'Premier + Mercenaries';
     case 'neophyte':

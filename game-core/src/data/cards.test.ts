@@ -272,9 +272,9 @@ describe('scenario groups (lobby picker)', () => {
     return out;
   };
 
-  it('partitions every scenario into Story 18 / Campaign 15 / Mercenaries 23 / Versus 4', () => {
-    expect(SCENARIOS).toHaveLength(60);
-    expect(counts()).toEqual({ story: 18, campaign: 15, mercenaries: 23, versus: 4 });
+  it('partitions every scenario into Story 28 / Campaign 15 / Mercenaries 23 / Versus 4', () => {
+    expect(SCENARIOS).toHaveLength(70);
+    expect(counts()).toEqual({ story: 28, campaign: 15, mercenaries: 23, versus: 4 });
   });
 
   it('spot-checks the mapping', () => {
@@ -282,6 +282,8 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioGroup('nightmare')).toBe('story');
     expect(scenarioGroup('neophyte')).toBe('story'); // Mercenaries-set Story Mode
     expect(scenarioGroup('goldenStandard')).toBe('story');
+    expect(scenarioGroup('biggerIsBetter')).toBe('story');
+    expect(scenarioGroup('disposable')).toBe('story');
     expect(scenarioGroup('b4mJake1')).toBe('campaign');
     expect(scenarioGroup('b4mZombieApocalypse')).toBe('campaign'); // Classic Mansion
     expect(scenarioGroup('mercenaries')).toBe('mercenaries');
@@ -314,6 +316,9 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioBaseSets('specialForcesOutbreak')).toBe('Premier + Outbreak');
     expect(scenarioBaseSets('infestedShoppingMall')).toBe('Alliance');
     expect(scenarioBaseSets('neophyte')).toBe('Mercenaries');
+    expect(scenarioBaseSets('biggerIsBetter')).toBe('Premier + Nightmare');
+    expect(scenarioBaseSets('biohazard')).toBe('Alliance + Nightmare');
+    expect(scenarioBaseSets('disposable')).toBe('Premier + Alliance + Outbreak + Nightmare');
     expect(scenarioBaseSets('b4mAda2')).toBe('Back For More');
     expect(scenarioBaseSets('b4mNeoUmbrellaMerc')).toBe('Back For More');
   });
