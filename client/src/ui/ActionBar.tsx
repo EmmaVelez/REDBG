@@ -59,6 +59,29 @@ function ActionButton({ variant = 'secondary', className, ...rest }: ActionButto
   return <button type="button" className={classes} {...rest} />;
 }
 
+/** The turn a click landed on, so End Turn's red acknowledgement can be
+ *  scoped to exactly that turn. */
+export interface TurnMarker {
+  readonly turnNumber: number;
+  readonly activeSeat: number;
+}
+
+/**
+ * End Turn turns red the moment it is clicked and stays red until the NEXT
+ * turn begins. The feedback is scoped to the clicked turn's number + active
+ * seat rather than a plain boolean: an end-of-turn prompt holds both values,
+ * so the red survives the prompt, while the `advanceTurn` bump that starts
+ * the next turn clears it.
+ */
+export function isEndTurnPending(
+  clicked: TurnMarker | null,
+  state: Pick<GameState, 'turnNumber' | 'activeSeat'>,
+): boolean {
+  return clicked !== null
+    && clicked.turnNumber === state.turnNumber
+    && clicked.activeSeat === state.activeSeat;
+}
+
 /** 1-based slot a revealed location occupies in the location area, or undefined
  *  when the instance is not on the table. The ActionBar's generic "Other
  *  actions" buttons are labelled with it so `USE LOC:2` names the exact room. */
@@ -113,6 +136,10 @@ export interface ActionBarProps {
 export function ActionBar({ state, seat, onAction, disabled = false, lastError, onOpenLog, logOpen = false, status, roomCode = null, cardHidden = false, overlayOpen = false }: ActionBarProps): JSX.Element {
   const legal = enumerateLegalActions(state, seat);
   const canEndTurn = legal.some(a => a.type === 'endTurn' && a.seat === seat);
+  // Red until the next turn begins: remember which turn End Turn was clicked
+  // on and compare it with the live state (see isEndTurnPending).
+  const [endTurnClicked, setEndTurnClicked] = useState<TurnMarker | null>(null);
+  const endTurnPending = isEndTurnPending(endTurnClicked, state);
   const explores = legalExplores(state, seat);
   // Every prompt awaiting this seat, in queue order — chained prompts (a
   // resolver that raises the next step) must all be visible, not just the first.
@@ -479,7 +506,11 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
         <ActionButton
           variant="terminal"
           data-end-turn
-          onClick={() => onAction({ type: 'endTurn', seat })}
+          data-end-turn-pending={endTurnPending ? 'true' : 'false'}
+          onClick={() => {
+            setEndTurnClicked({ turnNumber: state.turnNumber, activeSeat: state.activeSeat });
+            onAction({ type: 'endTurn', seat });
+          }}
           disabled={disabled || !canEndTurn}
         >
           End turn

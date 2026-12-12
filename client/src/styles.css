@@ -2741,6 +2741,23 @@ h1, h2 { margin: 0 0 8px; }
   border-color: #4a5563;
   color: #ffffff;
 }
+/* Clicked End Turn: red from the press until the next turn starts. The
+   :disabled override keeps the acknowledgement legible when an end-of-turn
+   prompt disables the button while the turn is still being finished. */
+.app-board .action-btn-terminal[data-end-turn-pending="true"] {
+  background: linear-gradient(180deg, #7a1717 0%, #3d0a0a 100%);
+  border-color: #a82a2a;
+  color: #ffb4b4;
+}
+.app-board .action-btn-terminal[data-end-turn-pending="true"]:hover:not(:disabled) {
+  background: linear-gradient(180deg, #992020 0%, #4d0d0d 100%);
+  border-color: #d24d4d;
+  color: #ffffff;
+}
+.app-board .action-btn-terminal[data-end-turn-pending="true"]:disabled {
+  opacity: 1;
+  cursor: default;
+}
 /* the double-use (×2) toggle in the weapon picker */
 .app-board .action-btn[data-active="true"] {
   color: #d4af37;

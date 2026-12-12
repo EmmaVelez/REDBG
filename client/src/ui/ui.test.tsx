@@ -17,7 +17,7 @@ import { PlayerPanel } from './PlayerPanel';
 import { CharacterCards, attachedOverlap } from './CharacterCards';
 import { playFromHand } from './playFromHand';
 import { Board } from './Board';
-import { ActionBar } from './ActionBar';
+import { ActionBar, isEndTurnPending } from './ActionBar';
 import { bestExploreCombo, evaluateExploreCombo, exploreCountOptions, exploreWeaponOptions, maxXAllocation, resolveExploreLeader, toggleWeaponDouble } from './explorePicker';
 import { Lobby } from './Lobby';
 import { CardReference } from './CardReference';
@@ -1160,6 +1160,34 @@ describe('ActionBar (T07)', () => {
     const html = renderToStaticMarkup(<ActionBar state={noExplore} seat={0} onAction={() => {}} />);
     expect(html).toContain('End turn');
     expect(html).not.toContain('data-explore-button'); // no legal explore action
+  });
+
+  it('marks End Turn as not pending before it is clicked', () => {
+    const html = renderToStaticMarkup(<ActionBar state={twoPlayerState()} seat={0} onAction={() => {}} />);
+    expect(html).toContain('data-end-turn-pending="false"');
+    expect(html).not.toContain('data-end-turn-pending="true"');
+  });
+
+  it('keeps End Turn red from the click until the next turn begins', () => {
+    const state = twoPlayerState();
+    const clicked = { turnNumber: state.turnNumber, activeSeat: state.activeSeat };
+    // Clicked on this turn: red, including while an end-of-turn prompt holds
+    // the turn open (turn number and active seat are unchanged).
+    expect(isEndTurnPending(clicked, state)).toBe(true);
+    const heldOpen: GameState = { ...state, prompts: [] };
+    expect(isEndTurnPending(clicked, heldOpen)).toBe(true);
+    // The next turn begins: advanceTurn moves to the next seat and/or bumps
+    // the turn number, so the red state must clear.
+    expect(isEndTurnPending(clicked, { ...state, turnNumber: state.turnNumber + 1 })).toBe(false);
+    expect(isEndTurnPending(clicked, { ...state, activeSeat: (state.activeSeat + 1) % state.seats.length })).toBe(false);
+    // Nothing clicked yet.
+    expect(isEndTurnPending(null, state)).toBe(false);
+  });
+
+  it('styles the clicked End Turn button red, even while disabled', () => {
+    const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.action-btn-terminal\[data-end-turn-pending="true"\]\s*\{[^}]*#7a1717/s);
+    expect(css).toMatch(/\.action-btn-terminal\[data-end-turn-pending="true"\]:disabled\s*\{[^}]*opacity:\s*1/s);
   });
 
   it('offers explore when weapons make it legal', () => {
