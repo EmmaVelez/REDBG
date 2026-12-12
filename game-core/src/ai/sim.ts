@@ -1,6 +1,6 @@
 
 import type { Action, GameState, GameSetup, CardDef } from '../types';
-import { setup, startTurn, checkWin } from '../engine/game';
+import { setup, startTurnIfReady, checkWin } from '../engine/game';
 import { applyAction } from '../engine/actions';
 import { chooseBotAction, type BotDifficulty } from './bot';
 import { cardsForScenario, pilesForScenario, SCENARIOS } from '../data/cards';
@@ -147,7 +147,9 @@ export function playBotGameFrom(
       if (onAction) {
         onAction(promptAction, current);
       }
+      const beforePrompt = current;
       current = applyAction(current, promptAction);
+      current = startTurnIfReady(beforePrompt, current);
       actions += 1;
       continue;
     }
@@ -160,19 +162,15 @@ export function playBotGameFrom(
     }
 
     // 2d. Apply action (throws if illegal, which should not happen)
+    // 2e. A resolving end-of-turn choice (recall prompt, Jill skip) advances the
+    // seat from here, exactly like an endTurn does - start the next seat only
+    // when a turn really ended and no prompt/post-turn choice is pending.
+    const beforeAction = current;
     current = applyAction(current, action);
+    current = startTurnIfReady(beforeAction, current);
 
-    // 2e. Increment actions
+    // 2f. Increment actions
     actions += 1;
-
-    // 2f. Advance turn if action was endTurn AND the turn actually ended.
-    // A "you can ... at the end of your turn" card (AM-007 Ammo x30, CAC-013,
-    // Jill's keep) returns from the endTurn case with a prompt still open and
-    // the turn NOT advanced — the prompt's resolver finishes the turn. Calling
-    // startTurn here would re-start the SAME seat and drop its Play Area.
-    if (action.type === 'endTurn' && current.prompts.length === 0) {
-      current = startTurn(current);
-    }
   }
 
   // 3. After the loop: Check final win state

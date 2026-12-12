@@ -291,6 +291,24 @@ describe('Mercenaries weapons', () => {
     expect(Object.values(ended.marketPiles).some(p => p.cards.includes(weapon))).toBe(true);
   });
 
+  it('WE-049 trashed at end of turn leaves the Inventory (and a downed seat) too', () => {
+    const s = mercGame('ch-044');
+    const withWeapon = addCard(s, 0, 'we-049', 'inventory');
+    const weapon = withWeapon.seats[0]?.inventory.find(id => withWeapon.cards[id]?.cardId === 'we-049');
+    expect(weapon).toBeDefined();
+    const armed = tune(withWeapon, { trashAtEndOfTurn: [weapon as string] });
+    const ended = applyAction(armed, { type: 'endTurn', seat: 0 });
+    expect(ended.seats[0]?.inventory).not.toContain(weapon);
+    expect(Object.values(ended.marketPiles).flatMap(p => p.cards).filter(id => id === weapon)).toHaveLength(1);
+
+    // A downed seat skips the refill, but the "Trash at the end of the turn"
+    // still removes the card from its Inventory exactly once.
+    const downed = tune(withWeapon, { trashAtEndOfTurn: [weapon as string], downed: true, hp: 0 });
+    const endedDowned = applyAction(downed, { type: 'endTurn', seat: 0 });
+    expect(endedDowned.seats[0]?.inventory).not.toContain(weapon);
+    expect(Object.values(endedDowned.marketPiles).flatMap(p => p.cards).filter(id => id === weapon)).toHaveLength(1);
+  });
+
   it('WE-050 Reliable Blade: on defeat, optional +10 Gold and Trash at end of turn', () => {
     const s = mercGame('ch-044');
     const withWeapon = addCard(s, 0, 'we-050');

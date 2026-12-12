@@ -1,4 +1,4 @@
-import { setup, startTurn, checkWin } from './game';
+import { setup, startTurn, startTurnIfReady, checkWin } from './game';
 import { PREMIER_CARDS, FIRST_TIMER_PILES, pilesForScenario, cardsForScenario, SCENARIOS, STANDARD_MANSION_DECK } from '../data/cards';
 import type { GameSetup, GameState, CardInstance, CardDef, PlayerState } from '../types';
 
@@ -590,4 +590,31 @@ test('checkWin: Sherry last alive, exact tie -> shared victory', () => {
   const c = checkWin(end);
   expect(c.endReason).toBe('sherryLastAlive');
   expect(c.winners).toEqual([0, 1]);
+});
+
+test('startTurnIfReady starts the next seat when a prompt finished the turn', () => {
+  const s = setup2(1);
+  const ended: GameState = {
+    ...s,
+    turnNumber: s.turnNumber + 1,
+    activeSeat: 1,
+    // The ending seat's stale per-turn snapshot must not leak into the next
+    // seat's turn: startTurn rebuilds it.
+    seats: s.seats.map((p, i) => i === 1
+      ? { ...p, actionsLeft: 0, hand: [], trashAtEndOfTurn: ['we-1#s2_1'] }
+      : p),
+  };
+  // An ordinary mid-turn action does not advance the turn.
+  expect(startTurnIfReady(s, s)).toBe(s);
+  // A still-pending end-of-turn prompt keeps the next turn closed.
+  const held: GameState = {
+    ...ended,
+    prompts: [{ id: 'recall', seat: 0, text: 'Recall?', options: ['Yes'], payload: {} }],
+  };
+  expect(startTurnIfReady(s, held)).toBe(held);
+
+  const started = startTurnIfReady(s, ended);
+  expect(started).not.toBe(ended);
+  expect(started.seats[1]?.trashAtEndOfTurn).toBeUndefined();
+  expect(started.seats[1]?.actionsLeft).toBeGreaterThanOrEqual(1);
 });

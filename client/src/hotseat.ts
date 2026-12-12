@@ -1,6 +1,6 @@
 import {
   setup,
-  startTurn,
+  startTurnIfReady,
   checkWin,
   applyAction,
   validateAction,
@@ -99,14 +99,11 @@ export function applyHotseatAction(state: GameState, action: Action): HotseatRes
     return { ok: false, reason: checked.reason, state, gameOver: false, winners: [] };
   }
   let next = applyAction(state, action);
-  // A CAC-013 "From Bad to Worse" prompt can hold the turn open (same ruling as
-  // the server host): only auto-start the next seat once no prompt is pending.
-  // The END-OF-TURN PHASE holds the turn open: startTurn runs only once no
-  // prompt is pending AND no seat is waiting on its post-turn choice.
-  if (action.type === 'endTurn' && next.prompts.length === 0
-    && next.pendingEndPhaseSeat === undefined) {
-    next = startTurn(next);
-  }
+  // An end-of-turn CHOICE (AM-007, CW-025, Jill's skip) finishes the turn from a
+  // later prompt answer, so decide from the turn number rather than the action
+  // type: startTurn only once a turn really ended and no prompt or post-turn
+  // choice is still pending.
+  next = startTurnIfReady(state, next);
   const win = checkWin(next);
   return { ok: true, state: next, gameOver: win.gameOver, winners: win.winners, endReason: win.endReason };
 }

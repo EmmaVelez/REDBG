@@ -2,6 +2,7 @@ import { applyAction } from './actions';
 import { validateAction } from './validate';
 import { exploreDamage } from './explore';
 import { setup, startTurn } from './game';
+import { returnTrashedCardsToPiles } from './cards';
 import { PREMIER_CARDS, FIRST_TIMER_PILES, STANDARD_MANSION_DECK } from '../data/cards';
 import { enumerateLegalActions } from '../ai/enumerate';
 import type { GameState, CardInstance, CardDef, PlayerState } from '../types';
@@ -241,6 +242,37 @@ test('used Grenade returns to its pile even when that pile is depleted', () => {
   expect(next.removed).not.toContain(grenadeId);
   expect(next.marketPiles[grenadePile!.pileId]!.cards).toEqual([grenadeId]);
   expect(next.cards[grenadeId]?.location).toMatchObject({ zone: 'marketPile', pileId: grenadePile!.pileId });
+});
+
+test('returnTrashedCardsToPiles never duplicates an instance already in its pile', () => {
+  const s = setup(
+    {
+      seed: 11,
+      players: [
+        { name: 'P', controller: 'human', characterCardId: 'ch-002' },
+        { name: 'Foe', controller: 'human', characterCardId: 'ch-003' },
+      ],
+    },
+    PREMIER_CARDS,
+    FIRST_TIMER_PILES,
+    STANDARD_MANSION_DECK,
+  );
+  const pile = Object.values(s.marketPiles).find(p => p.cards.length > 0)!;
+  const id = pile.cards[0]!;
+  // A card that a disposal path already returned to its pile can still be
+  // listed in `removed`; the trash rule must clear that entry instead of
+  // appending a second copy of the same instance.
+  const after: GameState = {
+    ...s,
+    removed: [...s.removed, id],
+    cards: {
+      ...s.cards,
+      [id]: { ...s.cards[id]!, location: { zone: 'marketPile', index: 0, pileId: pile.pileId } },
+    },
+  };
+  const out = returnTrashedCardsToPiles(s, after);
+  expect(out.marketPiles[pile.pileId]!.cards.filter(x => x === id)).toHaveLength(1);
+  expect(out.removed).not.toContain(id);
 });
 
 test('First Aid Spray', () => {

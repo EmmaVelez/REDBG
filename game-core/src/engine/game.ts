@@ -1443,6 +1443,24 @@ export function startTurn(state: GameState): GameState {
   return applyHealTracking(state, dropEmptyPrompts(turned));
 }
 
+/**
+ * Start the next seat's turn when the action that just resolved really ended
+ * a turn (advanceTurn bumps the turn number) and nothing is still pending.
+ *
+ * Keying auto-start on `action.type === 'endTurn'` was wrong: an end-of-turn
+ * CHOICE (AM-007 Ammo x30, CW-025 Elephant Killer, PR-002 Jill's skip) holds
+ * the turn open, and the later `chooseOption` that advances the seat was never
+ * followed by startTurn. The next seat then played on the ending seat's stale
+ * per-turn snapshot (leftover `trashAtEndOfTurn` re-trashed a card it no
+ * longer owned). postTurnTrashChoose is unaffected: its turn number was
+ * already bumped by the endTurn action, and applyAction starts it in place.
+ */
+export function startTurnIfReady(before: GameState, after: GameState): GameState {
+  if (after.turnNumber === before.turnNumber) return after;
+  if (after.prompts.length > 0 || after.pendingEndPhaseSeat !== undefined) return after;
+  return startTurn(after);
+}
+
 function startTurnInternal(state: GameState): GameState {
   if (state.phase !== 'main') {
     return state;

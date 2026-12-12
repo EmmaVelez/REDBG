@@ -1,5 +1,5 @@
 export * from "./types";
-export { setup, startTurn, checkWin } from "./engine/game";
+export { setup, startTurn, startTurnIfReady, checkWin } from "./engine/game";
 export {
   b4mActiveCampaignSkills,
   b4mBuyCampaignSkill,

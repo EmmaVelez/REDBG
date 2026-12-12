@@ -712,8 +712,10 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
       ];
 
       // Mansion attachment effects at end of turn (e.g., Rampage trashing
-      // inventory cards). Applied to the active player's inventory.
-      let currentInventory = [...player.inventory];
+      // inventory cards). Applied to the active player's inventory. Cards the
+      // player marked "Trash at the end of the turn" leave from ANY zone: an
+      // effect may have moved the weapon into the Inventory since it was used.
+      let currentInventory = player.inventory.filter(id => !trashSet.has(id));
       let currentRemoved = removedAfterTrash;
       let currentTrashCounts = { ...(state.attachmentTrashCounts ?? {}) };
       let currentAttachments = [...(state.mansionAttachments ?? [])];
@@ -841,6 +843,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           ...player,
           hp: hordeHp,
           hand: [],
+          inventory: player.inventory.filter(id => !trashSet.has(id)),
           discard: discardAfterTrash,
           // B4M-MA-086 is never discarded at end of turn, even on a skipped
           // (downed) turn. A copy used this turn leaves the game instead.

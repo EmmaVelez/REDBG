@@ -202,6 +202,13 @@ export function returnTrashedCardsToPiles(before: GameState, after: GameState): 
     if (EXPLICIT_REMOVE_RE.test(def.text ?? '')) continue;
     const pileId = marketPileIdFor(out, def.id);
     if (pileId === undefined) continue;
+    // The instance may already be resting in a pile (e.g. a played card
+    // returned by its own disposal path, then seen again as a trash candidate).
+    // Never append a second copy: an instance can only be in one zone.
+    if (Object.values(out.marketPiles).some(p => p.cards.includes(id))) {
+      out = { ...out, removed: out.removed.filter(x => x !== id) };
+      continue;
+    }
     const pile = out.marketPiles[pileId];
     if (pile === undefined) continue;
     out = {
