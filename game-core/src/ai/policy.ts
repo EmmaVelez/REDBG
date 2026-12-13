@@ -65,6 +65,20 @@ function isSkipTurnOption(state: GameState, action: Action): boolean {
  * still allowed to buy/play its way out first - the override below only fires
  * once the normal scoring has chosen to end the turn.
  */
+/**
+ * True for an Explore/Attack that fights bare-handed (no Weapons, and for
+ * Infected attackers no Infection cards either). Such actions deal no
+ * Damage; they only looked attractive because the explore pool is not
+ * zeroed for non-ending actions.
+ */
+function isUnarmedFight(action: Action): boolean {
+  if (action.type === 'explore') return action.weapons.length === 0;
+  if (action.type === 'attack') {
+    return (action.weapons ?? []).length === 0 && (action.infectionCardIds ?? []).length === 0;
+  }
+  return false;
+}
+
 export function isUnarmedDeadEnd(state: GameState, seat: number): boolean {
   const player = state.seats[seat];
   if (player === undefined) return false;
@@ -248,10 +262,12 @@ export function chooseGreedyAction(state: GameState, seat: number, options?: Enu
       continue;
     }
     const isExplore = action.type === 'explore';
-    const isUnarmed = isExplore && action.weapons.length === 0;
+    const isUnarmed = isUnarmedFight(action);
     // An unarmed explore is only worth playing when a forced-Explore
     // obligation leaves no alternative — or when the seat must be pushed to
-    // act and exploring is the only way the game can still move.
+    // act and exploring is the only way the game can still move. Same for
+    // bare-handed attacks in Versus: they deal nothing and only look free
+    // because the explore pool is not zeroed for non-ending actions.
     if (isUnarmed && !mustExploreNow(state, seat) && !forceProgress) {
       continue;
     }
@@ -507,8 +523,8 @@ export function choosePlayoutAction(state: GameState, seat: number, options?: En
       continue;
     }
     if (sameCoreState(state, next)) continue;
-    // See chooseGreedyAction: never volunteer an unarmed explore.
-    if (action.type === 'explore' && action.weapons.length === 0 && !mustExploreNow(state, seat)) continue;
+    // See chooseGreedyAction: never volunteer an unarmed explore/attack.
+    if (isUnarmedFight(action) && !mustExploreNow(state, seat)) continue;
 
     const endsTurn = action.type === 'endTurn' || isSkipTurnOption(state, action);
     const raw = evaluateState(

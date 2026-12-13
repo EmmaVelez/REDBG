@@ -267,7 +267,10 @@ export function evaluateState(state: GameState, seat: number, options?: Evaluate
   // owned value so that higher-cost / higher-yield cards score above cheaper
   // ones (otherwise bots always buy the cheapest pile first, capping out at
   // whatever fits in starting gold). Market pull gives character-specific
-  // preferences on top of raw value.
+  // preferences on top of raw value. Skipped in Versus: gold resets every
+  // turn and piles are deep, so unspent market potential is near-worthless
+  // there — and counting it penalizes buying the expensive top card (the
+  // pull vanishes with the gold), which kept versus bots on free ammo.
   let affordablePiles = 0;
   for (const pile of Object.values(state.marketPiles)) {
     const topCardInstanceId = pile.cards[0];
@@ -282,7 +285,7 @@ export function evaluateState(state: GameState, seat: number, options?: Evaluate
     const ownedVal = cardOwnedValue(topCardDef, abilities, state, bloat, infectionLevel);
     affordablePiles += 8 + Math.floor(ownedVal * 0.6) + marketPull(topCardDef, abilities, bloat);
   }
-  total += affordablePiles;
+  if (state.versusMode !== true) total += affordablePiles;
 
   // 2.14. Attached trophies
   total += player.attached.length * 25;
@@ -332,7 +335,7 @@ function activeAbilities(state: GameState, player: PlayerState): readonly Charac
  */
 function cardHeldValue(cardDef: CardDef, abilities: readonly CharacterAbility[], state: GameState, bloat: number, infectionLevel = 0): number {
   if (cardDef.type === 'weapon') {
-    const base = (cardDef.damage === undefined ? 10 : weaponBaseValue(cardDef.damage));
+    const base = (cardDef.damage === undefined ? 10 : weaponBaseValue(cardDef.damage, state.versusMode === true));
     return base + weaponAffinityBonus(abilities, cardDef);
   }
   if (cardDef.type === 'ammunition') {
@@ -358,7 +361,7 @@ function cardHeldValue(cardDef: CardDef, abilities: readonly CharacterAbility[],
  */
 function cardOwnedValue(cardDef: CardDef, abilities: readonly CharacterAbility[], state: GameState, bloat: number, infectionLevel = 0): number {
   if (cardDef.type === 'weapon') {
-    const base = (cardDef.damage === undefined ? 10 : weaponBaseValue(cardDef.damage));
+    const base = (cardDef.damage === undefined ? 10 : weaponBaseValue(cardDef.damage, state.versusMode === true));
     return base + weaponAffinityBonus(abilities, cardDef);
   }
   if (cardDef.type === 'ammunition') {
@@ -408,9 +411,17 @@ function marketPull(cardDef: CardDef, abilities: readonly CharacterAbility[], bl
   return 0;
 }
 
-/** Base value of a weapon from its damage stat: 10 + damage/5 (floored). */
-function weaponBaseValue(damage: number): number {
-  return 10 + Math.floor(damage / 5);
+/** Base value of a weapon from its damage stat: 10 + damage/5 (floored).
+ *  In Versus Mode damage IS the win condition — every point of weapon
+ *  Damage is opponent Health removed every future turn — so weapons are
+ *  valued at 10 + damage * VERSUS_DAMAGE_WEIGHT there. Without it a
+ *  25-Damage shotgun (worth 15) never beats a free Ammo x10 (worth 48) or
+ *  an immediate attack, and versus bots never build damage. The weight
+ *  is high because a point of Damage pays out every turn the weapon is
+ *  drawn, and with one Buy per turn it must outrank the free-ammo buy. */
+const VERSUS_DAMAGE_WEIGHT = 6;
+function weaponBaseValue(damage: number, versus = false): number {
+  return versus ? 10 + damage * VERSUS_DAMAGE_WEIGHT : 10 + Math.floor(damage / 5);
 }
 
 /**
