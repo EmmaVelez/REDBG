@@ -1,6 +1,6 @@
 import type { CardDef } from '../types';
 import type { ScenarioId } from './cards';
-import { PREMIER_CARDS, FIRST_TIMER_PILES, STARTING_DECK, MANSION_EXTRA_ITEM_IDS, FIRST_TIMER_SCENARIO_ID, pilesForScenario, cardsForScenario, scenarioGroup, scenarioBaseSets, SCENARIOS, MERCENARIES_BASIC_RESOURCES, MERCENARIES_BASIC_RESOURCE_CARDS } from './cards';
+import { PREMIER_CARDS, FIRST_TIMER_PILES, STARTING_DECK, MANSION_EXTRA_ITEM_IDS, FIRST_TIMER_SCENARIO_ID, pilesForScenario, cardsForScenario, scenarioGroup, scenarioBaseSets, SCENARIOS, MERCENARIES_BASIC_RESOURCES, MERCENARIES_BASIC_RESOURCE_CARDS, THE_CULT_MANSION, TRIBAL_TECHNOLOGY_MANSION, MAJINI_ROCK_MANSION, MERCENARY_DIFFICULTY_MANSIONS, MERCENARY_DIFFICULTIES, mercenaryDifficultyMansionFor, supportsMercenaryDifficulty } from './cards';
 import { MERCENARIES_CARDS } from './mercenaries';
 
 const byId = new Map(PREMIER_CARDS.map(c => [c.id, c]));
@@ -339,5 +339,86 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioBaseSets('infectionBalance')).toBe('Premier + Outbreak');
     expect(scenarioBaseSets('b4mAda2')).toBe('Back For More');
     expect(scenarioBaseSets('b4mNeoUmbrellaMerc')).toBe('Back For More');
+  });
+});
+
+describe('Mercenaries difficulty mansions (RE5 rulebook pp.10-11 / Booklet v2 p.3)', () => {
+  const total = (list: ReadonlyArray<{ cardId: string; count: number }>): number =>
+    list.reduce((n, m) => n + m.count, 0);
+  const counts = (list: ReadonlyArray<{ cardId: string; count: number }>): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const m of list) out[m.cardId] = (out[m.cardId] ?? 0) + m.count;
+    return out;
+  };
+
+  test('the three presets match the booklet card-for-card', () => {
+    // Easy "The Cult" [26]
+    expect(counts(THE_CULT_MANSION)).toEqual({
+      'ma-077': 1, 'ma-078': 1, 'ma-081': 3, 'ma-083': 3, 'ma-084': 3,
+      'ma-086': 3, 'ma-093': 3, 'ma-094': 3, 'ma-095': 3, 'ma-096': 3,
+    });
+    // Normal "Tribal Technology" [30]
+    expect(counts(TRIBAL_TECHNOLOGY_MANSION)).toEqual({
+      'ma-075': 2, 'ma-076': 3, 'ma-077': 1, 'ma-078': 1, 'ma-082': 2,
+      'ma-087': 3, 'ma-088': 3, 'ma-089': 3, 'ma-090': 3, 'ma-091': 3,
+      'ma-097': 3, 'ma-098': 3,
+    });
+    // Hard "Majini Rock" [30]
+    expect(counts(MAJINI_ROCK_MANSION)).toEqual({
+      'ma-073': 3, 'ma-074': 3, 'ma-076': 3, 'ma-077': 1, 'ma-078': 1,
+      'ma-079': 3, 'ma-080': 2, 'ma-082': 2, 'ma-085': 3, 'ma-092': 3,
+      'ma-097': 3, 'ma-098': 3,
+    });
+  });
+
+  test('printed totals: 26 / 30 / 30', () => {
+    expect(total(THE_CULT_MANSION)).toBe(26);
+    expect(total(TRIBAL_TECHNOLOGY_MANSION)).toBe(30);
+    expect(total(MAJINI_ROCK_MANSION)).toBe(30);
+  });
+
+  test('every preset card resolves in the Mercenaries set; Red Executioner is the BOSS', () => {
+    const mercIds = new Set(MERCENARIES_CARDS.map(c => c.id));
+    for (const list of [THE_CULT_MANSION, TRIBAL_TECHNOLOGY_MANSION, MAJINI_ROCK_MANSION]) {
+      // No duplicate entries within a preset.
+      expect(new Set(list.map(m => m.cardId)).size).toBe(list.length);
+      for (const m of list) expect(mercIds.has(m.cardId), m.cardId).toBe(true);
+      // Each preset carries exactly one Red Executioner and one Chicken, and
+      // never Uroboros Aheri (the default-mansion Story win).
+      expect(counts(list)['ma-078']).toBe(1);
+      expect(counts(list)['ma-077']).toBe(1);
+      expect(counts(list)['ma-010']).toBeUndefined();
+    }
+    const boss = MERCENARIES_CARDS.find(c => c.id === 'ma-078');
+    expect(boss?.infectedEffects?.some(e => e.kind === 'onNotDefeatedMoveHighestDecorationAttachedToBottomThenShuffle')).toBe(true);
+  });
+
+  test('the display registry lists Easy, Normal, Hard in order', () => {
+    expect(MERCENARY_DIFFICULTIES.map(d => d.id)).toEqual(['theCult', 'tribalTechnology', 'majiniRock']);
+    expect(MERCENARY_DIFFICULTIES.map(d => d.label)).toEqual(['Easy', 'Normal', 'Hard']);
+    expect(MERCENARY_DIFFICULTIES.map(d => d.name)).toEqual(['The Cult', 'Tribal Technology', 'Majini Rock']);
+    expect(MERCENARY_DIFFICULTIES[0]!.mansion).toBe(THE_CULT_MANSION);
+    expect(MERCENARY_DIFFICULTIES[1]!.mansion).toBe(TRIBAL_TECHNOLOGY_MANSION);
+    expect(MERCENARY_DIFFICULTIES[2]!.mansion).toBe(MAJINI_ROCK_MANSION);
+    expect(mercenaryDifficultyMansionFor('theCult')).toBe(THE_CULT_MANSION);
+    expect(mercenaryDifficultyMansionFor('tribalTechnology')).toBe(TRIBAL_TECHNOLOGY_MANSION);
+    expect(mercenaryDifficultyMansionFor('majiniRock')).toBe(MAJINI_ROCK_MANSION);
+    expect(MERCENARY_DIFFICULTY_MANSIONS.theCult).toBe(THE_CULT_MANSION);
+  });
+
+  test('applicability: exactly the 18 Mercenaries-mansion scenarios', () => {
+    const supported = SCENARIOS.filter(s => supportsMercenaryDifficulty(s.id)).map(s => s.id);
+    expect(supported.sort()).toEqual([
+      'additionalBenefits', 'bigInventoryWins', 'buyingSpree', 'differentMethods',
+      'drawPower', 'easyActions', 'everyWayOut', 'giveaway', 'goldenStandard',
+      'handToHand', 'interaction', 'lawOfThieves', 'mercenaries', 'neophyte',
+      'oldMeetsNew', 'quickTactics', 'standardPlay', 'weaponClub',
+    ].sort());
+    // Story scenarios on other mansions, Outbreak, Versus and B4M are excluded.
+    for (const id of ['firstTimer', 'classicHorror', 'nightmare', 'outbreak', 'megaMoney', 'aGunIsAGun', 'specialForces', 'infestedPoliceStation', 'infestedShoppingMallOutbreak', 'b4mJake1', 'b4mNeoUmbrellaMerc', 'quickAndEasy']) {
+      expect(supportsMercenaryDifficulty(id), id).toBe(false);
+    }
+    expect(supportsMercenaryDifficulty(undefined)).toBe(false);
+    expect(supportsMercenaryDifficulty('notAScenario')).toBe(false);
   });
 });

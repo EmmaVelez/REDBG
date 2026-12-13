@@ -277,6 +277,54 @@ describe('createRoomStore', () => {
     expect(() => store.setVersusMode(room.roomCode, 'c1', false)).toThrow('game already started');
   });
 
+  it('mercenary difficulty records the preset, clears with null, and is guarded', () => {
+    const store = createRoomStore(() => 0.3);
+    const room = store.createRoom('c1', 'Host', 'mercenaries');
+    expect(room.mercenaryDifficulty).toBeUndefined();
+
+    for (const d of ['theCult', 'tribalTechnology', 'majiniRock'] as const) {
+      const set = store.setMercenaryDifficulty(room.roomCode, 'c1', d);
+      expect(set.mercenaryDifficulty).toBe(d);
+      expect(store.toSnapshot(set).mercenaryDifficulty).toBe(d);
+    }
+    const cleared = store.setMercenaryDifficulty(room.roomCode, 'c1', null);
+    expect(cleared.mercenaryDifficulty).toBeUndefined();
+    expect(store.toSnapshot(cleared).mercenaryDifficulty).toBeUndefined();
+
+    expect(() => store.setMercenaryDifficulty(room.roomCode, 'stranger', 'theCult')).toThrow('not the host');
+    store.startGame(room.roomCode, 'c1');
+    expect(() => store.setMercenaryDifficulty(room.roomCode, 'c1', 'theCult')).toThrow('game already started');
+  });
+
+  it('createRoom carries the difficulty only for Mercenaries-mansion scenarios', () => {
+    const store = createRoomStore(() => 0.3);
+    const room = store.createRoom('c1', 'Host', 'mercenaries', false, undefined, undefined, false, [], 1, false, false, false, false, false, false, false, 'ffa', [], false, 'theCult');
+    expect(room.mercenaryDifficulty).toBe('theCult');
+    expect(store.toSnapshot(room).mercenaryDifficulty).toBe('theCult');
+    expect(() => store.createRoom('c2', 'Host2', 'firstTimer', false, undefined, undefined, false, [], 1, false, false, false, false, false, false, false, 'ffa', [], false, 'theCult'))
+      .toThrow('does not support a Mercenaries difficulty mansion');
+  });
+
+  it('difficulty is rejected on unsupported scenarios and under Versus', () => {
+    const store = createRoomStore(() => 0.3);
+    const room = store.createRoom('c1', 'Host', 'mercenaries');
+    expect(() => store.setMercenaryDifficulty(room.roomCode, 'c1', 'majiniRock')).not.toThrow();
+    // Versus has no Mansion — the difficulty cannot be set while it is on, and
+    // switching Versus on drops an existing pick.
+    store.setVersusMode(room.roomCode, 'c1', true);
+    expect(store.getRoom(room.roomCode)?.mercenaryDifficulty).toBeUndefined();
+    expect(() => store.setMercenaryDifficulty(room.roomCode, 'c1', 'majiniRock')).toThrow('Versus Mode has no Mansion');
+    store.setVersusMode(room.roomCode, 'c1', false);
+    store.setMercenaryDifficulty(room.roomCode, 'c1', 'majiniRock');
+    // Moving to a scenario without the Mercenaries mansion drops the pick;
+    // moving between supported scenarios keeps it.
+    store.setScenario(room.roomCode, 'c1', 'neophyte');
+    expect(store.getRoom(room.roomCode)?.mercenaryDifficulty).toBe('majiniRock');
+    store.setScenario(room.roomCode, 'c1', 'classicHorror');
+    expect(store.getRoom(room.roomCode)?.mercenaryDifficulty).toBeUndefined();
+    expect(() => store.setMercenaryDifficulty(room.roomCode, 'c1', 'theCult')).toThrow('does not support a Mercenaries difficulty mansion');
+  });
+
   it('setUsherMode records the flag; guarded to host + lobby', () => {
     const store = createRoomStore(() => 0.3);
     const room = store.createRoom('c1', 'Host', 'firstTimer', false, undefined, undefined, false, [], 1, false, true);

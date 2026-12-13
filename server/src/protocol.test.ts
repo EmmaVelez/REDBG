@@ -25,6 +25,9 @@ describe('protocol round trips', () => {
     { name: 'setMercenaryMode', msg: { kind: 'setMercenaryMode', mercenaryMode: true } },
     { name: 'setMercenaryTeamMode', msg: { kind: 'setMercenaryTeamMode', mercenaryTeamMode: '1v3' } },
     { name: 'setMercenarySeatTeams', msg: { kind: 'setMercenarySeatTeams', mercenarySeatTeams: [0, 1, 1, 1] } },
+    { name: 'setMercenaryDifficulty', msg: { kind: 'setMercenaryDifficulty', mercenaryDifficulty: 'theCult' } },
+    { name: 'setMercenaryDifficulty clear', msg: { kind: 'setMercenaryDifficulty', mercenaryDifficulty: null } },
+    { name: 'createRoom mercenaries with difficulty', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'mercenaries', partnerMode: false, mercenaryDifficulty: 'majiniRock' } },
     { name: 'setPartnerMode', msg: { kind: 'setPartnerMode', partnerMode: true } },
     { name: 'createRoom with custom cards', msg: { kind: 'createRoom', playerName: 'Manny', scenario: 'firstTimer', partnerMode: false, skillSystem: true, customCards: ['mx-001'] } },
     { name: 'setCustomCards', msg: { kind: 'setCustomCards', customCards: ['mx-001'] } },
@@ -193,6 +196,20 @@ describe('protocol validation', () => {
     expect(validateMessage({ kind: 'setMercenaryTeamMode', mercenaryTeamMode: 'free-for-all' }).ok).toBe(false);
     expect(validateMessage({ kind: 'setMercenarySeatTeams', mercenarySeatTeams: 'nope' }).ok).toBe(false);
     expect(validateMessage({ kind: 'setMercenarySeatTeams', mercenarySeatTeams: [0, 1, 2, 3] }).ok).toBe(true);
+  });
+
+  it('validates mercenaryDifficulty as the three preset ids or null', () => {
+    for (const d of ['theCult', 'tribalTechnology', 'majiniRock']) {
+      expect(validateMessage({ kind: 'setMercenaryDifficulty', mercenaryDifficulty: d }).ok).toBe(true);
+      expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'mercenaries', partnerMode: false, mercenaryDifficulty: d }).ok).toBe(true);
+    }
+    expect(validateMessage({ kind: 'setMercenaryDifficulty', mercenaryDifficulty: null }).ok).toBe(true);
+    expect(validateMessage({ kind: 'setMercenaryDifficulty', mercenaryDifficulty: 'easy' }).ok).toBe(false);
+    expect(validateMessage({ kind: 'setMercenaryDifficulty', mercenaryDifficulty: 1 }).ok).toBe(false);
+    expect(validateMessage({ kind: 'setMercenaryDifficulty' }).ok).toBe(false);
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'mercenaries', partnerMode: false, mercenaryDifficulty: 'normal' }).ok).toBe(false);
+    // Omitted stays valid (default mansion).
+    expect(validateMessage({ kind: 'createRoom', playerName: 'M', scenario: 'mercenaries', partnerMode: false }).ok).toBe(true);
   });
 
   it('validates clockMode as a boolean', () => {

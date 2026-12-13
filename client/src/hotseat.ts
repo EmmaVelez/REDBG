@@ -10,7 +10,7 @@ import {
   cardsForScenario,
   isVersusScenario,
 } from '@re/game-core';
-import type { Action, GameState, PlayerView, ScenarioId, MercenaryTeamMode } from '@re/game-core';
+import type { Action, GameState, PlayerView, ScenarioId, MercenaryTeamMode, MercenaryDifficulty } from '@re/game-core';
 
 /**
  * M4-T10 pass-and-play hot-seat driver. The full engine runs IN THE BROWSER
@@ -66,6 +66,8 @@ export interface HotseatOptions {
   readonly mercenaryTeamMode?: MercenaryTeamMode;
   /** Explicit team index per seat (index = setup seat). */
   readonly mercenarySeatTeams?: ReadonlyArray<number>;
+  /** Mercenaries difficulty mansion: swap the Mercenaries mansion for a preset. */
+  readonly mercenaryDifficulty?: MercenaryDifficulty;
   /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
   readonly easyMode?: boolean;
   /** B4M campaign: Skills already bought, keyed by seat. */
@@ -84,7 +86,7 @@ export function createHotseatGame(names: readonly string[], seed: number, scenar
     characterCardId: undefined,
   }));
   const scenarioDef = SCENARIOS.find((s: any) => s.id === scenario);
-  return setup({ scenario, seed: seed, players, outbreakMode: scenario === 'outbreak', easyMode: opts.easyMode, skillSystem: opts.skillSystem, mansionAttachmentMode: opts.mansionAttachmentMode, mercenariesBasicResources: opts.mercenariesBasicResources, locationsMode: opts.locationsMode, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode, customStartingInventories: opts.customStartingInventories, versusMode: opts.versusMode === true || isVersusScenario(scenario), mercenaryMode: opts.mercenaryMode, mercenaryTeamMode: opts.mercenaryTeamMode, ...(opts.mercenarySeatTeams !== undefined ? { mercenarySeatTeams: opts.mercenarySeatTeams } : {}), ...(opts.campaignSkills !== undefined ? { campaignSkills: opts.campaignSkills } : {}), ...(opts.campaignPoints !== undefined ? { campaignPoints: opts.campaignPoints } : {}) }, cardsForScenario(scenario, { skillSystem: opts.skillSystem, customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode }), pilesForScenario(scenario, { customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, infectionMode: opts.infectionMode, versusMode: opts.versusMode === true }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId, (scenarioDef as any)?.b4m);
+  return setup({ scenario, seed: seed, players, outbreakMode: scenario === 'outbreak', easyMode: opts.easyMode, skillSystem: opts.skillSystem, mansionAttachmentMode: opts.mansionAttachmentMode, mercenariesBasicResources: opts.mercenariesBasicResources, locationsMode: opts.locationsMode, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode, customStartingInventories: opts.customStartingInventories, versusMode: opts.versusMode === true || isVersusScenario(scenario), mercenaryMode: opts.mercenaryMode, mercenaryTeamMode: opts.mercenaryTeamMode, ...(opts.mercenarySeatTeams !== undefined ? { mercenarySeatTeams: opts.mercenarySeatTeams } : {}), ...(opts.mercenaryDifficulty !== undefined ? { mercenaryDifficulty: opts.mercenaryDifficulty } : {}), ...(opts.campaignSkills !== undefined ? { campaignSkills: opts.campaignSkills } : {}), ...(opts.campaignPoints !== undefined ? { campaignPoints: opts.campaignPoints } : {}) }, cardsForScenario(scenario, { skillSystem: opts.skillSystem, customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, usherMode: opts.usherMode, clockMode: opts.clockMode, ceMode: opts.ceMode, infectionMode: opts.infectionMode }), pilesForScenario(scenario, { customCards: opts.customCards, mercenariesBasicResources: opts.mercenariesBasicResources, infectionMode: opts.infectionMode, versusMode: opts.versusMode === true }), (scenarioDef as any)?.mansionCards, (scenarioDef as any)?.winInfectedCardId, (scenarioDef as any)?.b4m);
 }
 
 /** The view the device holder is entitled to: their seats cards, everyone elses hidden. */

@@ -79,6 +79,26 @@ describe('createHotseatGame', () => {
     expect(pileIds).not.toContain('six');
   });
 
+  it('mercenaryDifficulty swaps in the preset mansion and the Red Executioner win', () => {
+    const easy = createHotseatGame(['A', 'B'], 1, 'mercenaries', { mercenaryDifficulty: 'theCult' });
+    expect(easy.mansionDeck).toHaveLength(26);
+    expect(easy.endInfectedCardId).toBe('ma-078');
+    expect(easy.mansionDeck.some(id => easy.cards[id]?.cardId === 'ma-010')).toBe(false);
+    const hard = createHotseatGame(['A', 'B'], 1, 'mercenaries', { mercenaryDifficulty: 'majiniRock' });
+    expect(hard.mansionDeck).toHaveLength(30);
+    expect(hard.endInfectedCardId).toBe('ma-078');
+    // Mercenary Mode: the Bonus cards join the preset; the shared clock ends it.
+    const merc = createHotseatGame(['A', 'B'], 1, 'mercenaries', { mercenaryDifficulty: 'tribalTechnology', mercenaryMode: true });
+    expect(merc.mansionDeck).toHaveLength(35);
+    expect(merc.endInfectedCardId).toBeUndefined();
+    expect(merc.b4mMercenary).toBeDefined();
+    // Without the option the full Mercenaries mansion is untouched.
+    const plain = createHotseatGame(['A', 'B'], 1, 'mercenaries');
+    expect(plain.mansionDeck.length).toBeGreaterThan(30);
+    expect(plain.mansionDeck.some(id => plain.cards[id]?.cardId === 'ma-010')).toBe(true);
+    expect(plain.endInfectedCardId).toBeUndefined();
+  });
+
   it('swaps the basic piles for the Mercenaries printings when requested', () => {
     const s = createHotseatGame(['Chris', 'Jill'], 42, 'firstTimer', { mercenariesBasicResources: true });
     const cardIdOf = (id: string): string | undefined => s.cards[id]?.cardId;

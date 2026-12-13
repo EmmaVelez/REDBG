@@ -38,6 +38,22 @@ describe('createHost', () => {
     const chars = s.seats.map(p => p.characterInstanceId.split('#')[0] ?? '');
     expect(new Set(chars).size).toBe(chars.length);
   });
+  it('start passes the Mercenaries difficulty mansion into setup', () => {
+    const store = createRoomStore(() => 0.3);
+    const room = store.createRoom('host-1', 'Host', 'mercenaries');
+    store.joinRoom(room.roomCode, 'p2', 'Player2');
+    store.selectSeat(room.roomCode, 'p2', 1);
+    store.setMercenaryDifficulty(room.roomCode, 'host-1', 'theCult');
+    const latest = store.getRoom(room.roomCode) as NonNullable<ReturnType<typeof store.getRoom>>;
+    const host = createHost(latest);
+    const s = host.start(7);
+    expect(s.mansionDeck).toHaveLength(26);
+    expect(s.endInfectedCardId).toBe('ma-078');
+    const cardIds = new Set(s.mansionDeck.map(id => s.cards[id]?.cardId));
+    expect(cardIds.has('ma-010')).toBe(false); // no Uroboros Aheri in the preset
+    expect(cardIds.has('ma-078')).toBe(true);
+  });
+
   it('start builds an engine state with all seated players', () => {
     const { room } = makePlayingRoom();
     const host = createHost(room);

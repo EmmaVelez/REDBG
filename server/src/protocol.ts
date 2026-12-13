@@ -1,4 +1,4 @@
-import type { Action, PlayerView, ScenarioId, MercenaryTeamMode } from '@re/game-core';
+import type { Action, PlayerView, ScenarioId, MercenaryTeamMode, MercenaryDifficulty } from '@re/game-core';
 import { SCENARIOS } from '@re/game-core';
 
 /**
@@ -9,6 +9,11 @@ import { SCENARIOS } from '@re/game-core';
  */
 function isKnownScenarioId(value: unknown): value is ScenarioId {
 return typeof value === 'string' && SCENARIOS.some(s => s.id === value);
+}
+
+/** The three Mercenaries difficulty mansion ids the lobby may select. */
+function isKnownMercenaryDifficulty(value: unknown): value is MercenaryDifficulty {
+  return value === 'theCult' || value === 'tribalTechnology' || value === 'majiniRock';
 }
 
 /**
@@ -76,6 +81,8 @@ export interface RoomSnapshot {
   readonly mercenaryTeamMode?: MercenaryTeamMode;
   /** Explicit team index per room seat (index = room seat). Empty = defaults. */
   readonly mercenarySeatTeams?: readonly number[];
+  /** Mercenaries difficulty mansion preset (undefined = the scenario's own mansion). */
+  readonly mercenaryDifficulty?: MercenaryDifficulty;
   /** Premier Versus Mode: no Mansion, attack other Characters, first to 3 Decorations. */
   readonly versusMode?: boolean;
   /** Back For More Easy Mode: 4 safe Rounds instead of 2. */
@@ -93,7 +100,7 @@ export interface RoomSnapshot {
 // ---------------------------------------------------------------------------
 
 export type ClientMessage =
-  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean; readonly customStartingInventories?: boolean; readonly mercenaryMode?: boolean; readonly mercenaryTeamMode?: MercenaryTeamMode; readonly mercenarySeatTeams?: readonly number[]; readonly versusMode?: boolean }
+  | { readonly kind: 'createRoom'; readonly playerName: string; readonly scenario: ScenarioId; readonly partnerMode: boolean; readonly mainCharacterId?: string; readonly partnerCharacterId?: string; readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mansionAttachmentMode?: 1 | 2; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean; readonly customStartingInventories?: boolean; readonly mercenaryMode?: boolean; readonly mercenaryTeamMode?: MercenaryTeamMode; readonly mercenarySeatTeams?: readonly number[]; readonly mercenaryDifficulty?: MercenaryDifficulty; readonly versusMode?: boolean }
   | { readonly kind: 'joinRoom'; readonly roomCode: string; readonly playerName: string }
   | { readonly kind: 'reconnect'; readonly token: string }
   | { readonly kind: 'leaveRoom' }
@@ -131,6 +138,8 @@ export type ClientMessage =
   | { readonly kind: 'setMercenaryTeamMode'; readonly mercenaryTeamMode: MercenaryTeamMode }
   /** Host control: assign each room seat a Mercenary team index. */
   | { readonly kind: 'setMercenarySeatTeams'; readonly mercenarySeatTeams: readonly number[] }
+  /** Host control: choose a Mercenaries difficulty mansion (null = the scenario's own). */
+  | { readonly kind: 'setMercenaryDifficulty'; readonly mercenaryDifficulty: MercenaryDifficulty | null }
   /** Host control: Back For More Easy Mode (4 safe Rounds instead of 2). */
   | { readonly kind: 'setEasyMode'; readonly easyMode: boolean }
   /** B4M campaign: buy a Campaign Skill with this seat's banked points. */
@@ -229,7 +238,7 @@ export function validateMessage(value: unknown): DecodeResult {
 
   // Client kinds
   if (k === 'createRoom') {
-    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown; customStartingInventories?: unknown; mercenaryMode?: unknown; mercenaryTeamMode?: unknown; mercenarySeatTeams?: unknown; versusMode?: unknown };
+    const m = value as { kind: string; playerName?: unknown; scenario?: unknown; partnerMode?: unknown; skillSystem?: unknown; customCards?: unknown; mansionAttachmentMode?: unknown; mercenariesBasicResources?: unknown; usherMode?: unknown; clockMode?: unknown; ceMode?: unknown; infectionMode?: unknown; customStartingInventories?: unknown; mercenaryMode?: unknown; mercenaryTeamMode?: unknown; mercenarySeatTeams?: unknown; mercenaryDifficulty?: unknown; versusMode?: unknown };
     if (typeof m.playerName !== 'string') {
       return { ok: false, error: 'createRoom requires a playerName string' };
     }
@@ -274,6 +283,9 @@ export function validateMessage(value: unknown): DecodeResult {
     }
     if (m.mercenarySeatTeams !== undefined && (!Array.isArray(m.mercenarySeatTeams) || m.mercenarySeatTeams.some(n => typeof n !== 'number' || !Number.isInteger(n) || n < 0))) {
       return { ok: false, error: 'createRoom requires a mercenarySeatTeams non-negative integer array when present' };
+    }
+    if (m.mercenaryDifficulty !== undefined && !isKnownMercenaryDifficulty(m.mercenaryDifficulty)) {
+      return { ok: false, error: 'createRoom requires mercenaryDifficulty theCult, tribalTechnology or majiniRock when present' };
     }
     if (m.versusMode !== undefined && typeof m.versusMode !== 'boolean') {
       return { ok: false, error: 'createRoom requires a versusMode boolean when present' };
@@ -382,6 +394,13 @@ export function validateMessage(value: unknown): DecodeResult {
     const m = value as { kind: string; mercenarySeatTeams?: unknown };
     if (!Array.isArray(m.mercenarySeatTeams) || m.mercenarySeatTeams.some(n => typeof n !== 'number' || !Number.isInteger(n) || n < 0)) {
       return { ok: false, error: 'setMercenarySeatTeams requires a non-negative integer array' };
+    }
+    return { ok: true, msg: value as WireMessage };
+  }
+  if (k === 'setMercenaryDifficulty') {
+    const m = value as { kind: string; mercenaryDifficulty?: unknown };
+    if (m.mercenaryDifficulty !== null && !isKnownMercenaryDifficulty(m.mercenaryDifficulty)) {
+      return { ok: false, error: 'setMercenaryDifficulty requires theCult, tribalTechnology, majiniRock or null' };
     }
     return { ok: true, msg: value as WireMessage };
   }

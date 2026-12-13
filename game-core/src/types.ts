@@ -1707,6 +1707,12 @@ export interface B4mCountdownEntry {
 /** Mercenary Mode team composition (Premier rulebook p.10 / B4M p.24). */
 export type MercenaryTeamMode = 'ffa' | '2v2' | '1v3';
 
+/** Mercenaries difficulty mansion (RE5 rulebook pp.10-11 / Scenario Booklet
+ *  v2 p.3): a curated alternative to the full Mercenaries mansion. "The Cult"
+ *  is Easy, "Tribal Technology" Normal, "Majini Rock" Hard. Each ends the Story
+ *  Mode game when its BOSS, Red Executioner (MA-078), is Defeated. */
+export type MercenaryDifficulty = 'theCult' | 'tribalTechnology' | 'majiniRock';
+
 /** One Mercenary Mode team (B4M p.24-25). */
 export interface B4mMercenaryTeam {
   /** Seats on this team, in seat order. */
@@ -2481,6 +2487,14 @@ export interface GameSetup {
   /** Explicit team index per setup seat (index = 0-based seat). Chosen in the
    *  lobby; when omitted, teams are derived from `mercenaryTeamMode`. */
   readonly mercenarySeatTeams?: ReadonlyArray<number>;
+  /** Mercenaries difficulty mansion (RE5 rulebook pp.10-11 / Scenario Booklet
+   *  v2 p.3): replaces the scenario's Mercenaries mansion with "The Cult"
+   *  (Easy, 26 cards), "Tribal Technology" (Normal, 30) or "Majini Rock"
+   *  (Hard, 30). In Story Mode the game ends when Red Executioner (MA-078) is
+   *  Defeated; in Mercenary Mode the Bonus cards join the preset and the
+   *  shared-clock end rules apply. Offered for scenarios that play with the
+   *  Mercenaries mansion (`supportsMercenaryDifficulty`). */
+  readonly mercenaryDifficulty?: MercenaryDifficulty;
   /** Back For More: the campaign chapter scenario id ('b4m-jake-1', …).
    *  Enables the Co-Op campaign rules (split Mansion, Countdown, Locations,
    *  mandatory Explore, shared defeat/win). */

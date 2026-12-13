@@ -265,6 +265,14 @@ describe('campaign progress (M6)', () => {
     expect(s.lastHotseat?.opts.easyMode).toBe(true);
   });
 
+  it('remembers the Mercenaries difficulty pick and applies it to the game', () => {
+    useGameStore.getState().startHotseat(['A', 'B'], 5, 'mercenaries', { mercenaryDifficulty: 'majiniRock' });
+    const s = useGameStore.getState();
+    expect(s.lastHotseat?.opts.mercenaryDifficulty).toBe('majiniRock');
+    expect(s.hotseat!.game.mansionDeck).toHaveLength(30);
+    expect(s.hotseat!.game.endInfectedCardId).toBe('ma-078');
+  });
+
   it('banks Decorations x players when a Chapter ends', () => {
     const fakeGame = {
       seats: [{ seat: 0, decorations: 3 }, { seat: 1, decorations: 1 }],

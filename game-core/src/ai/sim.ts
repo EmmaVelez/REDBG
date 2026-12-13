@@ -1,5 +1,5 @@
 
-import type { Action, GameState, GameSetup, CardDef } from '../types';
+import type { Action, GameState, GameSetup, CardDef, MercenaryDifficulty } from '../types';
 import { setup, startTurnIfReady, checkWin } from '../engine/game';
 import { applyAction } from '../engine/actions';
 import { chooseBotAction, type BotDifficulty } from './bot';
@@ -37,6 +37,8 @@ export interface SimConfig {
   readonly infectionMode?: boolean;
   /** Premier Versus Mode: no Mansion, attack other Characters, first to 3 Decorations. */
   readonly versusMode?: boolean;
+  /** Mercenaries difficulty mansion: swap the Mercenaries mansion for a preset. */
+  readonly mercenaryDifficulty?: MercenaryDifficulty;
   /** Called with each applied action; can be used for live telemetry or
    *  unit tests that assert action sequences. */
   readonly onAction?: (action: Action, stateBefore: GameState) => void;
@@ -96,6 +98,7 @@ export function playBotGame(config: SimConfig): SimResult {
     ceMode: config.ceMode,
     infectionMode: config.infectionMode,
     versusMode: config.versusMode,
+    mercenaryDifficulty: config.mercenaryDifficulty,
   };
 
   const initialState = setup(setupConfig, cards, piles, mansionCards, winInfectedCardId, b4mDef as never);

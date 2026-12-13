@@ -11,7 +11,7 @@ import { b4mCampaignSkillCleanup } from './campaignSkills';
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { returnTrashedCardsToPiles } from './cards';
-import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, isMercenaryScenario, isVersusScenario, isOutbreakScenario, isSkillSystemScenario, scenarioUsesMercenariesBasics } from '../data/cards';
+import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, mercenaryDifficultyMansionFor, isMercenaryScenario, isVersusScenario, isOutbreakScenario, isSkillSystemScenario, scenarioUsesMercenariesBasics } from '../data/cards';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
@@ -1014,6 +1014,14 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
   // scenario's own copies.
   const mansionCardIds = new Set<string>();
   let flatMansion = versusMode ? [] : (mansionCards ?? b4m?.mansionList);
+  // Mercenaries difficulty mansion (RE5 rulebook pp.10-11 / Booklet v2 p.3):
+  // the lobby selector swaps the scenario's Mercenaries mansion for one of the
+  // three curated presets (The Cult / Tribal Technology / Majini Rock). It is a
+  // whole-deck replacement, applied before the Mercenary Mode modification so
+  // the Bonus cards still join in Mercenary Mode.
+  if (setup.mercenaryDifficulty !== undefined && !versusMode && b4m === undefined) {
+    flatMansion = mercenaryDifficultyMansionFor(setup.mercenaryDifficulty);
+  }
   // Premier Mercenary Mode: replace the Story Mansion cards the rulebook
   // removes with the Bonus cards (MA-018..MA-021). Also applies when the toggle
   // is used on an arbitrary Story/Outbreak scenario.
@@ -1365,6 +1373,12 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
     ...(outbreakMode ? { endInfectedCardId: 'ma-041' } : {}),
     ...(b4m?.boss !== undefined ? { endInfectedCardId: b4m.boss } : {}),
     ...(!outbreakMode && b4m?.boss === undefined && winInfectedCardId !== undefined ? { endInfectedCardId: winInfectedCardId } : {}),
+    // Mercenaries difficulty mansion: the presets carry no Uroboros Aheri, so
+    // the Story Mode win condition falls back to their BOSS, Red Executioner
+    // (RE5 rulebook p.11), when the scenario has no explicit win Infected. In
+    // Mercenary Mode the shared-clock end rules ignore the boss, and Versus has
+    // no Mansion, so it is only set for Story Mode.
+    ...(setup.mercenaryDifficulty !== undefined && !versusMode && !outbreakMode && b4m?.boss === undefined && !premierMercenaryMode && winInfectedCardId === undefined ? { endInfectedCardId: 'ma-078' } : {}),
     supply: supplyIds,
     mansionAttachments: [],
     mansionAttachmentMode: setup.mansionAttachmentMode ?? 1,

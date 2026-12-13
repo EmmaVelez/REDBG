@@ -328,7 +328,7 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         }
         if (session.clientId === null) return; // identity issued at connect
         try {
-          const room = roomStore.createRoom(session.clientId, msg.playerName, msg.scenario, msg.partnerMode, msg.mainCharacterId, msg.partnerCharacterId, msg.skillSystem, msg.customCards, msg.mansionAttachmentMode, msg.mercenariesBasicResources, msg.usherMode, msg.clockMode, msg.ceMode, msg.infectionMode, msg.customStartingInventories, msg.mercenaryMode, msg.mercenaryTeamMode, msg.mercenarySeatTeams, msg.versusMode);
+          const room = roomStore.createRoom(session.clientId, msg.playerName, msg.scenario, msg.partnerMode, msg.mainCharacterId, msg.partnerCharacterId, msg.skillSystem, msg.customCards, msg.mansionAttachmentMode, msg.mercenariesBasicResources, msg.usherMode, msg.clockMode, msg.ceMode, msg.infectionMode, msg.customStartingInventories, msg.mercenaryMode, msg.mercenaryTeamMode, msg.mercenarySeatTeams, msg.versusMode, msg.mercenaryDifficulty);
           session.roomCode = room.roomCode;
           broadcastRoomState(room.roomCode);
         } catch (e) {
@@ -620,6 +620,17 @@ export function createGameServer(options: GameServerOptions = {}): GameServer {
         if (session.roomCode === null || session.clientId === null) return;
         try {
           roomStore.setMercenarySeatTeams(session.roomCode, session.clientId, msg.mercenarySeatTeams);
+          broadcastRoomState(session.roomCode);
+        } catch (e) {
+          send(ws, { kind: 'error', message: (e as Error).message });
+        }
+        return;
+      }
+
+      case 'setMercenaryDifficulty': {
+        if (session.roomCode === null || session.clientId === null) return;
+        try {
+          roomStore.setMercenaryDifficulty(session.roomCode, session.clientId, msg.mercenaryDifficulty);
           broadcastRoomState(session.roomCode);
         } catch (e) {
           send(ws, { kind: 'error', message: (e as Error).message });

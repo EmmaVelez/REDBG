@@ -1,4 +1,4 @@
-﻿import type { CardDef, CardBonuses } from '../types';
+﻿import type { CardDef, CardBonuses, MercenaryDifficulty } from '../types';
 import { ALLIANCE_CARDS } from './alliance';
 import { OUTBREAK_CARDS } from './outbreak';
 import { MERCENARIES_CARDS } from './mercenaries';
@@ -903,6 +903,98 @@ export const MERCENARIES_MANSION: ReadonlyArray<{ cardId: string; count: number 
   // Uroboros Aheri gives the Story Mode win condition (defeat it to win).
   { cardId: 'ma-010', count: 1 },
 ];
+
+/**
+ * Mercenaries difficulty mansions (RE5 rulebook pp.10-11 / Complete Scenario
+ * Booklet v2 p.3). Three curated alternatives to the full Mercenaries mansion,
+ * each with Red Executioner (MA-078) as the BOSS whose defeat ends the Story
+ * Mode game. Transcribed card-for-card from the booklet; the italic flavor line
+ * under each name describes the infected effects, not an extra rule.
+ */
+/** Easy Mansion: "The Cult" [26]. */
+export const THE_CULT_MANSION: ReadonlyArray<{ cardId: string; count: number }> = [
+  { cardId: 'ma-077', count: 1 }, // Chicken
+  { cardId: 'ma-078', count: 1 }, // Red Executioner (BOSS)
+  { cardId: 'ma-081', count: 3 }, // Los Illuminados (Shield)
+  { cardId: 'ma-083', count: 3 }, // Los Ganados (Male)
+  { cardId: 'ma-084', count: 3 }, // Los Ganados (Female)
+  { cardId: 'ma-086', count: 3 }, // Los Illuminados (Scythe)
+  { cardId: 'ma-093', count: 3 }, // Los Ganados (Handscythe)
+  { cardId: 'ma-094', count: 3 }, // Los Ganados (Pitchfork)
+  { cardId: 'ma-095', count: 3 }, // Los Ganados
+  { cardId: 'ma-096', count: 3 }, // Los Illuminados (Bow)
+];
+
+/** Normal Mansion: "Tribal Technology" [30]. */
+export const TRIBAL_TECHNOLOGY_MANSION: ReadonlyArray<{ cardId: string; count: number }> = [
+  { cardId: 'ma-075', count: 2 }, // Giant Majini
+  { cardId: 'ma-076', count: 3 }, // Base Majini (Gun)
+  { cardId: 'ma-077', count: 1 }, // Chicken
+  { cardId: 'ma-078', count: 1 }, // Red Executioner (BOSS)
+  { cardId: 'ma-082', count: 2 }, // J.J.
+  { cardId: 'ma-087', count: 3 }, // Venomous Snake
+  { cardId: 'ma-088', count: 3 }, // Tribal Majini (Bow)
+  { cardId: 'ma-089', count: 3 }, // Tribal Majini (Oil Pot)
+  { cardId: 'ma-090', count: 3 }, // Tribal Majini (Shield)
+  { cardId: 'ma-091', count: 3 }, // Crocodile
+  { cardId: 'ma-097', count: 3 }, // Militia (Bow)
+  { cardId: 'ma-098', count: 3 }, // Base Majini (Shield)
+];
+
+/** Hard Mansion: "Majini Rock" [30]. */
+export const MAJINI_ROCK_MANSION: ReadonlyArray<{ cardId: string; count: number }> = [
+  { cardId: 'ma-073', count: 3 }, // Town Majini
+  { cardId: 'ma-074', count: 3 }, // Town Majini (Shovel)
+  { cardId: 'ma-076', count: 3 }, // Base Majini (Gun)
+  { cardId: 'ma-077', count: 1 }, // Chicken
+  { cardId: 'ma-078', count: 1 }, // Red Executioner (BOSS)
+  { cardId: 'ma-079', count: 3 }, // Big Man Majini
+  { cardId: 'ma-080', count: 2 }, // Chainsaw Majini
+  { cardId: 'ma-082', count: 2 }, // J.J.
+  { cardId: 'ma-085', count: 3 }, // Adjule
+  { cardId: 'ma-092', count: 3 }, // Town Majini (Motorcycle)
+  { cardId: 'ma-097', count: 3 }, // Militia (Bow)
+  { cardId: 'ma-098', count: 3 }, // Base Majini (Shield)
+];
+
+/** The difficulty mansion presets keyed by their lobby selector id. */
+export const MERCENARY_DIFFICULTY_MANSIONS: Readonly<Record<MercenaryDifficulty, ReadonlyArray<{ cardId: string; count: number }>>> = {
+  theCult: THE_CULT_MANSION,
+  tribalTechnology: TRIBAL_TECHNOLOGY_MANSION,
+  majiniRock: MAJINI_ROCK_MANSION,
+};
+
+/** Display metadata for the lobby difficulty selector, in Easy→Hard order. */
+export const MERCENARY_DIFFICULTIES: ReadonlyArray<{
+  readonly id: MercenaryDifficulty;
+  readonly name: string;
+  readonly label: string;
+  readonly mansion: ReadonlyArray<{ cardId: string; count: number }>;
+}> = [
+  { id: 'theCult', name: 'The Cult', label: 'Easy', mansion: THE_CULT_MANSION },
+  { id: 'tribalTechnology', name: 'Tribal Technology', label: 'Normal', mansion: TRIBAL_TECHNOLOGY_MANSION },
+  { id: 'majiniRock', name: 'Majini Rock', label: 'Hard', mansion: MAJINI_ROCK_MANSION },
+];
+
+/** The mansion list for a chosen Mercenaries difficulty. */
+export function mercenaryDifficultyMansionFor(
+  difficulty: MercenaryDifficulty,
+): ReadonlyArray<{ cardId: string; count: number }> {
+  return MERCENARY_DIFFICULTY_MANSIONS[difficulty];
+}
+
+/**
+ * The difficulty selector applies to scenarios that play with the Mercenaries
+ * mansion (the RE5 Mercenaries scenario, the Mercenaries Story Mode scenarios
+ * and the booklet Mercenary Mode scenarios built on it): the three presets are
+ * alternatives to exactly that deck. Registry-driven, like the other supports*
+ * helpers.
+ */
+export function supportsMercenaryDifficulty(id: ScenarioId | string | undefined): boolean {
+  if (id === undefined) return false;
+  const def = SCENARIOS.find(s => s.id === id);
+  return def !== undefined && (def as ScenarioDef).mansionCards === MERCENARIES_MANSION;
+}
 
 export const MERCENARIES_SCENARIO_DEF = {
   id: 'mercenaries' as ScenarioId,

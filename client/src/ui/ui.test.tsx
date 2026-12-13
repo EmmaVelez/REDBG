@@ -1624,6 +1624,7 @@ describe('Lobby (T08)', () => {
     onSetCeMode: () => {},
     onSetInfectionMode: () => {},
     onSetCustomStartingInventories: () => {},
+    onSetMercenaryDifficulty: () => {},
     onSetEasyMode: () => {},
     onSetCharacterSelection: () => {},
     onBuyCampaignSkill: () => {},
@@ -1787,6 +1788,77 @@ describe('Lobby (T08)', () => {
     const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
     expect(html).toContain('data-testid="mercenary-mode-toggle"');
     expect(html).not.toContain('data-testid="mercenary-team-seat-0"');
+  });
+
+  it('shows the Mercenaries difficulty selector for Mercenaries-mansion scenarios', () => {
+    const room = {
+      roomCode: 'ABCDEF',
+      phase: 'lobby' as const,
+      maxSeats: 2,
+      scenario: 'mercenaries' as const,
+      players: [{ clientId: 'c1', name: 'Me', seat: 0, isBot: false, connected: true }],
+      partnerMode: false,
+      skillSystem: false,
+      customCards: [] as string[],
+      mansionAttachmentMode: 1 as const,
+      mercenariesBasicResources: false,
+      usherMode: false,
+      clockMode: false,
+      ceMode: false,
+      infectionMode: false,
+      customStartingInventories: false,
+      mercenaryMode: false,
+      mercenaryTeamMode: 'ffa' as const,
+      mercenarySeatTeams: [] as number[],
+      mercenaryDifficulty: 'theCult' as const,
+      easyMode: false,
+    };
+    const html = renderToStaticMarkup(<Lobby {...lobbyProps({ room, clientId: 'c1' })} />);
+    expect(html).toContain('data-testid="mercenary-difficulty"');
+    expect(html).toContain('Default mansion');
+    expect(html).toContain('Easy — The Cult (26 cards)');
+    expect(html).toContain('Normal — Tribal Technology (30 cards)');
+    expect(html).toContain('Hard — Majini Rock (30 cards)');
+    // The room's pick is the selected option.
+    expect(html).toContain('<option value="theCult" selected="">');
+  });
+
+  it('hides the difficulty selector on other mansions and under Versus', () => {
+    const base = {
+      roomCode: 'ABCDEF',
+      phase: 'lobby' as const,
+      maxSeats: 2,
+      players: [{ clientId: 'c1', name: 'Me', seat: 0, isBot: false, connected: true }],
+      partnerMode: false,
+      skillSystem: false,
+      customCards: [] as string[],
+      mansionAttachmentMode: 1 as const,
+      mercenariesBasicResources: false,
+      usherMode: false,
+      clockMode: false,
+      ceMode: false,
+      infectionMode: false,
+      customStartingInventories: false,
+      easyMode: false,
+    };
+    const story = renderToStaticMarkup(<Lobby {...lobbyProps({ room: { ...base, scenario: 'firstTimer' as const }, clientId: 'c1' })} />);
+    expect(story).not.toContain('data-testid="mercenary-difficulty"');
+    const versus = renderToStaticMarkup(<Lobby {...lobbyProps({ room: { ...base, scenario: 'mercenaries' as const, versusMode: true }, clientId: 'c1' })} />);
+    expect(versus).not.toContain('data-testid="mercenary-difficulty"');
+    // The landing screen defaults to First Timer for both forms.
+    const landing = renderToStaticMarkup(<Lobby {...lobbyProps()} />);
+    expect(landing).not.toContain('data-testid="hotseat-mercenary-difficulty"');
+    expect(landing).not.toContain('data-testid="create-mercenary-difficulty"');
+  });
+
+  it('Pass & Play hides the difficulty selector on its default First Timer', () => {
+    // Static markup sees the store's initial state (zustand's SSR snapshot), so
+    // the positive hotseat case is covered by hotseat.test.ts (option -> preset
+    // mansion) and store.test.ts (lastHotseat opts round-trip); the selector
+    // component itself is render-tested in the room lobby above.
+    const html = renderToStaticMarkup(<Lobby {...lobbyProps()} />);
+    expect(html).toContain('data-testid="pass-and-play"');
+    expect(html).not.toContain('data-testid="hotseat-mercenary-difficulty"');
   });
 
   it('shows campaign progress, Easy Mode and the Chapter 1 restart for B4M', () => {
