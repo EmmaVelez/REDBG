@@ -600,6 +600,25 @@ describe('Nightmare items and event', () => {
     // The event is removed and the next card is processed.
     expect(next.removed.some(id => next.cards[id]?.cardId === 'ma-072')).toBe(true);
   });
+
+  it('MA-072 P.R.L. 412: the spent Weapon leaves the exploring hand', () => {
+    // Regression: the P.R.L. 412 branch rebuilt no seat state, so an Explosive
+    // Weapon used on the Explore stayed in hand while its trashed copy was
+    // returned to its market pile (same instance in two zones).
+    const s = addCard(nmGame('ch-035'), 0, 'we-041');
+    const withEvent = mansionTop(s, 'ma-072');
+    const grenade = findHand(withEvent, 'we-041');
+    const next = explore(withEvent, 0, [grenade]);
+    expect(next.removed.some(id => next.cards[id]?.cardId === 'ma-072')).toBe(true);
+    expect(next.seats[0]?.hand).not.toContain(grenade);
+    const zones = [
+      ...next.seats.flatMap(p => [...p.hand, ...p.inventory, ...p.discard, ...p.playArea, ...p.attached]),
+      ...Object.values(next.marketPiles).flatMap(p => p.cards),
+      ...next.mansionDeck,
+      ...next.removed,
+    ].filter(id => id === grenade);
+    expect(zones).toHaveLength(1);
+  });
 });
 
 // ---------------------------------------------------------------------------

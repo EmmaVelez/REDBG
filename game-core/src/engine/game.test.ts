@@ -190,7 +190,10 @@ test('SCENARIOS registry includes all scenarios', () => {
     'firstTimer', 'classicHorror', 'spyGames', 'whaddyaBuyin', 'battleHardenedVeteran',
     'specialForces', 'limitedMovement', 'jackOfAllTrades',
     'quickAndEasy', 'bigGunsBigExplosions', 'iveCoveredWars',
-    'alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare',
+    'initialHorror', 'boundAdvance', 'backlog', 'fastAction',
+    'lethalInjection', 'topOfTheClass', 'partnersInEscape',
+    'aLittleGunGoesALongWay', 'tacticalAdvance',
+    'outbreak', 'mercenaries', 'nightmare',
     'quickTactics', 'weaponClub', 'drawPower', 'differentMethods',
     'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak',
     'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall',
@@ -209,10 +212,15 @@ test('SCENARIOS registry includes all scenarios', () => {
   for (const id of ['firstTimer', 'classicHorror', 'spyGames', 'whaddyaBuyin', 'battleHardenedVeteran'] as const) {
     expect(pilesForScenario(id)).toHaveLength(18);
   }
-  // Alliance has a different number of piles (61 — the redundant 'melee-combat'
-  // pile that duplicated knife-plain's Combat Knife was removed; two piles
-  // listing one card would register the SAME instances twice)
-  expect(pilesForScenario('alliance')).toHaveLength(61);
+  // Alliance Story Mode: Initial Horror is the intro 17-pile setup; every other
+  // Alliance scenario (including the Partner Modification ones) uses 18.
+  expect(pilesForScenario('initialHorror')).toHaveLength(17);
+  for (const id of [
+    'boundAdvance', 'backlog', 'fastAction', 'lethalInjection',
+    'topOfTheClass', 'partnersInEscape', 'aLittleGunGoesALongWay', 'tacticalAdvance',
+  ] as const) {
+    expect(pilesForScenario(id)).toHaveLength(18);
+  }
   expect(pilesForScenario('mercenaries')).toHaveLength(18);
   expect(pilesForScenario('nightmare')).toHaveLength(23);
   // Premier Versus scenarios: two 18-pile tables and one 19-pile table.

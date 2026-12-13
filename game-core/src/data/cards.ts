@@ -1,4 +1,4 @@
-import type { CardDef, CardBonuses } from '../types';
+﻿import type { CardDef, CardBonuses } from '../types';
 import { ALLIANCE_CARDS } from './alliance';
 import { OUTBREAK_CARDS } from './outbreak';
 import { MERCENARIES_CARDS } from './mercenaries';
@@ -39,7 +39,7 @@ export const PREMIER_CARDS: ReadonlyArray<CardDef> = [
   { id: 'we-004', name: 'Combat Knife', type: 'weapon', set: 'premier', text: 'Free, no ammo. Deals 5 damage.', weaponType: 'knife', copies: 11, cost: 0, ammoReq: 0, damage: 5, weaponTags: ['melee', 'knife'] },
   { id: 'we-005', name: 'Survival Knife', type: 'weapon', set: 'premier', text: 'This Weapon gets +5 Damage for every other "Knife" Weapon used this turn.', copies: 1, cost: 50, ammoReq: 0, damage: 10, weaponTags: ['melee', 'knife'], weaponEffects: [{ kind: 'plusDamagePerKnifeUsed', amount: 5 }] },
   { id: 'we-006', name: 'Six Shooter', type: 'weapon', set: 'premier', text: 'Requires 50 ammo. Deals 50 damage.', copies: 5, cost: 90, ammoReq: 50, damage: 50, weaponTags: ['gun', 'magnum'] },
-  // Gatling Gun: X-ammo weapon — the player allocates how much of the turn's
+  // Gatling Gun: X-ammo weapon â€” the player allocates how much of the turn's
   // Ammo to spend on it, and that amount IS its damage (see `xAmmo`).
   { id: 'we-007', name: 'Gatling Gun', type: 'weapon', set: 'premier', text: 'Requires X ammo, deals X damage: X is how much Ammo you allocate to it.', copies: 1, ammoReq: 0, damage: 0, weaponTags: ['gun', 'machineGun'], xAmmo: true },
   { id: 'we-008', name: 'Rocket Launcher', type: 'weapon', set: 'premier', text: 'Deals 100 damage. Instantly defeats any Infected.', copies: 1, ammoReq: 0, damage: 100, weaponTags: ['explosive'], weaponEffects: [{ kind: 'instantKillAtOrBelowHp', hp: 90 }] },
@@ -127,7 +127,7 @@ export const FIRST_TIMER_PILES: ReadonlyArray<{ pileId: string; cardIds: readonl
 
 /**
  * Classic Horror (rulebook p.8 "Additional Story Mode Options"): the base-game
- * scenario — Basic Resources plus Umbrella Corp, Mansion Foyer, Deadly Aim,
+ * scenario â€” Basic Resources plus Umbrella Corp, Mansion Foyer, Deadly Aim,
  * Shattered Memories, Reload, Item Management, First Aid Spray, Longbow,
  * Grenade, Submission, and the combined shotgun/MG piles.
  */
@@ -179,7 +179,7 @@ export const SPY_GAMES_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly 
 ];
 
 /**
- * Whaddya Buyin? (rulebook p.8): The Merchant makes his stand — Merchant,
+ * Whaddya Buyin? (rulebook p.8): The Merchant makes his stand â€” Merchant,
  * Ominous Battle, Reload, Deadly Aim, Escape from the Dead City, Master of
  * Unlocking, Submission, Grenade, Six Shooter, shotguns, MGs and rifles on
  * top of the 6 Basic piles.
@@ -207,7 +207,7 @@ export const WHADDYA_BUYIN_PILES: ReadonlyArray<{ pileId: string; cardIds: reado
 
 /**
  * Battle Hardened Veteran (Scenario Booklet v2, Premier Story Mode): pure
- * survivor fare — Deadly Aim, Mansion Foyer, Reload, Shattered Memories, The
+ * survivor fare â€” Deadly Aim, Mansion Foyer, Reload, Shattered Memories, The
  * Merchant, Umbrella Corporation, with every major weapon except Grenades.
  */
 export const BATTLE_HARDENED_VETERAN_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
@@ -423,124 +423,300 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'alliance' | 'partnersInEscape' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'additionalBenefits' | 'handToHand' | 'lawOfThieves' | 'oldMeetsNew' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'initialHorror' | 'boundAdvance' | 'backlog' | 'fastAction' | 'lethalInjection' | 'topOfTheClass' | 'partnersInEscape' | 'aLittleGunGoesALongWay' | 'tacticalAdvance' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'additionalBenefits' | 'handToHand' | 'lawOfThieves' | 'oldMeetsNew' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
-export const ALLIANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
-  // Basic Resources (Alliance rulebook ch. V)
+
+/**
+ * The six Basic Resource piles every Alliance Story setup places first
+ * (Alliance rulebook p.06): Ammo x10/x20/x30, Green Herb, Handgun &
+ * Burst-Fire Handgun, Combat Knife & Survival Knife.
+ */
+export const ALLIANCE_BASIC_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
   { pileId: 'am10', cardIds: ['am-001'] },
   { pileId: 'am20', cardIds: ['am-002'] },
   { pileId: 'am30', cardIds: ['am-003'] },
-  { pileId: 'herb', cardIds: ['it-004'] },      // Green Herb
-  { pileId: 'am5', cardIds: ['am-004'] },       // Alliance Ammo x5
-
-  // Weapons - Knives
-  { pileId: 'knife-plain', cardIds: ['we-004'] },
-  { pileId: 'knife-survival', cardIds: ['we-005'] },
-
-  // Weapons - Pistols
-  { pileId: 'pistol', cardIds: ['we-018'] },
-  { pileId: 'pistol-burst', cardIds: ['we-010'] },
-  { pileId: 'pistol-blowback', cardIds: ['we-025'] },
-  { pileId: 'pistol-samurai', cardIds: ['we-027'] },
-
-  // Weapons - Shotguns
-  { pileId: 'shotgun-sawed', cardIds: ['we-020'] },
-  { pileId: 'shotgun-trio', cardIds: ['we-021'] },
-  { pileId: 'shotgun-pump', cardIds: ['we-013'] },
-  { pileId: 'shotgun-auto', cardIds: ['we-014'] },
-  { pileId: 'shotgun-custom', cardIds: ['we-044'] },
-
-  // Weapons - Rifles
-  { pileId: 'rifle-scope', cardIds: ['we-019'] },
-  { pileId: 'rifle-bolt', cardIds: ['we-015'] },
-  { pileId: 'rifle-semi', cardIds: ['we-016'] },
-  { pileId: 'rifle-single', cardIds: ['we-036'] },
-  { pileId: 'rifle-specops', cardIds: ['we-037'] },
-  { pileId: 'rifle-custom', cardIds: ['we-047'] },
-
-  // Weapons - Machine Guns
-  { pileId: 'mg-assault', cardIds: ['we-011'] },
-  { pileId: 'mg-full', cardIds: ['we-012'] },
-  { pileId: 'mg-pistol', cardIds: ['we-038'] },
-  { pileId: 'mg-gangster', cardIds: ['we-039'] },
-  { pileId: 'mg-russian', cardIds: ['we-022'] },
-  { pileId: 'mg-signature', cardIds: ['we-023'] },
-
-  // Weapons - Magnum
-  { pileId: 'magnum-six', cardIds: ['we-006'] },
-  { pileId: 'magnum-lightning', cardIds: ['we-030'] },
-  { pileId: 'magnum-hawk', cardIds: ['we-029'] },
-  { pileId: 'magnum-broken', cardIds: ['we-035'] },
-  { pileId: 'magnum-custom', cardIds: ['we-046'] },
-
-  // Weapons - Explosive
-  { pileId: 'explosive-flash', cardIds: ['we-017'] },
-  { pileId: 'explosive-rocket', cardIds: ['we-008'] },
-  { pileId: 'explosive-grenade-launcher', cardIds: ['we-018g'] },
-  { pileId: 'explosive-flashbang', cardIds: ['we-040'] },
-  { pileId: 'explosive-he', cardIds: ['we-041'] },
-  { pileId: 'explosive-incendiary', cardIds: ['we-042'] },
-  { pileId: 'explosive-night', cardIds: ['we-031'] },
-  { pileId: 'explosive-mine', cardIds: ['we-034'] },
-
-  // Weapons - Bow
-  { pileId: 'bow-longbow', cardIds: ['we-002'] },
-  { pileId: 'bow-hunting', cardIds: ['we-048'] },
-
-  // Weapons - Melee/Special
-  { pileId: 'melee-submission', cardIds: ['we-003'] },
-  { pileId: 'gun-grenade', cardIds: ['we-001'] },
-  { pileId: 'gun-gatling', cardIds: ['we-007'] },
-  { pileId: 'gun-flame', cardIds: ['we-024'] },
-  { pileId: 'gun-heavy', cardIds: ['we-045'] },
-
-  // Actions
-  { pileId: 'action-longbow', cardIds: ['ac-013'] },
-  { pileId: 'action-grenade', cardIds: ['ac-014'] },
-  { pileId: 'action-back-to-back', cardIds: ['ac-015'] },
-  { pileId: 'action-reload', cardIds: ['ac-016'] },
-  { pileId: 'action-single-shot', cardIds: ['ac-017'] },
-  { pileId: 'action-specops', cardIds: ['ac-018'] },
-  { pileId: 'action-high-cal', cardIds: ['ac-020'] },
-  { pileId: 'action-quick-reload', cardIds: ['ac-021'] },
-  { pileId: 'action-adrenaline', cardIds: ['ac-022'] },
-  { pileId: 'action-silver', cardIds: ['ac-032'] },
-  { pileId: 'action-punisher', cardIds: ['ac-033'] },
-  { pileId: 'action-flashbang', cardIds: ['ac-040'] },
-  { pileId: 'action-merc', cardIds: ['ac-050'] },
+  { pileId: 'hg', cardIds: ['we-009', 'we-010'] },
+  { pileId: 'kn', cardIds: ['we-004', 'we-005'] },
+  { pileId: 'herb', cardIds: ['it-001'] },
 ];
 
+/**
+ * "Initial Horror" (Alliance rulebook p.08). The intro setup is deliberately
+ * one pile short of the usual 18 â€” 6 Basic Resources + 11 scenario piles.
+ */
+export const INITIAL_HORROR_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'fierce-battle', cardIds: ['ac-017'] },
+  { pileId: 'gathering-forces', cardIds: ['ac-021'] },
+  { pileId: 'desperate-escape', cardIds: ['ac-022'] },
+  { pileId: 'quirk-of-fate', cardIds: ['ac-019'] },
+  { pileId: 'star-crossed-duo', cardIds: ['ac-014'] },
+  { pileId: 'uroboros-injection', cardIds: ['ac-018'] },
+  { pileId: 'red-herb', cardIds: ['it-004'] },
+  { pileId: 'telescopic-sight', cardIds: ['we-019'] },
+  { pileId: 'riot-triple', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'flash-grenade-launcher', cardIds: ['we-017', 'we-018g'] },
+];
+
+/** "Bound Advance" (Alliance rulebook p.12). */
+export const BOUND_ADVANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'treasure', cardIds: ['am-004'] },
+  { pileId: 'telescopic-sight', cardIds: ['we-019'] },
+  { pileId: 'gathering-forces', cardIds: ['ac-021'] },
+  { pileId: 'quirk-of-fate', cardIds: ['ac-019'] },
+  { pileId: 'riot-triple', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'desperate-escape', cardIds: ['ac-022'] },
+  { pileId: 'red-herb', cardIds: ['it-004'] },
+  { pileId: 'flamethrower', cardIds: ['we-024'] },
+  { pileId: 'star-crossed-duo', cardIds: ['ac-014'] },
+  { pileId: 'blowback-pistol', cardIds: ['we-025'] },
+  { pileId: 'flash-grenade-launcher', cardIds: ['we-017', 'we-018g'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+];
+
+/** "Backlog" (Alliance rulebook p.13). */
+export const BACKLOG_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'uroboros-injection', cardIds: ['ac-018'] },
+  { pileId: 'telescopic-sight', cardIds: ['we-019'] },
+  { pileId: 'gathering-forces', cardIds: ['ac-021'] },
+  { pileId: 'partners', cardIds: ['ac-013'] },
+  { pileId: 'riot-triple', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'desperate-escape', cardIds: ['ac-022'] },
+  { pileId: 'great-ambition', cardIds: ['ac-015'] },
+  { pileId: 'flamethrower', cardIds: ['we-024'] },
+  { pileId: 'star-crossed-duo', cardIds: ['ac-014'] },
+  { pileId: 'archrival', cardIds: ['ac-016'] },
+  { pileId: 'flash-grenade-launcher', cardIds: ['we-017', 'we-018g'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+];
+
+/** "Fast Action" (Alliance rulebook p.13). */
+export const FAST_ACTION_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'treasure', cardIds: ['am-004'] },
+  { pileId: 'telescopic-sight', cardIds: ['we-019'] },
+  { pileId: 'partners', cardIds: ['ac-013'] },
+  { pileId: 'fierce-battle', cardIds: ['ac-017'] },
+  { pileId: 'riot-triple', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'gathering-forces', cardIds: ['ac-021'] },
+  { pileId: 'desperate-escape', cardIds: ['ac-022'] },
+  { pileId: 'flamethrower', cardIds: ['we-024'] },
+  { pileId: 'star-crossed-duo', cardIds: ['ac-014'] },
+  { pileId: 'quirk-of-fate', cardIds: ['ac-019'] },
+  { pileId: 'flash-grenade-launcher', cardIds: ['we-017', 'we-018g'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+];
+
+/** "Lethal Injection" (Alliance rulebook p.13, Premier + Alliance). */
+export const LETHAL_INJECTION_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'treasure', cardIds: ['am-004'] },
+  { pileId: 'longbow', cardIds: ['we-002'] },
+  { pileId: 'ominous-battle', cardIds: ['ac-010'] },
+  { pileId: 'deadly-aim', cardIds: ['ac-002'] },
+  { pileId: 'riot-triple', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'six-shooter', cardIds: ['we-006'] },
+  { pileId: 'fierce-battle', cardIds: ['ac-017'] },
+  { pileId: 'quirk-of-fate', cardIds: ['ac-019'] },
+  { pileId: 'item-management', cardIds: ['ac-009'] },
+  { pileId: 'reload', cardIds: ['ac-005'] },
+  { pileId: 'assault-fullbore', cardIds: ['we-011', 'we-012'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+];
+
+/** "Top Of The Class" (Alliance rulebook p.13, Premier + Alliance). */
+export const TOP_OF_THE_CLASS_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'grenade-launcher-flash', cardIds: ['we-001', 'we-018g', 'we-017'] },
+  { pileId: 'longbow', cardIds: ['we-002'] },
+  { pileId: 'ominous-battle', cardIds: ['ac-010'] },
+  { pileId: 'deadly-aim', cardIds: ['ac-002'] },
+  { pileId: 'shotgun-quartet', cardIds: ['we-020', 'we-021', 'we-013', 'we-014'] },
+  { pileId: 'six-shooter', cardIds: ['we-006'] },
+  { pileId: 'uroboros-injection', cardIds: ['ac-018'] },
+  { pileId: 'shattered-memories', cardIds: ['ac-003'] },
+  { pileId: 'item-management', cardIds: ['ac-009'] },
+  { pileId: 'reload', cardIds: ['ac-005'] },
+  { pileId: 'rifle-trio', cardIds: ['we-019', 'we-015', 'we-016'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+];
+
+/** "Partners in Escape" (Alliance rulebook p.22, Partner Modification). */
 export const PARTNERS_IN_ESCAPE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
-  { pileId: 'am10', cardIds: ['am-001'] },
-  { pileId: 'am20', cardIds: ['am-002'] },
-  { pileId: 'am30', cardIds: ['am-003'] },
-  { pileId: 'herb', cardIds: ['it-004'] },
-  { pileId: 'action-archrival', cardIds: ['ac-016'] },
-  { pileId: 'action-cornered', cardIds: ['ac-020'] },
-  { pileId: 'action-great-ambition', cardIds: ['ac-015'] },
-  { pileId: 'action-partners', cardIds: ['ac-013'] },
-  { pileId: 'action-quirk', cardIds: ['ac-019'] },
-  { pileId: 'action-star-crossed', cardIds: ['ac-014'] },
-  { pileId: 'weapon-flamethrower', cardIds: ['we-024'] },
-  { pileId: 'weapon-flash-grenade', cardIds: ['we-017', 'we-018g'] },
-  { pileId: 'weapon-shotgun', cardIds: ['we-020', 'we-021'] },
-  { pileId: 'weapon-assault', cardIds: ['we-022', 'we-023'] },
-  { pileId: 'weapon-telescopic', cardIds: ['we-019'] },
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'partners', cardIds: ['ac-013'] },
+  { pileId: 'telescopic-sight', cardIds: ['we-019'] },
+  { pileId: 'cornered', cardIds: ['ac-020'] },
+  { pileId: 'riot-triple', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'red-herb', cardIds: ['it-004'] },
+  { pileId: 'great-ambition', cardIds: ['ac-015'] },
+  { pileId: 'star-crossed-duo', cardIds: ['ac-014'] },
+  { pileId: 'flamethrower', cardIds: ['we-024'] },
+  { pileId: 'flash-grenade-launcher', cardIds: ['we-017', 'we-018g'] },
+  { pileId: 'archrival', cardIds: ['ac-016'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'quirk-of-fate', cardIds: ['ac-019'] },
 ];
+
+/** "A Little Gun Goes a Long Way" (Alliance rulebook p.22, Partner Modification). */
+export const A_LITTLE_GUN_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'gathering-forces', cardIds: ['ac-021'] },
+  { pileId: 'desperate-escape', cardIds: ['ac-022'] },
+  { pileId: 'cornered', cardIds: ['ac-020'] },
+  { pileId: 'uroboros-injection', cardIds: ['ac-018'] },
+  { pileId: 'red-herb', cardIds: ['it-004'] },
+  { pileId: 'partners', cardIds: ['ac-013'] },
+  { pileId: 'star-crossed-duo', cardIds: ['ac-014'] },
+  { pileId: 'flamethrower', cardIds: ['we-024'] },
+  { pileId: 'archrival', cardIds: ['ac-016'] },
+  { pileId: 'flash-grenade-launcher', cardIds: ['we-017', 'we-018g'] },
+  { pileId: 'blowback-pistol', cardIds: ['we-025'] },
+  { pileId: 'quirk-of-fate', cardIds: ['ac-019'] },
+];
+
+/** "Tactical Advance" (Alliance rulebook p.22, Partner Modification). */
+export const TACTICAL_ADVANCE_PILES: ReadonlyArray<{ pileId: string; cardIds: readonly string[] }> = [
+  ...ALLIANCE_BASIC_PILES,
+  { pileId: 'desperate-escape', cardIds: ['ac-022'] },
+  { pileId: 'telescopic-sight', cardIds: ['we-019'] },
+  { pileId: 'uroboros-injection', cardIds: ['ac-018'] },
+  { pileId: 'great-ambition', cardIds: ['ac-015'] },
+  { pileId: 'riot-triple', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'fierce-battle', cardIds: ['ac-017'] },
+  { pileId: 'star-crossed-duo', cardIds: ['ac-014'] },
+  { pileId: 'flamethrower', cardIds: ['we-024'] },
+  { pileId: 'partners', cardIds: ['ac-013'] },
+  { pileId: 'treasure', cardIds: ['am-004'] },
+  { pileId: 'russian-signature', cardIds: ['we-022', 'we-023'] },
+  { pileId: 'quirk-of-fate', cardIds: ['ac-019'] },
+];
+
+/**
+ * Alliance Story Mode Mansion (Alliance rulebook p.06): all Alliance Infected
+ * except the three reserved for the Partner Modification (MA-035..037), plus
+ * the five Alliance Events. 30 Infected + 5 Events = 35 cards.
+ */
+export const ALLIANCE_MANSION: ReadonlyArray<{ cardId: string; count: number }> = [
+  { cardId: 'ma-022', count: 3 },
+  { cardId: 'ma-023', count: 3 },
+  { cardId: 'ma-024', count: 2 },
+  { cardId: 'ma-025', count: 2 },
+  { cardId: 'ma-026', count: 2 },
+  { cardId: 'ma-027', count: 3 },
+  { cardId: 'ma-028', count: 3 },
+  { cardId: 'ma-029', count: 1 },
+  { cardId: 'ma-030', count: 3 },
+  { cardId: 'ma-031', count: 1 },
+  { cardId: 'ma-032', count: 2 },
+  { cardId: 'ma-033', count: 3 },
+  { cardId: 'ma-034', count: 2 },
+  { cardId: 'ma-038', count: 3 },
+  { cardId: 'ma-039', count: 1 },
+  { cardId: 'ma-040', count: 1 },
+];
+
+/**
+ * Partner Modification Mansion (Alliance rulebook p.22): the Story Mansion plus
+ * Los Illuminados Monk x2, Guardian of Insanity x3 and Reaper x2.
+ */
+export const ALLIANCE_PARTNER_MANSION: ReadonlyArray<{ cardId: string; count: number }> = [
+  ...ALLIANCE_MANSION,
+  { cardId: 'ma-035', count: 2 },
+  { cardId: 'ma-036', count: 2 },
+  { cardId: 'ma-037', count: 3 },
+];
+
+export const INITIAL_HORROR_SCENARIO_DEF = {
+  id: 'initialHorror' as ScenarioId,
+  name: 'Initial Horror',
+  description: 'The Alliance starter scenario â€” a lean 17-pile Resource Area, with Albert Wesker waiting in the Mansion.',
+  piles: INITIAL_HORROR_PILES,
+  mansionCards: ALLIANCE_MANSION,
+  winInfectedCardId: 'ma-029',
+  alliance: true,
+};
+
+export const BOUND_ADVANCE_SCENARIO_DEF = {
+  id: 'boundAdvance' as ScenarioId,
+  name: 'Bound Advance',
+  description: 'Bound Advance â€” Treasure and heavy weapons reward aggressive buying.',
+  piles: BOUND_ADVANCE_PILES,
+  mansionCards: ALLIANCE_MANSION,
+  winInfectedCardId: 'ma-029',
+  alliance: true,
+};
+
+export const BACKLOG_SCENARIO_DEF = {
+  id: 'backlog' as ScenarioId,
+  name: 'Backlog',
+  description: 'Backlog â€” a resource-rich setup where controlling Inventory size is the challenge.',
+  piles: BACKLOG_PILES,
+  mansionCards: ALLIANCE_MANSION,
+  winInfectedCardId: 'ma-029',
+  alliance: true,
+};
+
+export const FAST_ACTION_SCENARIO_DEF = {
+  id: 'fastAction' as ScenarioId,
+  name: 'Fast Action',
+  description: 'Fast Action â€” build up your Inventory quickly and end the game early.',
+  piles: FAST_ACTION_PILES,
+  mansionCards: ALLIANCE_MANSION,
+  winInfectedCardId: 'ma-029',
+  alliance: true,
+};
+
+export const LETHAL_INJECTION_SCENARIO_DEF = {
+  id: 'lethalInjection' as ScenarioId,
+  name: 'Lethal Injection',
+  description: 'Premier + Alliance â€” skip the small arms and buy only the best weapons.',
+  piles: LETHAL_INJECTION_PILES,
+  mansionCards: ALLIANCE_MANSION,
+  winInfectedCardId: 'ma-029',
+  alliance: true,
+};
+
+export const TOP_OF_THE_CLASS_SCENARIO_DEF = {
+  id: 'topOfTheClass' as ScenarioId,
+  name: 'Top Of The Class',
+  description: 'Premier + Alliance â€” the best weapons from both sets, with combined Grenade, shotgun and rifle piles.',
+  piles: TOP_OF_THE_CLASS_PILES,
+  mansionCards: ALLIANCE_MANSION,
+  winInfectedCardId: 'ma-029',
+  alliance: true,
+};
 
 export const PARTNERS_IN_ESCAPE_SCENARIO_DEF = {
   id: 'partnersInEscape' as ScenarioId,
   name: 'Partners in Escape',
-  description: 'Partners in Escape scenario - Red Herb plus partner-focused action and weapon piles.',
+  description: 'Partners in Escape â€” the Alliance Partner Modification intro, with partner-focused action and weapon piles.',
   piles: PARTNERS_IN_ESCAPE_PILES,
+  mansionCards: ALLIANCE_PARTNER_MANSION,
+  winInfectedCardId: 'ma-029',
   alliance: true,
 };
 
-export const ALLIANCE_SCENARIO_DEF = {
-  id: 'alliance' as ScenarioId,
-  name: 'Alliance',
-  description: 'Stand-alone expansion scenario — Basic Resources + all Alliance card piles.',
-  piles: ALLIANCE_PILES,
+export const A_LITTLE_GUN_SCENARIO_DEF = {
+  id: 'aLittleGunGoesALongWay' as ScenarioId,
+  name: 'A Little Gun Goes a Long Way',
+  description: 'A Little Gun Goes a Long Way â€” accuracy and partner synergy over raw firepower.',
+  piles: A_LITTLE_GUN_PILES,
+  mansionCards: ALLIANCE_PARTNER_MANSION,
+  winInfectedCardId: 'ma-029',
+  alliance: true,
+};
+
+export const TACTICAL_ADVANCE_SCENARIO_DEF = {
+  id: 'tacticalAdvance' as ScenarioId,
+  name: 'Tactical Advance',
+  description: 'Tactical Advance â€” a larger hand demands smarter choices to keep your Partner alive.',
+  piles: TACTICAL_ADVANCE_PILES,
+  mansionCards: ALLIANCE_PARTNER_MANSION,
+  winInfectedCardId: 'ma-029',
   alliance: true,
 };
 
@@ -596,7 +772,7 @@ export const OUTBREAK_MANSION: ReadonlyArray<{ cardId: string; count: number }> 
  * INFECTION opt-in game mode (Manny ruling 2026-11-23): these Outbreak
  * cards join ANY scenario. The MA counts are Manny's list and match
  * OUTBREAK_MANSION; AC-023/AC-026/AC-027 enter as 5-copy market piles and
- * IN-001..IN-006 (Manny's list — in-007 is deliberately NOT included)
+ * IN-001..IN-006 (Manny's list â€” in-007 is deliberately NOT included)
  * build the Infection Deck from their printed `copies`.
  * MA-054..MA-057 keep the 'o' suffix because Bandai reused those numbers
  * for the Nightmare set.
@@ -619,7 +795,7 @@ export const INFECTION_ACTION_PILES: ReadonlyArray<{ pileId: string; cardIds: re
 export const OUTBREAK_SCENARIO_DEF = {
   id: 'outbreak' as ScenarioId,
   name: 'Outbreak',
-  description: 'Outbreak mode (base set + Outbreak) — Infection levels, the Infection Deck and Infected Characters.',
+  description: 'Outbreak mode (base set + Outbreak) â€” Infection levels, the Infection Deck and Infected Characters.',
   piles: OUTBREAK_PILES,
   mansionCards: OUTBREAK_MANSION,
   outbreak: true,
@@ -731,7 +907,7 @@ export const MERCENARIES_MANSION: ReadonlyArray<{ cardId: string; count: number 
 export const MERCENARIES_SCENARIO_DEF = {
   id: 'mercenaries' as ScenarioId,
   name: 'Mercenaries',
-  description: 'The Mercenaries expansion scenario — Mercenaries Basic Resources, weapons and actions, with a Mansion built from the Mercenaries infected.',
+  description: 'The Mercenaries expansion scenario â€” Mercenaries Basic Resources, weapons and actions, with a Mansion built from the Mercenaries infected.',
   piles: MERCENARIES_PILES,
   mansionCards: MERCENARIES_MANSION,
 };
@@ -797,14 +973,14 @@ export const NIGHTMARE_MANSION: ReadonlyArray<{ cardId: string; count: number }>
 export const NIGHTMARE_SCENARIO_DEF = {
   id: 'nightmare' as ScenarioId,
   name: 'Nightmare',
-  description: 'The Nightmare expansion scenario (RE4) — Nightmare weapons and actions, with a Mansion built from the Nightmare infected. Defeat Osmund Saddler to win.',
+  description: 'The Nightmare expansion scenario (RE4) â€” Nightmare weapons and actions, with a Mansion built from the Nightmare infected. Defeat Osmund Saddler to win.',
   piles: NIGHTMARE_PILES,
   mansionCards: NIGHTMARE_MANSION,
   winInfectedCardId: 'ma-054',
 };
 
 /**
- * Lobby option id for the Poison bundle. It is NOT a card — selecting it in the
+ * Lobby option id for the Poison bundle. It is NOT a card â€” selecting it in the
  * Custom Cards picker enables the whole Poison sub-system with one check.
  */
 export const POISON_OPTION_ID = 'poison';
@@ -833,8 +1009,8 @@ export function expandCustomCards(ids: readonly string[]): readonly string[] {
 /**
  * Lobby option: swap a scenario's BASIC RESOURCES for the Mercenaries set's.
  *
- * Every scenario defines the same three basic-resource roles — Ammo x10/x20/x30
- * (`am10`/`am20`/`am30`), the Handgun pile (`hg`) and the Knife pile (`kn`) —
+ * Every scenario defines the same three basic-resource roles â€” Ammo x10/x20/x30
+ * (`am10`/`am20`/`am30`), the Handgun pile (`hg`) and the Knife pile (`kn`) â€”
  * but the Mercenaries set prints its own versions (Ammo x10/x20/x30 am-005..007,
  * Custom Standard Sidearm we-049, Reliable Blade we-050). The pile ID (and so
  * the board slot) is PRESERVED; only the CONTENTS are replaced.
@@ -1513,41 +1689,41 @@ export const SCENARIOS = [
   {
     id: 'firstTimer',
     name: 'First Timer',
-    description: 'The starter scenario — a guided intro with The Merchant and Six Shooter.',
+    description: 'The starter scenario â€” a guided intro with The Merchant and Six Shooter.',
     piles: FIRST_TIMER_PILES,
     mansionCards: STANDARD_MANSION_DECK,
   },
   {
     id: 'classicHorror',
     name: 'Classic Horror',
-    description: 'The base-game scenario — Item Management, First Aid Spray, Longbow and Submission for the classic RE arsenal.',
+    description: 'The base-game scenario â€” Item Management, First Aid Spray, Longbow and Submission for the classic RE arsenal.',
     piles: CLASSIC_HORROR_PILES,
     mansionCards: STANDARD_MANSION_DECK,
   },
   {
     id: 'spyGames',
     name: 'Spy Games',
-    description: 'Master of Unlocking lets you steal weapons from other survivors — plus Ominous Battle and Six Shooter.',
+    description: 'Master of Unlocking lets you steal weapons from other survivors â€” plus Ominous Battle and Six Shooter.',
     piles: SPY_GAMES_PILES,
     mansionCards: STANDARD_MANSION_DECK,
   },
   {
     id: 'whaddyaBuyin',
     name: 'Whaddya Buyin?',
-    description: 'The Merchant appears — bargain-hunter economy with Reload, Master of Unlocking and the full rifle lineup.',
+    description: 'The Merchant appears â€” bargain-hunter economy with Reload, Master of Unlocking and the full rifle lineup.',
     piles: WHADDYA_BUYIN_PILES,
     mansionCards: STANDARD_MANSION_DECK,
   },
   {
     id: 'battleHardenedVeteran',
     name: 'Battle Hardened Veteran',
-    description: 'A final surge of Infected — Deadly Aim, Merchant and Umbrella Corp with every major weapon.',
+    description: 'A final surge of Infected â€” Deadly Aim, Merchant and Umbrella Corp with every major weapon.',
     piles: BATTLE_HARDENED_VETERAN_PILES,
   },
   {
     id: 'specialForces',
     name: 'Special Forces (Mercenary)',
-    description: 'Premier Mercenary Mode — fast weapons and heavy firepower. Teams race the 15-turn clock for the highest Combo score.',
+    description: 'Premier Mercenary Mode â€” fast weapons and heavy firepower. Teams race the 15-turn clock for the highest Combo score.',
     piles: SPECIAL_FORCES_PILES,
     mansionCards: PREMIER_MERCENARY_MANSION_DECK,
     mercenary: true,
@@ -1555,7 +1731,7 @@ export const SCENARIOS = [
   {
     id: 'limitedMovement',
     name: 'Limited Movement (Mercenary)',
-    description: 'Premier Mercenary Mode — one or two Actions per turn, so make every card count. Teams race the 15-turn clock.',
+    description: 'Premier Mercenary Mode â€” one or two Actions per turn, so make every card count. Teams race the 15-turn clock.',
     piles: LIMITED_MOVEMENT_PILES,
     mansionCards: PREMIER_MERCENARY_MANSION_DECK,
     mercenary: true,
@@ -1563,7 +1739,7 @@ export const SCENARIOS = [
   {
     id: 'jackOfAllTrades',
     name: 'Jack Of All Trades (Mercenary)',
-    description: 'Premier Mercenary Mode — a little of everything, with Reload and The Merchant. Teams race the 15-turn clock.',
+    description: 'Premier Mercenary Mode â€” a little of everything, with Reload and The Merchant. Teams race the 15-turn clock.',
     piles: JACK_OF_ALL_TRADES_PILES,
     mansionCards: PREMIER_MERCENARY_MANSION_DECK,
     mercenary: true,
@@ -1571,7 +1747,7 @@ export const SCENARIOS = [
   {
     id: 'quickAndEasy',
     name: 'Quick and Easy (Versus)',
-    description: 'Premier Versus Mode — a lean, fast Resource Area. No Mansion: spend Explores attacking the other survivors. First to 3 Decorations wins.',
+    description: 'Premier Versus Mode â€” a lean, fast Resource Area. No Mansion: spend Explores attacking the other survivors. First to 3 Decorations wins.',
     piles: QUICK_AND_EASY_PILES,
     mansionCards: [],
     versus: true,
@@ -1579,7 +1755,7 @@ export const SCENARIOS = [
   {
     id: 'bigGunsBigExplosions',
     name: 'Big Guns, Big Explosions (Versus)',
-    description: 'Premier Versus Mode — heavy weapons, explosives and defensive reactions. No Mansion; first to 3 Decorations wins.',
+    description: 'Premier Versus Mode â€” heavy weapons, explosives and defensive reactions. No Mansion; first to 3 Decorations wins.',
     piles: BIG_GUNS_BIG_EXPLOSIONS_PILES,
     mansionCards: [],
     versus: true,
@@ -1587,13 +1763,20 @@ export const SCENARIOS = [
   {
     id: 'iveCoveredWars',
     name: "I've Covered Wars (Versus)",
-    description: 'Premier Versus Mode — the Rocket Launcher and Gatling Gun join the 19 Resource Piles. No Mansion; first to 3 Decorations wins.',
+    description: 'Premier Versus Mode â€” the Rocket Launcher and Gatling Gun join the 19 Resource Piles. No Mansion; first to 3 Decorations wins.',
     piles: IVE_COVERED_WARS_PILES,
     mansionCards: [],
     versus: true,
   },
-  ALLIANCE_SCENARIO_DEF,
+  INITIAL_HORROR_SCENARIO_DEF,
+  BOUND_ADVANCE_SCENARIO_DEF,
+  BACKLOG_SCENARIO_DEF,
+  FAST_ACTION_SCENARIO_DEF,
+  LETHAL_INJECTION_SCENARIO_DEF,
+  TOP_OF_THE_CLASS_SCENARIO_DEF,
   PARTNERS_IN_ESCAPE_SCENARIO_DEF,
+  A_LITTLE_GUN_SCENARIO_DEF,
+  TACTICAL_ADVANCE_SCENARIO_DEF,
   OUTBREAK_SCENARIO_DEF,
   MERCENARIES_SCENARIO_DEF,
   NIGHTMARE_SCENARIO_DEF,
@@ -1980,7 +2163,7 @@ export const SCENARIOS = [
 /**
  * The full card database for a game: Premier + promos (PREMIER_CARDS) plus the
  * Alliance expansion. Passed to `setup()` by both the server host and the
- * pass-and-play client so expansion cards are actually in play — without this,
+ * pass-and-play client so expansion cards are actually in play â€” without this,
  * Alliance piles silently resolve to nothing (setup skips unknown card ids).
  *
  * PREMIER_CARDS is deliberately listed FIRST: setup derives the starting deck
@@ -1991,8 +2174,19 @@ export const SCENARIOS = [
  */
 export const ALL_CARDS: ReadonlyArray<CardDef> = [...PREMIER_CARDS, ...ALLIANCE_CARDS, ...OUTBREAK_CARDS, ...MERCENARIES_CARDS, ...NIGHTMARE_CARDS];
 
+/** Every Alliance-set scenario (Story Mode and Partner Modification). */
+export const ALLIANCE_SCENARIO_IDS: ReadonlySet<ScenarioId> = new Set([
+  'initialHorror', 'boundAdvance', 'backlog', 'fastAction',
+  'lethalInjection', 'topOfTheClass', 'partnersInEscape',
+  'aLittleGunGoesALongWay', 'tacticalAdvance',
+]);
+
+export function isAllianceScenario(id: ScenarioId): boolean {
+  return ALLIANCE_SCENARIO_IDS.has(id);
+}
+
 /** Scenarios played with the FULL database (Premier + Alliance + Outbreak). */
-const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set(['alliance', 'partnersInEscape', 'outbreak', 'mercenaries', 'nightmare', 'additionalBenefits', 'handToHand', 'lawOfThieves', 'oldMeetsNew', 'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper', 'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
+const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set([...ALLIANCE_SCENARIO_IDS, 'outbreak', 'mercenaries', 'nightmare', 'additionalBenefits', 'handToHand', 'lawOfThieves', 'oldMeetsNew', 'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper', 'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
 
 export function isExpansionScenario(id: ScenarioId): boolean {
   return EXPANSION_SCENARIOS.has(id);
@@ -2052,10 +2246,8 @@ export function scenarioGroup(id: ScenarioId): ScenarioGroup {
 /** The base sets a scenario is built on, shown in parentheses in the lobby. */
 export function scenarioBaseSets(id: ScenarioId): string {
   if (isBackForMoreScenario(id)) return 'Back For More';
+  if (isAllianceScenario(id)) return 'Premier + Alliance';
   switch (id) {
-    case 'alliance':
-    case 'partnersInEscape':
-      return 'Premier + Alliance';
     case 'outbreak':
       return 'Premier + Outbreak';
     case 'dawnOfNightmares':
@@ -2148,7 +2340,7 @@ export function supportsMercenaryMode(id: ScenarioId): boolean {
 
 /**
  * The card database a scenario plays with. Single source of truth for the
- * server host, the pass-and-play client, and the bot soak — the mapping used
+ * server host, the pass-and-play client, and the bot soak â€” the mapping used
  * to live as a duplicated inline copy in both the server and the client.
  * Expansion scenarios need ALL_CARDS or their piles resolve to nothing.
  */
@@ -2199,7 +2391,7 @@ export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?:
     }
     for (const cardId of wanted) {
       // A dependency may be another custom card (EX-006 -> EX-009) or an
-      // OFFICIAL one — CI-003 shuffles the real "Osmund Saddler" (MA-054) into
+      // OFFICIAL one â€” CI-003 shuffles the real "Osmund Saddler" (MA-054) into
       // the Mansion, so that def must exist even when the room did not tick it.
       const def = CUSTOM_CARDS.find(c => c.id === cardId) ?? ALL_CARDS.find(c => c.id === cardId);
       if (def === undefined || known.has(def.id)) continue;
@@ -2231,7 +2423,7 @@ export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?:
     // The Mercenaries Skill System is a Game Modification available on ANY
     // scenario (Manny ruling 2026-11-06), so its 30 Skill cards must be present
     // even when the scenario's own list is the base set. Only the Skill cards are
-    // added — the rest of the Mercenaries set is expansion content, not part of
+    // added â€” the rest of the Mercenaries set is expansion content, not part of
     // the modification. Ids already present (an expansion scenario) are skipped.
     // Booklet Skill System scenarios always include them.
     for (const c of MERCENARIES_CARDS) {

@@ -39,11 +39,17 @@ function zoneInstanceIds(state: GameState): string[] {
   const ids: string[] = [];
   for (const seat of state.seats) {
     ids.push(...seat.hand, ...seat.inventory, ...seat.discard, ...seat.playArea, ...seat.attached, ...(seat.counters ?? []), ...(seat.infectionCards ?? []), ...(seat.partnerAttached ?? []));
+    // Mercenaries Skill System: Skill cards live in the seat's Skill Area and
+    // (as the partner's single Skill) on `partnerSkillId`.
+    ids.push(...(seat.skills ?? []));
+    if (seat.partnerSkillId !== undefined) ids.push(seat.partnerSkillId);
   }
   for (const pile of Object.values(state.marketPiles)) ids.push(...pile.cards);
   ids.push(...state.mansionDeck);
   ids.push(...(state.infectionDeck ?? []));
   ids.push(...(state.supply ?? []));
+  // Mercenaries Skill System: undrafted Skill cards wait in the Skill Deck.
+  ids.push(...(state.skillDeck ?? []));
   // Custom item CIT-001 Storage Box: the shared face-down storage deck.
   ids.push(...(state.storage ?? []));
   // Mercenary Mode: defeated Infected wait on the Team's Combo Pile.
@@ -67,12 +73,27 @@ function assertNoDuplicatePlacements(state: GameState, ctx: string): void {
   expect(dupes, `${ctx}: same instance in two zones: ${dupes.slice(0, 8).join(', ')}`).toEqual([]);
 }
 
+/**
+ * Cards the engine deliberately holds OUTSIDE every zone while a reactive
+ * window is open: a revealed Explore awaiting AC-018/AC-042, and a Flash
+ * Grenade / reactive trash decision. A game can hit `checkWin` with one of
+ * these still pending, so the final state legitimately has the card in no
+ * zone. These are deduped because both fields can name the same card.
+ */
+function pendingHeldIds(state: GameState): string[] {
+  return [...new Set([
+    state.pendingExplore?.revealedInstanceId,
+    state.reactiveTrashWindow?.revealedInstanceId,
+    state.flashGrenadeDefeatedInstanceId,
+  ].filter((id): id is string => id !== undefined))];
+}
+
 function assertConserved(state: GameState, ctx: string): void {
   const zoneSet = new Set(zoneInstanceIds(state));
   for (const id of zoneSet) {
     expect(state.cards[id], `${ctx}: zone instance ${id} is not registered`).toBeDefined();
   }
-  const union = new Set([...zoneSet, ...state.removed, ...characterInstanceIds(state)]);
+  const union = new Set([...zoneSet, ...state.removed, ...characterInstanceIds(state), ...pendingHeldIds(state)]);
   const registered = new Set(Object.keys(state.cards));
   const orphans = [...registered].filter(id => !union.has(id));
   expect(orphans, `${ctx}: registered instances in no zone: ${orphans.slice(0, 8).join(', ')}`).toEqual([]);
@@ -121,7 +142,7 @@ describe('M5-T04 full-game bot soak', () => {
   test('every scenario plays a full game with conserved, sane, terminating state', () => {
     // Back For More Co-Op Chapters are not bot-ready until M5 (their card
     // abilities/round rules land later), so the full-game soak stays on the
-    // Back For More Co-Op Chapters are not bot-ready until M5 (their card
+// Back For More Co-Op Chapters are not bot-ready until M5 (their card
     // abilities/round rules land later), so the full-game soak stays on the
     // non-B4M scenarios (Story, Premier Versus, Premier Mercenary Mode, the
     // booklet Mercenary Mode scenarios, and the expansions). Their setup is
@@ -129,7 +150,7 @@ describe('M5-T04 full-game bot soak', () => {
     const scenarioIds = SCENARIOS
       .map(s => s.id as ScenarioId)
       .filter(id => !B4M_SCENARIO_IDS.includes(id));
-    expect(scenarioIds).toHaveLength(64);
+    expect(scenarioIds).toHaveLength(71);
 
     let natural = 0;
     let total = 0;
@@ -183,7 +204,7 @@ describe('M5-T04 full-game bot soak', () => {
   }, 240000);
 
   test('expansion scenarios are deterministic for a fixed seed', () => {
-    for (const scenario of ['alliance', 'partnersInEscape', 'outbreak'] as const) {
+    for (const scenario of ['initialHorror', 'partnersInEscape', 'outbreak'] as const) {
       const a = playBotGame({ seed: 11, difficulties: DIFFICULTIES, maxActions: MAX_ACTIONS, scenario });
       const b = playBotGame({ seed: 11, difficulties: DIFFICULTIES, maxActions: MAX_ACTIONS, scenario });
       expect(JSON.stringify(a.state), scenario).toBe(JSON.stringify(b.state));

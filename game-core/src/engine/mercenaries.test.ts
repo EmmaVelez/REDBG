@@ -309,6 +309,28 @@ describe('Mercenaries weapons', () => {
     expect(Object.values(endedDowned.marketPiles).flatMap(p => p.cards).filter(id => id === weapon)).toHaveLength(1);
   });
 
+  it('WE-049 trashed at end of turn leaves an attachment (and the pile) exactly once', () => {
+    const s = mercGame('ch-044');
+    const withWeapon = addCard(s, 0, 'we-049', 'inventory');
+    const weapon = withWeapon.seats[0]?.inventory.find(id => withWeapon.cards[id]?.cardId === 'we-049') as string;
+    // The Weapon moved to the seat's attachments before the trashed turn ended.
+    const attached = tune(withWeapon, {
+      attached: [weapon],
+      inventory: (withWeapon.seats[0]?.inventory ?? []).filter(id => id !== weapon),
+      trashAtEndOfTurn: [weapon],
+    });
+    const ended = applyAction(attached, { type: 'endTurn', seat: 0 });
+    expect(ended.seats[0]?.attached).not.toContain(weapon);
+    const occurrences = [
+      ...ended.seats.flatMap(p => [...p.hand, ...p.inventory, ...p.discard, ...p.playArea, ...p.attached]),
+      ...Object.values(ended.marketPiles).flatMap(p => p.cards),
+      ...ended.mansionDeck,
+      ...ended.removed,
+    ].filter(id => id === weapon);
+    expect(occurrences).toHaveLength(1);
+    expect(Object.values(ended.marketPiles).flatMap(p => p.cards)).toContain(weapon);
+  });
+
   it('WE-050 Reliable Blade: on defeat, optional +10 Gold and Trash at end of turn', () => {
     const s = mercGame('ch-044');
     const withWeapon = addCard(s, 0, 'we-050');
@@ -320,6 +342,48 @@ describe('Mercenaries weapons', () => {
     const yes = choose(next, 0, promptId, 0);
     expect(yes.seats[0]?.turnGold).toBe(10);
     expect(yes.seats[0]?.trashAtEndOfTurn).toContain(weapon);
+  });
+
+  it('WE-050 choice that resolves after the Weapon changed hands grants Gold without a stale trash', () => {
+    const s = mercGame('ch-044');
+    const withWeapon = addCard(s, 0, 'we-050');
+    const withInfected = mansionTop(withWeapon, 'ma-073');
+    const weapon = findHand(withInfected, 'we-050');
+    const tuned = tune(withInfected, { turnGold: 0, weaponDamageBonusThisTurn: 5 });
+    const next = explore(tuned, 0, weapon);
+    const promptId = findPrompt(next, 'we050Choose');
+    // The Weapon left seat 0 before the "Yes/No" choice resolved.
+    const moved: GameState = {
+      ...next,
+      seats: next.seats.map((p, i) => {
+        if (i === 0) {
+          return {
+            ...p,
+            hand: p.hand.filter(id => id !== weapon),
+            inventory: p.inventory.filter(id => id !== weapon),
+            discard: p.discard.filter(id => id !== weapon),
+            playArea: p.playArea.filter(id => id !== weapon),
+          };
+        }
+        return i === 1 ? { ...p, inventory: [...p.inventory, weapon] } : p;
+      }),
+    };
+    const yes = choose(moved, 0, promptId, 0);
+    expect(yes.seats[0]?.turnGold).toBe(10);
+    expect(yes.seats[0]?.trashAtEndOfTurn ?? []).not.toContain(weapon);
+  });
+
+  it('a stale trash-at-end-of-turn id is ignored and cleared instead of duplicating the card', () => {
+    // Simulate seat 0 still carrying a WE-050 id after the card moved to
+    // seat 1 (the delayed-prompt case): only the owner may trash it.
+    const withWeapon = addCard(mercGame('ch-044'), 1, 'we-050', 'inventory');
+    const weapon = withWeapon.seats[1]?.inventory.find(id => withWeapon.cards[id]?.cardId === 'we-050') as string;
+    const stale = tune(withWeapon, { trashAtEndOfTurn: [weapon] });
+    const ended = applyAction(stale, { type: 'endTurn', seat: 0 });
+    expect(ended.seats[1]?.inventory).toContain(weapon);
+    expect(ended.removed).not.toContain(weapon);
+    expect(Object.values(ended.marketPiles).flatMap(p => p.cards).filter(id => id === weapon)).toHaveLength(0);
+    expect(ended.seats[0]?.trashAtEndOfTurn).toBeUndefined();
   });
 });
 
@@ -343,10 +407,10 @@ describe('Mercenaries actions', () => {
     expect(resolved.removed.some(id => resolved.cards[id]?.cardId === 'ac-042')).toBe(true);
   });
 
-  it('AC-042: declining trashes nothing (Decline is a label, not a card)', () => {
+  it('AC-042: declining trashes nothing and resolves the Explore normally', () => {
     const s = mercGame('ch-044');
     const withCard0 = addCard(s, 1, 'ac-042');
-    const withInfected = mansionTop(withCard0, 'ma-078');
+    const withInfected = mansionTop(withCard0, 'ma-078'); // hp 80 > hero hp 50
     const weapon = findHand(withInfected, 'we-050');
     const tuned = tune(withInfected, { hp: 50 });
     const next = explore(tuned, 0, weapon);
@@ -355,6 +419,20 @@ describe('Mercenaries actions', () => {
     const resolved = choose(next, 1, promptId, declineIndex);
     expect(resolved.removed).not.toContain('Decline');
     expect(resolved.seats[1]?.hand.some(id => resolved.cards[id]?.cardId === 'ac-042')).toBe(true);
+    // Declining means the Explore is NOT cancelled: the stronger Infected
+    // deals its Damage instead of being moved to the bottom.
+    expect(resolved.seats[0]?.hp).toBeLessThan(50);
+    // ...and no instance may vanish from every zone (the cancelled-explore
+    // snapshot must not clobber the exploring seat's current cards).
+    const inZones = new Set<string>([
+      ...resolved.seats.flatMap(p => [...p.hand, ...p.inventory, ...p.discard, ...p.playArea, ...p.attached, ...(p.partnerAttached ?? [])]),
+      ...Object.values(resolved.marketPiles).flatMap(p => p.cards),
+      ...resolved.mansionDeck,
+      ...resolved.removed,
+    ]);
+    const orphans = Object.keys(resolved.cards).filter(id =>
+      resolved.cardDefs[resolved.cards[id]?.cardId ?? '']?.type !== 'character' && !inZones.has(id));
+    expect(orphans).toEqual([]);
   });
 
   it('AC-018 Uroboros Injection: covered in uroborosInjection.test.ts (alliance card)', () => {

@@ -8,7 +8,7 @@ import { SCENARIOS } from '@re/game-core';
  * Mansion).
  */
 function isKnownScenarioId(value: unknown): value is ScenarioId {
-  return typeof value === 'string' && SCENARIOS.some(s => s.id === value);
+return typeof value === 'string' && SCENARIOS.some(s => s.id === value);
 }
 
 /**

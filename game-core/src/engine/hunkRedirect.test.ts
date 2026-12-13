@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameState, PlayerState } from '../types';
 import { setup, startTurn } from './game';
 import { applyAction } from './actions';
-import { cardsForScenario, ALLIANCE_PILES, STANDARD_MANSION_DECK } from '../data/cards';
+import { cardsForScenario, INITIAL_HORROR_PILES, STANDARD_MANSION_DECK } from '../data/cards';
 
 /**
  * CH-015 Hunk L1 (Alliance): "When Hunk would take any damage, you can give
@@ -36,8 +36,8 @@ function game(
         { name: 'B', controller: 'human' as const, characterCardId: 'ch-002' },
       ],
     },
-    cardsForScenario('alliance'),
-    ALLIANCE_PILES,
+    cardsForScenario('initialHorror'),
+    INITIAL_HORROR_PILES,
     STANDARD_MANSION_DECK,
   );
   const started = startTurn(s);

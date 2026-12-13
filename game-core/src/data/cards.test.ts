@@ -272,13 +272,16 @@ describe('scenario groups (lobby picker)', () => {
     return out;
   };
 
-  it('partitions every scenario into Story 32 / Campaign 15 / Mercenaries 23 / Versus 12', () => {
-    expect(SCENARIOS).toHaveLength(82);
-    expect(counts()).toEqual({ story: 32, campaign: 15, mercenaries: 23, versus: 12 });
+  it('partitions every scenario into Story 39 / Campaign 15 / Mercenaries 23 / Versus 12', () => {
+    expect(SCENARIOS).toHaveLength(89);
+    expect(counts()).toEqual({ story: 39, campaign: 15, mercenaries: 23, versus: 12 });
   });
 
   it('spot-checks the mapping', () => {
     expect(scenarioGroup('firstTimer')).toBe('story');
+    expect(scenarioGroup('initialHorror')).toBe('story');
+    expect(scenarioGroup('lethalInjection')).toBe('story');
+    expect(scenarioGroup('aLittleGunGoesALongWay')).toBe('story');
     expect(scenarioGroup('nightmare')).toBe('story');
     expect(scenarioGroup('neophyte')).toBe('story'); // Mercenaries-set Story Mode
     expect(scenarioGroup('goldenStandard')).toBe('story');
@@ -305,8 +308,10 @@ describe('scenario groups (lobby picker)', () => {
   it('labels the base sets each scenario is built on', () => {
     expect(scenarioBaseSets('firstTimer')).toBe('Premier');
     expect(scenarioBaseSets('specialForces')).toBe('Premier');
-    expect(scenarioBaseSets('alliance')).toBe('Premier + Alliance');
+    expect(scenarioBaseSets('initialHorror')).toBe('Premier + Alliance');
+    expect(scenarioBaseSets('lethalInjection')).toBe('Premier + Alliance');
     expect(scenarioBaseSets('partnersInEscape')).toBe('Premier + Alliance');
+    expect(scenarioBaseSets('tacticalAdvance')).toBe('Premier + Alliance');
     expect(scenarioBaseSets('outbreak')).toBe('Premier + Outbreak');
     expect(scenarioBaseSets('nightmare')).toBe('Premier + Nightmare');
     expect(scenarioBaseSets('mercenaries')).toBe('Premier + Mercenaries');

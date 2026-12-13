@@ -137,6 +137,31 @@ function cardDef(state: GameState, instanceId: string | undefined): CardDef | un
 }
 
 /**
+ * Reactive trash windows (AC-018, AC-042, Jill L2) name a card that was in a
+ * seat's hand when the window opened. A reveal effect can Down that seat before
+ * the window is answered, and `flipDown` merges the hand into the Inventory —
+ * so the resolver must look in every seat-owned zone, not just `hand`, or the
+ * "trashed" card would stay in the Inventory and also be returned to its pile.
+ */
+function seatOwnsCard(player: PlayerState, instanceId: string): boolean {
+  return player.hand.includes(instanceId)
+    || player.inventory.includes(instanceId)
+    || player.discard.includes(instanceId)
+    || player.playArea.includes(instanceId);
+}
+
+function removeOwnedCard(player: PlayerState, instanceId: string): PlayerState {
+  const keep = (ids: readonly string[]): readonly string[] => ids.filter(id => id !== instanceId);
+  return {
+    ...player,
+    hand: keep(player.hand),
+    inventory: keep(player.inventory),
+    discard: keep(player.discard),
+    playArea: keep(player.playArea),
+  };
+}
+
+/**
  * CIT-001 Storage Box: finish the item's move phase. Runs when the player
  * answers `Done` (or has no cards left to move):
  *   1. check the storage count (>= 15) BEFORE shuffling (Manny's ordering),
@@ -702,7 +727,19 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
 
       // Mercenaries: weapons that were given "+X damage, Trash at the end of
       // this turn" (Custom Standard Sidearm, Reliable Blade) leave the game.
-      const trashNow = player.trashAtEndOfTurn ?? [];
+      // Only cards the seat still owns count: a delayed prompt (e.g. WE-050's
+      // Gold choice resolving after its owner's turn ended) can leave a stale
+      // id here, and trashing an id that now lives in another seat's zones
+      // would duplicate it back into its market pile.
+      const ownedNow = new Set<string>([
+        ...player.hand,
+        ...player.inventory,
+        ...player.discard,
+        ...player.playArea,
+        ...player.attached,
+        ...(player.partnerAttached ?? []),
+      ]);
+      const trashNow = (player.trashAtEndOfTurn ?? []).filter(id => ownedNow.has(id));
       const trashSet = new Set(trashNow);
       const discardAfterTrash = dh2.discard.filter(id => !trashSet.has(id));
       const b4mExpiredPlayAreaWeapons = b4mUsedPlayAreaWeaponIds.filter(
@@ -848,6 +885,11 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           hand: [],
           inventory: player.inventory.filter(id => !trashSet.has(id)),
           discard: discardAfterTrash,
+          attached: player.attached.filter(id => !trashSet.has(id)),
+          partnerAttached: player.partnerAttached?.filter(id => !trashSet.has(id)),
+          faceDownAttachedId: player.faceDownAttachedId !== undefined && trashSet.has(player.faceDownAttachedId)
+            ? undefined
+            : player.faceDownAttachedId,
           // B4M-MA-086 is never discarded at end of turn, even on a skipped
           // (downed) turn. A copy used this turn leaves the game instead.
           playArea: [...b4mKeptPlayAreaWeaponSet],
@@ -857,6 +899,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
           pendingStorageDrawCount: undefined,
           b4mNoActionCardsThisTurn: undefined,
           b4mNoWeaponCardsThisTurn: undefined,
+          trashAtEndOfTurn: undefined,
         };
         const downedRemoved = [
           ...currentRemoved,
@@ -917,6 +960,15 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         inventory: d.deck,
         discard: d.discard,
         playArea: [...heldThisTurn, ...b4mKeptPlayAreaWeaponSet],
+        // "Trash at the end of the turn" applies from ANY zone the seat owns;
+        // strip the id from the attachment lists too, or the returned card
+        // would also stay attached (duplicated).
+        attached: player.attached.filter(id => !trashSet.has(id)),
+        partnerAttached: player.partnerAttached?.filter(id => !trashSet.has(id)),
+        // PR-006: the face-down attachment id must not survive its card.
+        faceDownAttachedId: player.faceDownAttachedId !== undefined && trashSet.has(player.faceDownAttachedId)
+          ? undefined
+          : player.faceDownAttachedId,
         heldWeaponTurns: heldThisTurn.length > 0
           ? Object.fromEntries(heldThisTurn.map(id => [id, state.turnNumber]))
           : undefined,
@@ -938,6 +990,9 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         b4mNoActionCardsThisTurn: undefined,
         // MA-048: the Weapon-card lock also covers exactly this turn.
         b4mNoWeaponCardsThisTurn: undefined,
+        // "Trash at the end of this turn" is spent with this turn, even when
+        // the id could not be trashed (already left the seat's zones).
+        trashAtEndOfTurn: undefined,
       };
 
       // Fan Location (Art Supply Room): "after this turn" opens the real
@@ -7263,12 +7318,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const bestHp = tied.length > 0 ? Math.max(...tied.map(x => x.hp)) : 0;
           const chosenSeat = tied.filter(x => x.hp === bestHp).map(x => x.seat)[0] ?? -1;
           recordExploreReveals([revealedInstanceId, secondId]);
+          // The Explore is spent like any other reveal: the used Weapons leave
+          // the exploring seat's hand/Play Area. Without this rebuild the
+          // consumed Weapon stayed in hand while the trashed copy was returned
+          // from `removed` to its market pile — the same instance in two zones.
+          const consumed = applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + grantedExplores, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false });
           return {
             ...state,
             ...nextBase,
-            seats: state.seats.map(x => (x.seat === chosenSeat
-              ? { ...x, decorations: x.decorations + (secondDef.decorations ?? 0), attached: [...x.attached, secondId] }
-              : x)),
+            seats: state.seats.map(x => {
+              const base = x.seat === seat ? consumed : x;
+              return x.seat === chosenSeat
+                ? { ...base, decorations: base.decorations + (secondDef.decorations ?? 0), attached: [...base.attached, secondId] }
+                : base;
+            }),
             removed: [...removedAfter, revealedInstanceId],
             mansionDeck,
             rngState: currentRng,
@@ -7302,6 +7365,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const ma072Result: GameState = {
           ...state,
           ...nextBase,
+          seats: state.seats.map(x => (x.seat === seat
+            ? applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + grantedExplores, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false })
+            : x)),
           removed: nemesisSecondMa072 ? [...removedAfter, secondId] : removedAfter,
           mansionDeck: shuffled2.deck,
           rngState: currentRng,
@@ -8488,9 +8554,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
       // MA-025 Duvalia (Las Plagas): "When this infected kills a character, the
       // player with the most decorations gains five Ammo x 10 cards." A pending
-      // Resuscitate means the character is not killed yet.
+      // Resuscitate means the character is not killed yet. The grant is applied
+      // AFTER the explore rebuilds the seat below (like CI-003's Ammo), or the
+      // rebuilt PlayerState would overwrite the cards added to its discard.
       const duvaliaEffect = revealedDef?.infectedEffects?.find(
         e => e.kind === 'onKillGainAmmoX10ToMostDecorated');
+      let duvaliaAmmo: { seat: number; count: number } | undefined;
       if (duvaliaEffect !== undefined && duvaliaEffect.kind === 'onKillGainAmmoX10ToMostDecorated' &&
           !infectedEffectNegated && newLeadingHp <= 0 && !resuscitatePending) {
         const alive = state.seats.filter(s => !s.dead && !s.downed);
@@ -8499,7 +8568,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const tied = alive.filter(s => s.decorations === maxDeco);
           const bestHp = Math.max(...tied.map(s => s.hp));
           const chosen = tied.filter(s => s.hp === bestHp).map(s => s.seat)[0];
-          if (chosen !== undefined) state = gainAmmoCard(state, chosen, duvaliaEffect.count);
+          if (chosen !== undefined) duvaliaAmmo = { seat: chosen, count: duvaliaEffect.count };
         }
       }
 
@@ -8584,6 +8653,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         mansionDeck,
         seats: afterPartnerDeath.seats.map(s => (s.seat === seat ? newPlayer : s)),
       };
+      // MA-025 Duvalia's Ammo x10 grant lands after the seat rebuild above.
+      if (duvaliaAmmo !== undefined) {
+        state = gainAmmoCard(state, duvaliaAmmo.seat, duvaliaAmmo.count);
+      }
       // CS-007 Defense Lv.1: its -10 is already inside `outcome.damageTaken`;
       // latch the once-per-turn window now that the hit landed.
       if ((outcome.damageTaken ?? 0) > 0) {
@@ -12117,13 +12190,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // Infected +20 Health. That can change the combat OUTCOME, so the explore
         // was deferred — re-resolve it now and apply the new outcome.
         const decline = chosenId === 'Decline';
+        // The seat may have been Downed after the window opened, folding the
+        // card into its Inventory; only the card it still owns can be trashed.
+        const current = state.seats[seat] ?? player;
+        const used = !decline && seatOwnsCard(current, chosenId);
         let s: GameState = {
           ...state,
           ...nextBase,
           seats: state.seats.map(x => (x.seat === seat
-            ? { ...player, hand: decline ? player.hand : player.hand.filter(id => id !== chosenId) }
+            ? (used ? removeOwnedCard(x, chosenId) : x)
             : x)),
-          removed: decline ? state.removed : [...state.removed, chosenId],
+          removed: used ? [...state.removed, chosenId] : state.removed,
           reactiveTrashWindow: undefined,
           prompts: newPrompts,
         };
@@ -12132,7 +12209,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (!remaining && pe !== undefined) {
           // Declining applies no +20. An unconditional auto-defeat (Rocket
           // Launcher / Crossbow) always wins over the re-resolve.
-          const reParams = decline || pe.exploreParams === undefined
+          const reParams = !used || pe.exploreParams === undefined
             ? pe.exploreParams
             : {
               ...pe.exploreParams,
@@ -12167,22 +12244,61 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const pe = state.pendingExplore;
         // 'Decline' is a label, not a card instance — never trash it.
         const decline = chosenId === 'Decline';
+        const current = state.seats[seat] ?? player;
+        const used = !decline && seatOwnsCard(current, chosenId);
         let s: GameState = {
           ...state,
           ...nextBase,
           seats: state.seats.map(x => (x.seat === seat
-            ? { ...x, hand: decline ? x.hand : x.hand.filter(id => id !== chosenId) }
+            ? (used ? removeOwnedCard(x, chosenId) : x)
             : x)),
-          removed: decline ? state.removed : [...state.removed, chosenId],
+          removed: used ? [...state.removed, chosenId] : state.removed,
           reactiveTrashWindow: undefined,
           prompts: newPrompts,
         };
         const remaining = newPrompts.some(p => p.payload?.kind === 'fightOrFlight');
         if (!remaining && pe) {
           const revealedDef = cardDef(s, pe.revealedInstanceId);
-          if (pe.revealHpThreshold !== undefined && (revealedDef?.hp ?? 0) > pe.revealHpThreshold) {
+          // Declining leaves the Explore untouched; only a trashed Fight or
+          // Flight cancels it.
+          const cancel = used
+            && pe.revealHpThreshold !== undefined
+            && (revealedDef?.hp ?? 0) > pe.revealHpThreshold;
+          if (cancel) {
             const pre = pe.prePlayer ?? s.seats[pe.seat] ?? pe.newPlayer;
-            const restored: PlayerState = { ...pre, exploresLeft: Math.max(pre.exploresLeft - 1, 0) };
+            // The cancel undoes the Explore itself, but other prompts may have
+            // moved cards for this seat while the window was open. Keep any
+            // instance that is not part of the pre-Explore snapshot, or it
+            // would be left in no zone at all.
+            const preZones = new Set<string>([
+              ...pre.hand, ...pre.inventory, ...pre.discard, ...pre.playArea,
+              ...pre.attached, ...(pre.partnerAttached ?? []),
+            ]);
+            const currentSeat = s.seats[pe.seat];
+            const extra = { hand: [] as string[], inventory: [] as string[], discard: [] as string[], playArea: [] as string[] };
+            if (currentSeat !== undefined) {
+              for (const zone of ['hand', 'inventory', 'discard', 'playArea'] as const) {
+                for (const id of currentSeat[zone]) {
+                  if (!preZones.has(id)) extra[zone].push(id);
+                }
+              }
+            }
+            const restored: PlayerState = {
+              ...pre,
+              hand: [...pre.hand, ...extra.hand],
+              inventory: [...pre.inventory, ...extra.inventory],
+              discard: [...pre.discard, ...extra.discard],
+              playArea: [...pre.playArea, ...extra.playArea],
+              exploresLeft: Math.max(pre.exploresLeft - 1, 0),
+            };
+            // The deferred Explore already trashed its Explosives / trashAfterUse
+            // weapons into `removed`. Restoring them to the seat's zones must
+            // also undo that removal, or the card would be both owned and
+            // returned to its market pile.
+            const restoredIds = new Set<string>([
+              ...restored.hand, ...restored.inventory, ...restored.discard,
+              ...restored.playArea, ...restored.attached, ...(restored.partnerAttached ?? []),
+            ]);
             // The revealed Infected was not defeated, so its own
             // not-defeated effect still places it (MX-001 inserts it 5th
             // from the top). The pre-reveal deck still holds the card, so
@@ -12195,6 +12311,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             return {
               ...s,
               seats: s.seats.map(x => (x.seat === pe.seat ? restored : x)),
+              removed: s.removed.filter(id => !restoredIds.has(id)),
               mansionDeck: placed.deck,
               pendingExplore: undefined,
               prompts: newPrompts,
@@ -12244,16 +12361,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
       if (kind === 'jillFlashGrenade' && chosenId !== undefined) {
         const window = state.reactiveTrashWindow;
-        const trashed = true;
+        // The grenade holder may have been Downed after the window opened.
+        const current = state.seats[seat] ?? player;
+        const used = chosenId !== 'Decline' && seatOwnsCard(current, chosenId);
         const updatedState = {
           ...state,
           ...nextBase,
           seats: state.seats.map(s =>
-            s.seat === seat ? { ...player, hand: player.hand.filter(id => id !== chosenId) } : s,
+            s.seat === seat ? (used ? removeOwnedCard(s, chosenId) : s) : s,
           ),
-          removed: [...state.removed, chosenId],
+          removed: used ? [...state.removed, chosenId] : state.removed,
           reactiveTrashWindow: undefined,
-          flashGrenadeDefeatedInstanceId: window?.revealedInstanceId,
+          flashGrenadeDefeatedInstanceId: used ? window?.revealedInstanceId : undefined,
           prompts: newPrompts,
         };
         // If no more reactive prompts, resolve the pending explore.
@@ -16931,7 +17050,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             const replaced = cur.faceDownAttachedId;
             const hand = [...cur.hand.filter(id => id !== chosen)];
             const attached = cur.attached.filter(id => id !== replaced);
-            if (replaced !== undefined) hand.push(replaced);
+            // The replaced card may already have left the attachment zone (e.g.
+            // trashed at end of turn and returned to its market pile); only a
+            // card that is still attached can come back to hand.
+            if (replaced !== undefined && cur.attached.includes(replaced)) hand.push(replaced);
             attached.push(chosen);
             const moved = { ...s.cards };
             const inst = moved[chosen];
@@ -17671,11 +17793,30 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const amount = Number(prompt.payload?.amount ?? '10');
         const weaponId = String(prompt.payload?.weaponInstanceId ?? '');
         if (chosen !== 'Yes' || weaponId === '') return { ...state, ...nextBase, prompts: newPrompts };
+        // The prompt can resolve after the seat's turn ended (or after the
+        // Weapon changed hands). Grant the Gold either way, but only schedule
+        // the end-of-turn trash while the seat still owns the card — otherwise
+        // the stale id would be trashed from another seat's zones.
+        const seatPlayer = state.seats[seat];
+        const ownsWeapon = seatPlayer !== undefined && [
+          seatPlayer.hand,
+          seatPlayer.inventory,
+          seatPlayer.discard,
+          seatPlayer.playArea,
+          seatPlayer.attached,
+          seatPlayer.partnerAttached ?? [],
+        ].some(zone => zone.includes(weaponId));
         return {
           ...state,
           ...nextBase,
           seats: state.seats.map(s => (s.seat === seat
-            ? { ...s, turnGold: s.turnGold + amount, trashAtEndOfTurn: [...(s.trashAtEndOfTurn ?? []), weaponId] }
+            ? {
+                ...s,
+                turnGold: s.turnGold + amount,
+                ...(ownsWeapon
+                  ? { trashAtEndOfTurn: [...(s.trashAtEndOfTurn ?? []), weaponId] }
+                  : {}),
+              }
             : s)),
           prompts: newPrompts,
         };
