@@ -272,9 +272,9 @@ describe('scenario groups (lobby picker)', () => {
     return out;
   };
 
-  it('partitions every scenario into Story 39 / Campaign 15 / Mercenaries 23 / Versus 12', () => {
-    expect(SCENARIOS).toHaveLength(89);
-    expect(counts()).toEqual({ story: 39, campaign: 15, mercenaries: 23, versus: 12 });
+  it('partitions every scenario into Story 39 / Campaign 15 / Mercenaries 23 / Versus 14', () => {
+    expect(SCENARIOS).toHaveLength(91);
+    expect(counts()).toEqual({ story: 39, campaign: 15, mercenaries: 23, versus: 14 });
   });
 
   it('spot-checks the mapping', () => {
@@ -302,6 +302,8 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioGroup('bigGunsBigExplosions')).toBe('versus');
     expect(scenarioGroup('dawnOfNightmares')).toBe('versus');
     expect(scenarioGroup('infectionBalance')).toBe('versus');
+    expect(scenarioGroup('megaMoney')).toBe('versus');
+    expect(scenarioGroup('aGunIsAGun')).toBe('versus');
     expect(scenarioGroup('iveCoveredWars')).toBe('versus');
   });
 
@@ -332,6 +334,8 @@ describe('scenario groups (lobby picker)', () => {
     expect(scenarioBaseSets('disposable')).toBe('Premier + Alliance + Outbreak + Nightmare');
     expect(scenarioBaseSets('dawnOfNightmares')).toBe('Alliance + Outbreak');
     expect(scenarioBaseSets('explosionsAndFlames')).toBe('Premier + Alliance + Outbreak');
+    expect(scenarioBaseSets('megaMoney')).toBe('Premier + Alliance + Outbreak');
+    expect(scenarioBaseSets('aGunIsAGun')).toBe('Premier + Alliance + Outbreak');
     expect(scenarioBaseSets('infectionBalance')).toBe('Premier + Outbreak');
     expect(scenarioBaseSets('b4mAda2')).toBe('Back For More');
     expect(scenarioBaseSets('b4mNeoUmbrellaMerc')).toBe('Back For More');

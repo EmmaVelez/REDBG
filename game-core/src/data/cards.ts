@@ -423,7 +423,7 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'initialHorror' | 'boundAdvance' | 'backlog' | 'fastAction' | 'lethalInjection' | 'topOfTheClass' | 'partnersInEscape' | 'aLittleGunGoesALongWay' | 'tacticalAdvance' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'additionalBenefits' | 'handToHand' | 'lawOfThieves' | 'oldMeetsNew' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'initialHorror' | 'boundAdvance' | 'backlog' | 'fastAction' | 'lethalInjection' | 'topOfTheClass' | 'partnersInEscape' | 'aLittleGunGoesALongWay' | 'tacticalAdvance' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'megaMoney' | 'aGunIsAGun' | 'additionalBenefits' | 'handToHand' | 'lawOfThieves' | 'oldMeetsNew' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
 
 
 /**
@@ -1630,6 +1630,34 @@ export const EMBRACE_THE_DARKNESS_PILES: PileList = [
 ];
 
 /**
+ * Complete Scenario Booklet v2 — the two Outbreak Mode scenarios printed on
+ * p.3 (Premier + Alliance + Outbreak). Same Outbreak mansion and rules as the
+ * pp.4-5 scenarios above; pile lists transcribed from the booklet.
+ */
+export const MEGA_MONEY_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-021', cardIds: ['ac-021'] }, { pileId: 'ac-009', cardIds: ['ac-009'] },
+  { pileId: 'ac-029', cardIds: ['ac-029'] }, { pileId: 'ac-030', cardIds: ['ac-030'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] }, { pileId: 'ac-006', cardIds: ['ac-006'] },
+  { pileId: 'we-024', cardIds: ['we-024'] }, { pileId: 'we-029-030', cardIds: ['we-029', 'we-030'] },
+  { pileId: 'we-002', cardIds: ['we-002'] }, { pileId: 'we-020-021', cardIds: ['we-020', 'we-021'] },
+  { pileId: 'we-006', cardIds: ['we-006'] }, { pileId: 'am-004', cardIds: ['am-004'] },
+];
+export const A_GUN_IS_A_GUN_PILES: PileList = [
+  ...PREMIER_BASIC_RESOURCE_PILES,
+  { pileId: 'ac-004', cardIds: ['ac-004'] }, { pileId: 'ac-021', cardIds: ['ac-021'] },
+  { pileId: 'ac-028', cardIds: ['ac-028'] }, { pileId: 'ac-023', cardIds: ['ac-023'] },
+  { pileId: 'ac-003', cardIds: ['ac-003'] }, { pileId: 'ac-025', cardIds: ['ac-025'] },
+  // Every Weapon type shares a Resource Pile with its paired family.
+  { pileId: 'we-011-012-022-023', cardIds: ['we-011', 'we-012', 'we-022', 'we-023'] },
+  { pileId: 'we-025-026-027', cardIds: ['we-025', 'we-026', 'we-027'] },
+  { pileId: 'we-015-016-019', cardIds: ['we-015', 'we-016', 'we-019'] },
+  { pileId: 'grenade-launcher-flash', cardIds: ['we-001', 'we-018g', 'we-017'] },
+  { pileId: 'we-029-030-006', cardIds: ['we-029', 'we-030', 'we-006'] },
+  { pileId: 'we-013-014-020-021', cardIds: ['we-013', 'we-014', 'we-020', 'we-021'] },
+];
+
+/**
  * Complete Scenario Booklet v2 — Skill System Modification scenarios (p.6):
  * designed to introduce the Skill System, so the draft always runs for
  * them. All use the Mercenaries Basic Resources (MERC_BASIC_PILES).
@@ -2117,6 +2145,22 @@ export const SCENARIOS = [
     outbreak: true,
   },
   {
+    id: 'megaMoney',
+    name: 'Mega Money',
+    description: 'Premier + Alliance + Outbreak Outbreak Mode — you can never have too much cash, stranger. Treasure ammo keeps the gold flowing.',
+    piles: MEGA_MONEY_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
+    id: 'aGunIsAGun',
+    name: 'A Gun Is A Gun',
+    description: 'Premier + Alliance + Outbreak Outbreak Mode — every Weapon type shares a Resource Pile with its paired family, for a much different game than normal.',
+    piles: A_GUN_IS_A_GUN_PILES,
+    mansionCards: OUTBREAK_MANSION,
+    outbreak: true,
+  },
+  {
     id: 'additionalBenefits',
     name: 'Additional Benefits',
     description: 'Mercenaries Skill System Modification — your introduction to the Skill System gives additional benefits to new cards.',
@@ -2186,7 +2230,7 @@ export function isAllianceScenario(id: ScenarioId): boolean {
 }
 
 /** Scenarios played with the FULL database (Premier + Alliance + Outbreak). */
-const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set([...ALLIANCE_SCENARIO_IDS, 'outbreak', 'mercenaries', 'nightmare', 'additionalBenefits', 'handToHand', 'lawOfThieves', 'oldMeetsNew', 'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper', 'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
+const EXPANSION_SCENARIOS: ReadonlySet<ScenarioId> = new Set([...ALLIANCE_SCENARIO_IDS, 'outbreak', 'mercenaries', 'nightmare', 'additionalBenefits', 'handToHand', 'lawOfThieves', 'oldMeetsNew', 'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper', 'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness', 'megaMoney', 'aGunIsAGun', 'biggerIsBetter', 'surgingForward', 'ambition', 'biohazard', 'loadedForBear', 'griefing', 'hoarding', 'disposable', 'millionaire', 'competitive', 'quickTactics', 'weaponClub', 'drawPower', 'differentMethods', 'neophyte', 'standardPlay', 'easyActions', 'giveaway', 'goldenStandard', 'interaction', 'buyingSpree', 'control', 'bigInventoryWins', 'everyWayOut', 'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak', 'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall', 'specialForcesOutbreak', 'jackOfAllTradesOutbreak', 'limitedMovementOutbreak', 'infestedSupplyDepot']);
 
 export function isExpansionScenario(id: ScenarioId): boolean {
   return EXPANSION_SCENARIOS.has(id);
@@ -2256,6 +2300,8 @@ export function scenarioBaseSets(id: ScenarioId): string {
     case 'residentReaper':
       return 'Alliance + Outbreak';
     case 'explosionsAndFlames':
+    case 'megaMoney':
+    case 'aGunIsAGun':
       return 'Premier + Alliance + Outbreak';
     case 'infectionBalance':
     case 'duplicity':

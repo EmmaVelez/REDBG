@@ -9,12 +9,15 @@ import type { GameState } from '../types';
  * Alliance + Outbreak setups (Dawn Of Nightmares, Quick Game, Trouble
  * Around Every Corner, Resident Reaper), Explosions And Flames, and the
  * Premier + Outbreak setups (Infection Balance, Duplicity, Embrace The
- * Darkness) — all on the Outbreak mansion with Outbreak rules on.
+ * Darkness) — all on the Outbreak mansion with Outbreak rules on. Plus the
+ * two p.3 Outbreak Mode scenarios (Mega Money, A Gun Is A Gun), both
+ * Premier + Alliance + Outbreak.
  */
 
 const IDS: readonly ScenarioId[] = [
   'dawnOfNightmares', 'quickGame', 'troubleAroundEveryCorner', 'residentReaper',
   'explosionsAndFlames', 'infectionBalance', 'duplicity', 'embraceTheDarkness',
+  'megaMoney', 'aGunIsAGun',
 ];
 
 function makeGame(id: ScenarioId): GameState {
