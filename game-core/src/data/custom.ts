@@ -1993,8 +1993,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   //  - Own Resource Area pile of 5 (Manny): `copies: 5` plus the
   //    `pilesForScenario` exception below keeps it out of the merged
   //    Explosive pile other custom weapons fold into.
-  // Art: CARD-ART/CW-037.png currently holds Manny's disc render; drop the
-  // full-card scan at the same path to replace it.
+  // Art: CARD-ART/CW-037.png is the full-card scan, normalized to the folder
+  // standard (320px wide, 8-bit indexed palette like CW-034/CW-035).
   {
     id: 'cw-037',
     name: 'Proximity Bomb',
