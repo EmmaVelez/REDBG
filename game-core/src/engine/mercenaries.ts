@@ -1,7 +1,7 @@
 import type { CardDef, GameState, PlayerState, Prompt } from '../types';
 import { gainCard } from './gainCard';
 import { sendToBottom, shuffleBack } from './mansion';
-import { characterAbilities, seatAbilities, applyHpLoss, applyRicardoDamage, effectiveWeaponTags } from './abilities';
+import { characterAbilities, seatAbilities, applyHpLoss, applyRicardoDamage, effectiveWeaponTags, queueHunkReductionPrompt } from './abilities';
 import { flipDown } from './characters';
 import { makeRng, nextInt, shuffle } from '../util/rng';
 import { isTurnEligible, nextAliveSeat } from './turn';
@@ -112,16 +112,30 @@ export function gainAmmoCard(
 }
 
 /**
- * Deal damage to a Character, applying HUNK's (CH-045) damage reduction and
+ * Deal damage to a Character, offering HUNK's (CH-045) optional reduction and
  * flipping them down when the hit is lethal. Returns the new state.
+ *
+ * CH-045 HUNK L1: "When Hunk would take any Damage, you can lower that Damage by
+ * 20. In that case, Gain 1 'Ammo x10'." The reduction is a CHOICE, so — exactly
+ * like the explore hold — the Character is held at its pre-damage Health and a
+ * `hunkDamageReduction` prompt is queued; the shared resolver applies the reduced
+ * (or full, on Decline) loss and grants the Ammo. This covers the non-explore
+ * damage sites (traps, area damage, explosives, off-turn hits) that used to fold
+ * the -20 in silently and skip the printed Ammo gain.
  */
 export function dealDamageToCharacter(state: GameState, seat: number, amount: number): GameState {
   const player = state.seats[seat];
   if (player === undefined || amount <= 0) return state;
   const abilities = characterAbilities(state, seat);
-  const hunkReduce = abilities.reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-  const dmg = Math.max(amount - hunkReduce, 0);
-  const ric = applyRicardoDamage(state, seat, player.hp, dmg);
+  const hunkReduce = player.downed || player.dead
+    ? 0
+    : abilities.reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
+  if (hunkReduce > 0) {
+    // Hold at pre-damage Health; the resolver settles the reduced/full loss and
+    // pays the Ammo x10. Main-oriented (this helper has always hit `hp`).
+    return queueHunkReductionPrompt(state, seat, amount, hunkReduce, false);
+  }
+  const ric = applyRicardoDamage(state, seat, player.hp, amount);
   state = ric.state;
   const newHp = ric.hp;
   if (newHp > 0 || player.downed || player.dead) {
@@ -154,6 +168,30 @@ export function dealDamageToCharacter(state: GameState, seat: number, amount: nu
       ? { ...s, hp: flip.hp, downed: flip.downed, dead: flip.dead, hand: flip.hand, discard: flip.discard, inventory: flip.inventory }
       : s)),
   };
+}
+
+/**
+ * On-Reveal area damage (MA-037 Guardian of Insanity / MA-031 Proto Tyrant) to a
+ * single Character. Like `dealDamageToCharacter` it offers HUNK's (CH-045)
+ * optional -20 as a held choice, but it preserves the reveal loop's existing
+ * disposition: Ricardo reduction then a direct Health write, WITHOUT the
+ * flip-down-on-lethal step (the reveal block has always left that to the
+ * post-action choke point). HUNK and JM-001 Jake are different Main Characters,
+ * so a held HUNK seat never also carries Jake's big-hit trigger.
+ */
+export function dealRevealAoeDamage(state: GameState, seat: number, amount: number): GameState {
+  const player = state.seats[seat];
+  if (player === undefined || amount <= 0) return state;
+  const abilities = characterAbilities(state, seat);
+  const hunkReduce = player.downed || player.dead
+    ? 0
+    : abilities.reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
+  if (hunkReduce > 0) {
+    return queueHunkReductionPrompt(state, seat, amount, hunkReduce, false);
+  }
+  const ric = applyRicardoDamage(state, seat, player.hp, amount);
+  state = ric.state;
+  return { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ric.hp } : x)) };
 }
 
 /** Remove an instance from whichever zone of whichever seat holds it. */

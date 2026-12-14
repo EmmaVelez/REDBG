@@ -1,5 +1,12 @@
 # Ability Audit (regenerated 2026-11-06)
 
+> **SUPERSEDED (2026-12-13).** This snapshot predates the Mercenaries set, the
+> Speed Mini-Game and the "you can/may" damage-prompt fidelity work, and its
+> reference counts are stale. For the current state see
+> `docs/rules/MERCENARIES-ENGINE-SPEC.md`,
+> `docs/rules/mercenaries/SPEED-MINIGAME-SPEC.md` and
+> `docs/rules/DAMAGE-PROMPT-FIDELITY.md`. Kept for historical reference only.
+
 Counts = references in `game-core/src/engine` non-test files. 0 = no engine
 reference (likely unimplemented). Caveat: a hit only proves the kind is
 *referenced* somewhere in the engine — a helper that is never called from the

@@ -1,7 +1,7 @@
 import type { CardDef, GameState, LocationEffect, LocationScoreEffect, PlayerState } from '../types';
 import { makeRng, shuffle } from '../util/rng';
 import { draw } from './deck';
-import { characterAbilities, isImmuneToInfectionEffects } from './abilities';
+import { characterAbilities, isImmuneToInfectionEffects, queueHunkReductionPrompt } from './abilities';
 
 /**
  * Fan "Locations" line — GLOBAL / 1X / investment room cards.
@@ -323,11 +323,21 @@ export function applyRevealEffects(state: GameState, instanceId: string, seat: n
       }
       case 'revealLoseHealth': {
         // "On Reveal" fires for every living player (see revealGainHealth).
+        // CH-045 HUNK L1 ("any Damage") is a CHOICE: hold his Health and offer the
+        // -20 + Ammo x10; everyone else loses the Health directly as before.
         const seats = s.seats.filter(x => !x.dead).map(x => x.seat);
-        s = {
-          ...s,
-          seats: s.seats.map(x => (seats.includes(x.seat) ? { ...x, hp: Math.max(0, x.hp - effect.amount) } : x)),
-        };
+        for (const seatN of seats) {
+          const p = s.seats[seatN];
+          if (p === undefined) continue;
+          const hunkReduce = p.downed
+            ? 0
+            : characterAbilities(s, seatN).reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
+          if (hunkReduce > 0 && effect.amount > 0) {
+            s = queueHunkReductionPrompt(s, seatN, effect.amount, hunkReduce, false);
+          } else {
+            s = { ...s, seats: s.seats.map(x => (x.seat === seatN ? { ...x, hp: Math.max(0, x.hp - effect.amount) } : x)) };
+          }
+        }
         break;
       }
       case 'revealTurnTopMansionCardFaceUp':

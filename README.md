@@ -1,8 +1,8 @@
 # Resident Evil Deck Builder (REDBG)
 
 A browser-based, online multiplayer implementation of the **Resident Evil Deck Building Game**
-(Bandai, 2010) — Premier Edition base set plus the **Nightmare**, **Alliance** and **Outbreak**
-expansions, with AI-controlled players, invite-code rooms, and local pass-and-play.
+(Bandai, 2010) — Premier Edition base set plus the **Nightmare**, **Alliance**, **Outbreak** and
+**Mercenaries** expansions, with AI-controlled players, invite-code rooms, and local pass-and-play.
 
 > Personal/fan project. Game mechanics and card stats are implemented as data; card faces use
 > placeholder rendering (and a set of art-only scans, see *Card art* below). No Bandai artwork
@@ -58,6 +58,10 @@ Open **http://localhost:1724**.
 
 ## Scenarios
 
+The registry (`game-core/src/data/cards.ts`, `SCENARIOS`) holds **92 scenarios**,
+partitioned into four groups: **Story 39 / Campaign 15 / Mercenaries 24 / Versus 14**.
+A few featured ones:
+
 | id | Name |
 | --- | --- |
 | `firstTimer` | First Timer — guided intro |
@@ -71,6 +75,18 @@ Open **http://localhost:1724**.
 | `partnersInEscape` | Partners in Escape *(Alliance)* |
 | `alliance` | Alliance — stand-alone expansion |
 | `outbreak` | Outbreak — infection levels + Infection Deck |
+| `mercenaries` | Mercenaries — the RE5 expansion card set |
+| `speedMini` | Speed Mini-Game — 2-player race *(Mercenaries, Game Mode 3)* |
+
+### Speed Mini-Game
+
+A fast **2-player** race (RE5 rulebook pp. 33–35, Game Mode 3): no Characters, no
+Resource Area, no Buy phase, no XP/Skills, and all card effects are ignored. Each
+player races to play every card in their 20-card Inventory, Defeating the revealed
+Infected from two shared 10-card Mansions. Scoring: `floor(Health/10)` per Defeated
+Infected, −1 per Reload Counter, −1 per card left in Hand/Inventory. It is a
+self-contained state machine surfaced as the `speedMini` scenario — see
+`docs/rules/mercenaries/SPEED-MINIGAME-SPEC.md` for the rules rulings (R1–R9).
 
 ### Mercenary Mode (Premier)
 
@@ -99,12 +115,12 @@ The separate **Mercenaries** scenario is the RE5 expansion card set and does
 | --- | --- |
 | `game-core/src/data/cards.ts` | Premier Edition base + promos (75 defs, 20 characters) |
 | `game-core/src/data/nightmare.ts` | Nightmare expansion (50 defs, 10 characters) |
-| `game-core/src/data/alliance.ts` | Alliance expansion (96 defs, 10 characters) |
+| `game-core/src/data/alliance.ts` | Alliance expansion (51 defs, 10 characters) |
 | `game-core/src/data/outbreak.ts` | Outbreak expansion (52 defs, 13 characters) |
+| `game-core/src/data/mercenaries.ts` | Mercenaries expansion (86 defs, 8 characters, 30 Skill cards) |
 
-**47 characters** across the four sets have engine behaviour (the three Zombies have none by
-design). `ALL_CARDS` = Premier + Alliance + Outbreak; the Nightmare set is **not** in it — a
-Nightmare card id referenced by a scenario resolves to no definition and contributes nothing.
+**61 character cards** across the five sets (the three Outbreak Zombies have no engine behaviour
+by design). `ALL_CARDS` = Premier + Alliance + Outbreak + Mercenaries + Nightmare.
 
 ## Architecture
 

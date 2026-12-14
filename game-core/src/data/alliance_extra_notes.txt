@@ -1,3 +1,6 @@
+[SUPERSEDED 2026-12-13] Historical note. The Alliance set (incl. we-025 and the
+ch-015+ characters) is now complete and verified against the official card scans /
+rulebook; see docs/rules/ALLIANCE-ENGINE-SPEC.md and docs/rules/CARD-DATA-*.md.
 
 diagnose: "Need official Alliance expansion card list for we-025 and ch-15+ cards"
 The standard RE Dead Ace - Alliance pack contains:

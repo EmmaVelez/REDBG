@@ -1405,6 +1405,7 @@ export function queueHunkReductionPrompt(
   loss: number,
   amount: number,
   partnerLead: boolean,
+  killerSeat?: number,
 ): GameState {
   return {
     ...state,
@@ -1413,7 +1414,10 @@ export function queueHunkReductionPrompt(
       seat,
       text: `Hunk would take ${loss} damage — lower it by ${amount} and gain 1 'Ammo x10'?`,
       options: [`Lower by ${amount}`, 'Decline'],
-      payload: { kind: 'hunkDamageReduction', loss: String(loss), amount: String(amount), leader: partnerLead ? 'partner' : 'main' },
+      payload: {
+        kind: 'hunkDamageReduction', loss: String(loss), amount: String(amount), leader: partnerLead ? 'partner' : 'main',
+        ...(killerSeat !== undefined ? { killerSeat: String(killerSeat) } : {}),
+      },
     }],
   };
 }

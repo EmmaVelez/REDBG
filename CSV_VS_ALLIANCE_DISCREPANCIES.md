@@ -1,5 +1,10 @@
 # CSV vs `game-core/src/data/alliance.ts` — Discrepancy Report
 
+> **SUPERSEDED (2026-12-13).** Historical reconciliation of an unofficial CSV
+> against the Alliance data. The Alliance set is now complete and cross-checked
+> against the official card scans / rulebook (see `docs/rules/ALLIANCE-ENGINE-SPEC.md`
+> and `docs/rules/CARD-DATA-*.md`). Kept for historical reference only.
+
 Source CSV: `Untitled spreadsheet - Sheet1.csv` (Alliance edition card list). Target: `game-core/src/data/alliance.ts`.
 
 ## Summary

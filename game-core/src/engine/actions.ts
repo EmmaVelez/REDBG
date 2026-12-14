@@ -116,7 +116,7 @@ import { resolveAllyExplore, allyExploreUsedWeaponIds } from './allyExplore';
 import { leonTrashClaimAvailable, markLeonTrashClaimUsed, revealDiscardForDamageAbility,
   markRevealDiscardForDamageUsed, helenaLowHpDrawAvailable, hasChoosePlayerOnDefeat, ashleyImmuneToInfected, ashleyResoluteBottomInfectedPerTwo } from './abilities';
 import { advanceDraft, moveXp, applyUseSkill, resolveSkillXpAmount, activeSkillEffects, exploreSkillDamageBonus, exploreExplosiveDamage, skillDamageReduction, skillGiantKillingThreshold, skillLethalReplacementAmount, skillHealAmountBonus, skillHealTrashFromDiscard, consumeNegateDamage, consumeInfectedEffectReaction, removePartnerSkill } from './skill';
-import { applyMercenariesRevealEffects, applyMercenariesDefeatEffects, applyMercenariesNotDefeatedEffects, applyMercenariesOnDefeatAbilities, ammoUpgradePrompt, recycleAmmoPrompt, gainAmmoCard, gainCopy, gainCopyTracked, dealDamageToCharacter, removeInstanceEverywhere, ownerSeatOf, decorationDelta } from './mercenaries';
+import { applyMercenariesRevealEffects, applyMercenariesDefeatEffects, applyMercenariesNotDefeatedEffects, applyMercenariesOnDefeatAbilities, ammoUpgradePrompt, recycleAmmoPrompt, gainAmmoCard, gainCopy, gainCopyTracked, dealDamageToCharacter, dealRevealAoeDamage, removeInstanceEverywhere, ownerSeatOf, decorationDelta } from './mercenaries';
 import { applyB4mRevealEffects } from './b4mInfected';
 
 import { applyNightmareRevealEffects, applyNightmareDefeatEffects, applyNightmareNotDefeatedEffects, nightmareWeaponGains, nightmareWeaponPrompts, applyMindControlCopy } from './nightmare';
@@ -2498,15 +2498,11 @@ function applyDamageTakenHooks(prev: GameState, next: GameState): GameState {
     if (seat === undefined || before === undefined) continue;
     if (seat.hp >= before.hp) continue;          // no damage this action
     // CH-045 HUNK (Mercenaries): "When Hunk would take any Damage, you can lower
-    // that Damage by 20. In that case, Gain 1 'Ammo x10'." On the EXPLORE path
-    // the -20 is now a CHOICE (queueHunkReductionPrompt) and its resolver grants
-    // the Ammo, so the automatic grant is skipped while that prompt is open.
-    // The non-explore damage sites still auto-apply the reduction.
-    if (!seat.downed && !seat.dead &&
-        !prev.prompts.some(p => p.payload?.kind === 'hunkDamageReduction') &&
-        characterAbilities(prev, seat.seat).some(a => a.kind === 'damageReductionForAmmo')) {
-      state = gainAmmoCard(state, seat.seat, 1);
-    }
+    // that Damage by 20. In that case, Gain 1 'Ammo x10'." Every damage site now
+    // offers this as a HELD choice (queueHunkReductionPrompt) whose resolver pays
+    // the Ammo on acceptance, so the old automatic post-action Ammo grant is gone
+    // (it used to pay the Ammo even where the -20 was applied silently / not at
+    // all). Held damage leaves Health unchanged, so it never reaches this diff.
     // CH-015 Hunk L1 (Alliance): "When Hunk would take any damage, you can give
     // that damage to your Partner instead." Offered from this post-action diff
     // hook so ONE code path covers every damage source (explore, poison, trap,
@@ -5418,11 +5414,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               const neg = consumeNegateDamage(state, s.seat);
               state = neg.state;
               if (neg.negated) continue;
-              const reduce = characterAbilities(state, s.seat).reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-              const ric = applyRicardoDamage(state, s.seat, s.hp ?? 0, Math.max(10 - reduce, 0));
-              state = ric.state;
-              const newHp = ric.hp;
-              state = { ...state, seats: state.seats.map(x => (x.seat === s.seat ? { ...x, hp: newHp } : x)) };
+              state = dealRevealAoeDamage(state, s.seat, 10);
             }
           }
           // MA-031 Proto Tyrant: non-exploring chars with 50+ HP take 40.
@@ -5432,13 +5424,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               const neg = consumeNegateDamage(state, s.seat);
               state = neg.state;
               if (neg.negated) continue;
-              const reduce = characterAbilities(state, s.seat).reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-              const ric = applyRicardoDamage(state, s.seat, s.hp ?? 0, Math.max(40 - reduce, 0));
-              state = ric.state;
+              state = dealRevealAoeDamage(state, s.seat, 40);
               // JM-001 Jake Muller L1: MA-031's 40 Damage is a qualifying hit.
-              state = applyTrashTopFromDiscardOnBigHit(state, s.seat, Math.max(40 - reduce, 0));
-              const newHp = ric.hp;
-              state = { ...state, seats: state.seats.map(x => (x.seat === s.seat ? { ...x, hp: newHp } : x)) };
+              // (A held HUNK seat never carries Jake — different Main Characters.)
+              state = applyTrashTopFromDiscardOnBigHit(state, s.seat, 40);
             }
           }
           // Mercenaries: Toughness/Luck/redirect reaction is consumed per card.
@@ -6670,12 +6659,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const neg = consumeNegateDamage(state, s.seat);
           state = neg.state;
           if (neg.negated) continue;
-          const hunkReduce = characterAbilities(state, s.seat)
-            .reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-          const ric = applyRicardoDamage(state, s.seat, s.hp ?? 0, Math.max(10 - hunkReduce, 0));
-          state = ric.state;
-          const newHp = ric.hp;
-          state = { ...state, seats: state.seats.map(x => (x.seat === s.seat ? { ...x, hp: newHp } : x)) };
+          state = dealRevealAoeDamage(state, s.seat, 10);
         }
       }
       if (revealedDef?.id === 'ma-031') {
@@ -6684,14 +6668,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const neg = consumeNegateDamage(state, s.seat);
           state = neg.state;
           if (neg.negated) continue;
-          const hunkReduce = characterAbilities(state, s.seat)
-            .reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-          const ric = applyRicardoDamage(state, s.seat, s.hp ?? 0, Math.max(40 - hunkReduce, 0));
-          state = ric.state;
+          state = dealRevealAoeDamage(state, s.seat, 40);
           // JM-001 Jake Muller L1: MA-031's 40 Damage is a qualifying hit.
-          state = applyTrashTopFromDiscardOnBigHit(state, s.seat, Math.max(40 - hunkReduce, 0));
-          const newHp = ric.hp;
-          state = { ...state, seats: state.seats.map(x => (x.seat === s.seat ? { ...x, hp: newHp } : x)) };
+          // (A held HUNK seat never carries Jake — different Main Characters.)
+          state = applyTrashTopFromDiscardOnBigHit(state, s.seat, 40);
         }
       }
 
@@ -10451,6 +10431,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             // Hold at pre-attack Health; the resolver settles the loss.
             newTarget = { ...newTarget, hp: target.hp };
             state = queueSloughArmorPrompt(state, targetSeat, kevlar.damage, sloughReduction, sloughArmorId as string, seat);
+          }
+          // CH-045 HUNK L1: "When Hunk would take any Damage, you can lower that
+          // Damage by 20. In that case, Gain 1 'Ammo x10'." The target's own
+          // optional reduction, held like the explore window. The attacker is
+          // recorded so a declined lethal hit still scores the Versus Decoration.
+          const hunkTargetReduce = target.downed || target.dead
+            ? 0
+            : characterAbilities(state, targetSeat).reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
+          if (hunkTargetReduce > 0 && kevlar.damage > 0) {
+            newTarget = { ...newTarget, hp: target.hp };
+            state = queueHunkReductionPrompt(state, targetSeat, kevlar.damage, hunkTargetReduce, false, seat);
           }
 
           // AC-012 Struggle for Survival: "You can Discard this card from your
@@ -16317,13 +16308,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const loss = Number(prompt.payload?.loss ?? '0');
         const amount = Number(prompt.payload?.amount ?? '0');
         const partnerLead = prompt.payload?.leader === 'partner';
+        const killerSeat = prompt.payload?.killerSeat !== undefined ? Number(prompt.payload.killerSeat) : undefined;
         const cleared = { ...state, ...nextBase, prompts: newPrompts };
         if ((cleared.seats[seat] as PlayerState | undefined) === undefined || loss <= 0) return cleared;
         let s: GameState = cleared;
         const applied = decline ? loss : Math.max(loss - amount, 0);
         if (!decline && applied < loss) s = gainAmmoCard(s, seat, 1);
         if (applied <= 0) return s;
-        return settleHeldDamageLoss(s, seat, applied, partnerLead);
+        return settleHeldDamageLoss(s, seat, applied, partnerLead, killerSeat);
       }
 
       if (kind === 'weskerDamageReduction' && chosenId !== undefined) {
@@ -16839,10 +16831,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               const neg = consumeNegateDamage(s, os.seat);
               s = neg.state;
               if (neg.negated) continue;
-              const hunkReduce = characterAbilities(s, os.seat)
-                .reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-              const ric = applyRicardoDamage(s, os.seat, os.hp ?? 0, Math.max(10 - hunkReduce, 0));
-              s = { ...ric.state, seats: ric.state.seats.map(x => (x.seat === os.seat ? { ...x, hp: ric.hp } : x)) };
+              s = dealRevealAoeDamage(s, os.seat, 10);
             }
           }
           if (topDef.id === 'ma-031') {
@@ -16851,11 +16840,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               const neg = consumeNegateDamage(s, os.seat);
               s = neg.state;
               if (neg.negated) continue;
-              const hunkReduce = characterAbilities(s, os.seat)
-                .reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-              const ric = applyRicardoDamage(s, os.seat, os.hp ?? 0, Math.max(40 - hunkReduce, 0));
-              s = applyTrashTopFromDiscardOnBigHit(ric.state, os.seat, Math.max(40 - hunkReduce, 0));
-              s = { ...s, seats: s.seats.map(x => (x.seat === os.seat ? { ...x, hp: ric.hp } : x)) };
+              s = dealRevealAoeDamage(s, os.seat, 40);
+              // JM-001 Jake Muller L1 (a held HUNK seat never carries Jake).
+              s = applyTrashTopFromDiscardOnBigHit(s, os.seat, 40);
             }
           }
           const reaction = consumeInfectedEffectReaction(s, seat);
