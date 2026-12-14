@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { playBotGame } from './sim';
 import type { SimResult } from './sim';
-import { SCENARIOS, cardsForScenario, pilesForScenario, isOutbreakScenario } from '../data/cards';
+import { SCENARIOS, cardsForScenario, pilesForScenario, isOutbreakScenario, isSpeedMiniScenario } from '../data/cards';
 import type { ScenarioId } from '../data/cards';
 import { B4M_SCENARIO_IDS, b4mScenario } from '../data/backForMoreScenarios';
 import { checkWin } from '../engine/game';
@@ -149,7 +149,10 @@ describe('M5-T04 full-game bot soak', () => {
     // covered by the B4M setup test.
     const scenarioIds = SCENARIOS
       .map(s => s.id as ScenarioId)
-      .filter(id => !B4M_SCENARIO_IDS.includes(id));
+      .filter(id => !B4M_SCENARIO_IDS.includes(id) && !isSpeedMiniScenario(id));
+    // Speed Mini-Game is a special 2-player race (no turns/characters/main zones),
+    // so it is excluded from this 4-bot conservation soak and covered by its own
+    // 2-bot soak below + engine/speedIntegration.test.ts.
     expect(scenarioIds).toHaveLength(73);
 
     let natural = 0;
@@ -246,4 +249,22 @@ describe('M5-T04 full-game bot soak', () => {
     }
     expect(unresolved).toEqual([]);
   });
+
+  test('Speed Mini-Game plays a full 2-bot game to a natural end', () => {
+    // Speed is a 2-player race with its own self-contained state (no main zones
+    // or turns), so it gets a dedicated 2-bot soak rather than the 4-bot one.
+    for (const seed of SEEDS) {
+      const r = playBotGame({ seed, difficulties: ['hard', 'hard'], maxActions: MAX_ACTIONS, scenario: 'speedMini' });
+      expect(r.ended, `speedMini/${seed} hit the action cap`).toBe('gameOver');
+      const sm = r.state.speedMini;
+      expect(sm, `speedMini/${seed} wrapper present`).toBeDefined();
+      expect(sm!.phase).toBe('ended');
+      const win = checkWin(r.state);
+      expect(win.gameOver).toBe(true);
+      expect(win.endReason).toBe('speedMini');
+      expect(win.winners.length).toBeGreaterThan(0);
+      expect(r.actionsApplied).toBeLessThan(MAX_ACTIONS);
+      for (const score of sm!.scores) expect(Number.isFinite(score)).toBe(true);
+    }
+  }, 240000);
 });

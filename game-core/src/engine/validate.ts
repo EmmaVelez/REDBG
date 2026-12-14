@@ -8,6 +8,28 @@ import { b4mCampaignSkillActive } from './campaignSkills';
 import { isSkillActive } from './skill';
 import { deckCount } from './mansion';
 import { grantedExploresFor } from './explore';
+import { canAttack, canMulligan, canReload } from './speedMiniGame';
+import { isSpeedAction } from './speedIntegration';
+
+/** Speed Mini-Game validation: only Speed actions are legal, and only when the
+ *  mini-game reducer accepts them (either seat may act at any time — R2). */
+function validateSpeedAction(state: GameState, action: Action): ValidationResult {
+  const speed = state.speedMini;
+  if (speed === undefined) return { ok: false, reason: 'not a Speed Mini-Game' };
+  if (speed.phase !== 'playing') return { ok: false, reason: 'the Speed Mini-Game is over' };
+  if (!isSpeedAction(action)) return { ok: false, reason: 'only Speed Mini-Game actions are legal here' };
+  const seat = action.seat;
+  if (seat !== 0 && seat !== 1) return { ok: false, reason: 'invalid seat' };
+  if (action.type === 'speedAttack') {
+    return canAttack(speed, seat, action.targetStack, action.weapons, action.ammo)
+      ? { ok: true }
+      : { ok: false, reason: 'illegal Speed attack (must Defeat with enough Ammo)' };
+  }
+  if (action.type === 'speedMulligan') {
+    return canMulligan(speed, seat) ? { ok: true } : { ok: false, reason: 'cannot mulligan now' };
+  }
+  return canReload(speed, seat) ? { ok: true } : { ok: false, reason: 'cannot reload now' };
+}
 
 /**
  * True when the NAMED character has Chris's "cannot be healed" restriction at
@@ -224,6 +246,7 @@ function validateExploreStyleWeaponSet(
 }
 
 export function validateAction(state: GameState, action: Action): ValidationResult {
+  if (state.speedMini !== undefined) return validateSpeedAction(state, action);
   const player = 'seat' in action ? state.seats[action.seat] : undefined;
 
   // Prompt-gating: while any prompt awaits this seat, only chooseOption (for

@@ -9,6 +9,7 @@ import { b4mCampaignSkillActive } from '../engine/campaignSkills';
 import { exploreDamage, grantedExploresFor } from '../engine/explore';
 import { canInvest, readingRoomInvested, storeroomRearrangeInvested, greenhouseInvested, cardXp, elevatorInvested } from '../engine/locations';
 import { exploreAmmoReq } from '../engine/ammo';
+import { enumerateSpeedActions } from './speedPolicy';
 
 /**
  * Explore-combination strategy.
@@ -175,6 +176,8 @@ function exploreCombosFor(
 }
 
 export function enumerateLegalActions(state: GameState, seat: number, options?: EnumerateOptions): readonly Action[] {
+  // Speed Mini-Game: its own legal-action set (attacks/reload/mulligan).
+  if (state.speedMini !== undefined) return enumerateSpeedActions(state.speedMini, seat);
   // 0. Guard
   const player = state.seats[seat];
   if (!player) {

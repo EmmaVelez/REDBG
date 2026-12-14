@@ -13,6 +13,10 @@
  *   (setup config + win-condition strategy) but are out of scope for v1.
  */
 
+// Type-only import (erased at runtime — no circular dependency): the Speed
+// Mini-Game keeps its own self-contained state machine in engine/speedMiniGame.
+import type { SpeedGameState } from './engine/speedMiniGame';
+
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------
@@ -2063,6 +2067,13 @@ export interface GameState {
    *  Character is flipped face down (no permanent death); 3 Decorations win. */
   readonly versusMode?: boolean;
 
+  /** Speed Mini-Game (RE5 Mercenaries Game Mode 3, rulebook pp.33-35). When
+   *  present, the game is the self-contained 2-player Speed race: this sub-
+   *  structure holds ALL mini-game state (its own cards/players/stacks) and the
+   *  main seats/cards/mansion are unused stubs. applyAction/validate/checkWin/
+   *  enumerate branch on it; the rest of the turn machinery is bypassed. */
+  readonly speedMini?: SpeedGameState;
+
   /** Every card instance, keyed by instanceId. */
   readonly cards: Readonly<Record<string, CardInstance>>;
 
@@ -2076,7 +2087,7 @@ export interface GameState {
 
   /** Winner seat(s) once phase === "gameOver". */
   readonly winners: readonly number[];
-  readonly endReason?: "uroborosDefeated" | "allPlayersDead" | "allInfected" | "sherryLastAlive" | "scenarioInfectedDefeated" | "coopBossDefeated" | "coopPermanentDefeat" | "mercenaryScore" | "versusVictory";
+  readonly endReason?: "uroborosDefeated" | "allPlayersDead" | "allInfected" | "sherryLastAlive" | "scenarioInfectedDefeated" | "coopBossDefeated" | "coopPermanentDefeat" | "mercenaryScore" | "versusVictory" | "speedMini";
 
   /** Reactive trash window (AC-018, Jill L2, AC-042): pending off-turn reaction. */
   readonly reactiveTrashWindow?: {
@@ -2416,7 +2427,15 @@ export type Action =
     /** How the fight resolved, for the log: defeated / removed / not defeated. */
     readonly outcome?: "defeated" | "removed" | "notDefeated";
     /** Damage the EXPLORING seat took from this reveal (0 when defeated). */
-    readonly damageTaken?: number };
+    readonly damageTaken?: number }
+  /** Speed Mini-Game (RE5 Mercenaries Game Mode 3): Defeat a revealed Infected in
+   *  one of the two shared Mansions using 1-2 Weapons + Ammo from Hand. Only legal
+   *  when state.speedMini is present; either seat may act at any time (R2). */
+  | { readonly type: "speedAttack"; readonly seat: number; readonly targetStack: 0 | 1; readonly weapons: readonly string[]; readonly ammo: readonly string[] }
+  /** Speed Mini-Game: shuffle Hand + Discard into Inventory and draw a new Hand (R6). */
+  | { readonly type: "speedMulligan"; readonly seat: number }
+  /** Speed Mini-Game: gain a Reload Counter (+30 Ammo on the next Weapon) (R7). */
+  | { readonly type: "speedReload"; readonly seat: number };
 
 
 export interface GameSetup {
@@ -2495,6 +2514,10 @@ export interface GameSetup {
    *  shared-clock end rules apply. Offered for scenarios that play with the
    *  Mercenaries mansion (`supportsMercenaryDifficulty`). */
   readonly mercenaryDifficulty?: MercenaryDifficulty;
+  /** Speed Mini-Game (RE5 Mercenaries Game Mode 3): a fast 2-player race with no
+   *  Characters/Resource Area/Buy phase. Implied by scenario === 'speedMini';
+   *  this explicit flag also forces it on any setup. Requires exactly 2 players. */
+  readonly speedMiniMode?: boolean;
   /** Back For More: the campaign chapter scenario id ('b4m-jake-1', …).
    *  Enables the Co-Op campaign rules (split Mansion, Countdown, Locations,
    *  mandatory Explore, shared defeat/win). */

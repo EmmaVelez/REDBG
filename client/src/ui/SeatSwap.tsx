@@ -47,7 +47,9 @@ export function SeatSwap({ mode, nextName, winners, endReason, playerNames, stan
             ? 'First to 3 Decorations. The Versus match is over.'
             : endReason === 'mercenaryScore'
               ? 'The Mercenary clock has run out. Decorations decide the winner.'
-              : 'The Mansion is cleared. Congratulations!';
+              : endReason === 'speedMini'
+                ? 'The Speed race is over. Highest score wins.'
+                : 'The Mansion is cleared. Congratulations!';
 
     return (
       <div className="seat-swap-backdrop" data-seat-swap="gameover">

@@ -15,6 +15,13 @@ export {
 export { canBePartner, isSelectableCharacter } from "./engine/characters";
 export { applyAction, MAX_INFECTION_LEVEL } from "./engine/actions";
 export { applyVersusDefeat, resolveVersusLoot, versusLevel, VERSUS_WIN_DECORATIONS } from "./engine/versus";
+export {
+  setupSpeed, applySpeedAction, canAttack, canMulligan, canReload, hasDefeatingAttack,
+  speedScore, defeatedDecorations, SPEED_MANSION_COMPOSITION, SPEED_INVENTORY_COMPOSITION,
+  type SpeedGameState, type SpeedPlayer, type SpeedStack, type SpeedAction,
+} from "./engine/speedMiniGame";
+export { buildSpeedGameState, applySpeedToWrapper, speedWin, isSpeedAction, toSpeedAction, syncSpeedWrapper } from "./engine/speedIntegration";
+export { enumerateSpeedActions, chooseSpeedBotAction } from "./ai/speedPolicy";
 export { validateAction } from "./engine/validate";
 export { exploreDamage, grantedExploresFor } from "./engine/explore";
 export { requiredAmmoForWeapons, ammoReqForWeapon, leaderAbilities, buyCostAfterReduction, characterAbilities } from "./engine/abilities";
@@ -32,7 +39,7 @@ export {
 } from "./engine/weaponReuse";
 export { sanitize, viewForSeat } from "./engine/view";
 export { locationBuyCostReduction, cardXp } from "./engine/locations";
-export { PREMIER_CARDS, FIRST_TIMER_PILES, CLASSIC_HORROR_PILES, SPY_GAMES_PILES, WHADDYA_BUYIN_PILES, BATTLE_HARDENED_VETERAN_PILES, SPECIAL_FORCES_PILES, LIMITED_MOVEMENT_PILES, JACK_OF_ALL_TRADES_PILES, QUICK_AND_EASY_PILES, BIG_GUNS_BIG_EXPLOSIONS_PILES, IVE_COVERED_WARS_PILES, PREMIER_MERCENARY_MANSION_DECK, PREMIER_MERCENARY_MANSION_REMOVALS, PREMIER_MERCENARY_MANSION_BONUS, mercenaryMansionFor, THE_CULT_MANSION, TRIBAL_TECHNOLOGY_MANSION, MAJINI_ROCK_MANSION, MERCENARY_DIFFICULTY_MANSIONS, MERCENARY_DIFFICULTIES, mercenaryDifficultyMansionFor, supportsMercenaryDifficulty, SCENARIOS, pilesForScenario, cardsForScenario, isExpansionScenario, isBackForMoreScenario, isMercenaryScenario, isOutbreakScenario, isSkillSystemScenario, supportsMercenaryMode, isVersusScenario, supportsVersusMode, scenarioGroup, scenarioBaseSets, scenarioUsesMercenariesBasics, SCENARIO_GROUPS, ALL_CARDS, POISON_OPTION_ID, POISON_BUNDLE, expandCustomCards, MERCENARIES_BASIC_RESOURCES, MERCENARIES_BASIC_RESOURCE_CARDS, STANDARD_MANSION_DECK } from "./data/cards";
+export { PREMIER_CARDS, FIRST_TIMER_PILES, CLASSIC_HORROR_PILES, SPY_GAMES_PILES, WHADDYA_BUYIN_PILES, BATTLE_HARDENED_VETERAN_PILES, SPECIAL_FORCES_PILES, LIMITED_MOVEMENT_PILES, JACK_OF_ALL_TRADES_PILES, QUICK_AND_EASY_PILES, BIG_GUNS_BIG_EXPLOSIONS_PILES, IVE_COVERED_WARS_PILES, PREMIER_MERCENARY_MANSION_DECK, PREMIER_MERCENARY_MANSION_REMOVALS, PREMIER_MERCENARY_MANSION_BONUS, mercenaryMansionFor, THE_CULT_MANSION, TRIBAL_TECHNOLOGY_MANSION, MAJINI_ROCK_MANSION, MERCENARY_DIFFICULTY_MANSIONS, MERCENARY_DIFFICULTIES, mercenaryDifficultyMansionFor, supportsMercenaryDifficulty, SCENARIOS, pilesForScenario, cardsForScenario, isExpansionScenario, isBackForMoreScenario, isMercenaryScenario, isOutbreakScenario, isSkillSystemScenario, isSpeedMiniScenario, supportsMercenaryMode, isVersusScenario, supportsVersusMode, scenarioGroup, scenarioBaseSets, scenarioUsesMercenariesBasics, SCENARIO_GROUPS, SPEED_MINI_SCENARIO_DEF, ALL_CARDS, POISON_OPTION_ID, POISON_BUNDLE, expandCustomCards, MERCENARIES_BASIC_RESOURCES, MERCENARIES_BASIC_RESOURCE_CARDS, STANDARD_MANSION_DECK } from "./data/cards";
 export type { ScenarioGroup } from "./data/cards";
 export { ALLIANCE_CARDS } from "./data/alliance";
 export { NIGHTMARE_CARDS } from "./data/nightmare";

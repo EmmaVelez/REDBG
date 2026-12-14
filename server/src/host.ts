@@ -30,7 +30,7 @@ import type { Room } from './rooms';
  */
 
 export type HostResult =
-  | { readonly ok: true; readonly state: GameState; readonly gameOver: boolean; readonly winners: readonly number[]; readonly endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'allHumansDead' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' }
+  | { readonly ok: true; readonly state: GameState; readonly gameOver: boolean; readonly winners: readonly number[]; readonly endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'allHumansDead' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' | 'speedMini' }
   | { readonly ok: false; readonly reason: string };
 
 export interface GameHost {

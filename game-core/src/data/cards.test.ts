@@ -272,9 +272,9 @@ describe('scenario groups (lobby picker)', () => {
     return out;
   };
 
-  it('partitions every scenario into Story 39 / Campaign 15 / Mercenaries 23 / Versus 14', () => {
-    expect(SCENARIOS).toHaveLength(91);
-    expect(counts()).toEqual({ story: 39, campaign: 15, mercenaries: 23, versus: 14 });
+  it('partitions every scenario into Story 39 / Campaign 15 / Mercenaries 24 / Versus 14', () => {
+    expect(SCENARIOS).toHaveLength(92);
+    expect(counts()).toEqual({ story: 39, campaign: 15, mercenaries: 24, versus: 14 });
   });
 
   it('spot-checks the mapping', () => {

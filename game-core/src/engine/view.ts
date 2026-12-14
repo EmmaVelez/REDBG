@@ -1,4 +1,33 @@
 import type { GameState, PlayerView } from '../types';
+import type { SpeedGameState, SpeedPlayer, SpeedStack } from './speedMiniGame';
+
+/**
+ * Speed Mini-Game secrecy: each player's Hand + Inventory and the face-down
+ * Mansion stack decks are secret; the revealed Infected, discards, defeated
+ * trophies and scores are public. Instance ids encode their cardId, so hidden
+ * zones are removed from the cards map entirely (not merely relisted).
+ */
+function sanitizeSpeed(speed: SpeedGameState, viewerSeat: number): SpeedGameState {
+  const hide = (ids: readonly string[], tag: string): readonly string[] => ids.map((_, i) => `hidden-speed-${tag}-${i}`);
+  const players = speed.players.map((p, i) =>
+    i === viewerSeat ? p : { ...p, hand: hide(p.hand, `hand${i}`), inventory: hide(p.inventory, `inv${i}`) },
+  ) as [SpeedPlayer, SpeedPlayer];
+  const stacks = speed.stacks.map((st, i) => ({ revealed: st.revealed, deck: hide(st.deck, `deck${i}`) })) as [SpeedStack, SpeedStack];
+  const keep = new Set<string>();
+  for (const p of speed.players) {
+    for (const id of p.discard) keep.add(id);
+    for (const id of p.defeated) keep.add(id);
+  }
+  const vp = speed.players[viewerSeat];
+  if (vp !== undefined) {
+    for (const id of vp.hand) keep.add(id);
+    for (const id of vp.inventory) keep.add(id);
+  }
+  for (const st of speed.stacks) if (st.revealed !== null) keep.add(st.revealed);
+  const cards: Record<string, string> = {};
+  for (const [k, v] of Object.entries(speed.cards)) if (keep.has(k)) cards[k] = v;
+  return { ...speed, players, stacks, cards };
+}
 
 /**
  * Per-seat views (M4-T10 shared with the browser hot-seat driver; previously
@@ -75,6 +104,9 @@ export function sanitize(state: GameState, viewerSeat: number): GameState {
     // so even its owner only knows the count, never the shuffled order.
     ...(state.storage !== undefined
       ? { storage: state.storage.map((_, i) => `${HIDDEN_ID}-storage-${i}`) }
+      : {}),
+    ...(state.speedMini !== undefined
+      ? { speedMini: sanitizeSpeed(state.speedMini, viewerSeat) }
       : {}),
   };
 }

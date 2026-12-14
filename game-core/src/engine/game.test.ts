@@ -193,7 +193,7 @@ test('SCENARIOS registry includes all scenarios', () => {
     'initialHorror', 'boundAdvance', 'backlog', 'fastAction',
     'lethalInjection', 'topOfTheClass', 'partnersInEscape',
     'aLittleGunGoesALongWay', 'tacticalAdvance',
-    'outbreak', 'mercenaries', 'nightmare',
+    'outbreak', 'mercenaries', 'speedMini', 'nightmare',
     'quickTactics', 'weaponClub', 'drawPower', 'differentMethods',
     'infestedPoliceStation', 'infestedGunShop', 'infestedSupplyDepotOutbreak', 'infestedShoppingMallOutbreak',
     'sacrifice', 'sluggish', 'zombieHunters', 'infestedShoppingMall',

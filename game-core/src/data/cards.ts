@@ -423,7 +423,7 @@ export function mercenaryMansionFor(
   return out;
 }
 
-export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'initialHorror' | 'boundAdvance' | 'backlog' | 'fastAction' | 'lethalInjection' | 'topOfTheClass' | 'partnersInEscape' | 'aLittleGunGoesALongWay' | 'tacticalAdvance' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'megaMoney' | 'aGunIsAGun' | 'additionalBenefits' | 'handToHand' | 'lawOfThieves' | 'oldMeetsNew' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc';
+export type ScenarioId = 'firstTimer' | 'classicHorror' | 'spyGames' | 'whaddyaBuyin' | 'battleHardenedVeteran' | 'specialForces' | 'limitedMovement' | 'jackOfAllTrades' | 'quickAndEasy' | 'bigGunsBigExplosions' | 'iveCoveredWars' | 'initialHorror' | 'boundAdvance' | 'backlog' | 'fastAction' | 'lethalInjection' | 'topOfTheClass' | 'partnersInEscape' | 'aLittleGunGoesALongWay' | 'tacticalAdvance' | 'outbreak' | 'mercenaries' | 'nightmare' | 'biggerIsBetter' | 'surgingForward' | 'ambition' | 'biohazard' | 'loadedForBear' | 'griefing' | 'hoarding' | 'disposable' | 'millionaire' | 'competitive' | 'dawnOfNightmares' | 'quickGame' | 'troubleAroundEveryCorner' | 'residentReaper' | 'explosionsAndFlames' | 'infectionBalance' | 'duplicity' | 'embraceTheDarkness' | 'megaMoney' | 'aGunIsAGun' | 'additionalBenefits' | 'handToHand' | 'lawOfThieves' | 'oldMeetsNew' | 'quickTactics' | 'weaponClub' | 'drawPower' | 'differentMethods' | 'neophyte' | 'standardPlay' | 'easyActions' | 'giveaway' | 'goldenStandard' | 'interaction' | 'buyingSpree' | 'control' | 'bigInventoryWins' | 'everyWayOut' | 'infestedPoliceStation' | 'infestedGunShop' | 'infestedSupplyDepotOutbreak' | 'infestedShoppingMallOutbreak' | 'sacrifice' | 'sluggish' | 'zombieHunters' | 'infestedShoppingMall' | 'specialForcesOutbreak' | 'jackOfAllTradesOutbreak' | 'limitedMovementOutbreak' | 'infestedSupplyDepot' | 'b4mJake1' | 'b4mJake2' | 'b4mJake3' | 'b4mChris1' | 'b4mChris2' | 'b4mChris3' | 'b4mLeon1' | 'b4mLeon2' | 'b4mLeon3' | 'b4mAda1' | 'b4mAda2' | 'b4mAda3' | 'b4mZombieApocalypse' | 'b4mNeoUmbrella' | 'b4mMutationMayhem' | 'b4mZombieApocalypseMerc' | 'b4mNeoUmbrellaMerc' | 'b4mMutationMayhemMerc' | 'speedMini';
 
 
 /**
@@ -821,6 +821,9 @@ export interface ScenarioDef {
   readonly versus?: boolean;
   /** Booklet Skill System Modification scenario: the Skill draft always runs. */
   readonly skillSystem?: boolean;
+  /** Speed Mini-Game (RE5 Mercenaries Game Mode 3): a self-contained 2-player
+   *  race; no Characters, Resource Area, Buy phase or card effects. */
+  readonly speedMini?: boolean;
 }
 
 
@@ -1004,6 +1007,22 @@ export const MERCENARIES_SCENARIO_DEF = {
   mansionCards: MERCENARIES_MANSION,
 };
 
+/**
+ * Speed Mini-Game (RE5 Mercenaries rulebook pp.33-35, Game Mode 3). A fast
+ * 2-player race: each player has a 20-card Inventory of Ammo + Weapons; two
+ * shared 10-card Mansions reveal Infected to Defeat. No Characters, no Resource
+ * Area, no Buy phase, no card effects. The engine builds its own self-contained
+ * state (engine/speedMiniGame.ts), so this scenario carries no piles/mansion.
+ */
+export const SPEED_MINI_SCENARIO_DEF = {
+  id: 'speedMini' as ScenarioId,
+  name: 'Speed Mini-Game',
+  description: 'RE5 Mercenaries Game Mode 3 — a fast 2-player race. Defeat the revealed Infected in two shared Mansions using Weapons + Ammo from your 20-card Inventory. No Characters, no Resource Area, no card effects. Highest score wins.',
+  piles: [],
+  mansionCards: [],
+  speedMini: true,
+};
+
 
 /**
  * Nightmare scenario (RE4 manual): the Basic Resources plus the Nightmare
@@ -1153,7 +1172,7 @@ export function isVersusScenario(id: ScenarioId | string | undefined): boolean {
 
 /** Versus Mode may be switched on for any non-Back-For-More scenario. */
 export function supportsVersusMode(id: ScenarioId): boolean {
-  return !isBackForMoreScenario(id);
+  return !isBackForMoreScenario(id) && !isSpeedMiniScenario(id);
 }
 
 export function pilesForScenario(id: ScenarioId, opts?: { readonly customCards?: readonly string[]; readonly mercenariesBasicResources?: boolean; readonly infectionMode?: boolean; readonly versusMode?: boolean }): ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }> {
@@ -1899,6 +1918,7 @@ export const SCENARIOS = [
   TACTICAL_ADVANCE_SCENARIO_DEF,
   OUTBREAK_SCENARIO_DEF,
   MERCENARIES_SCENARIO_DEF,
+  SPEED_MINI_SCENARIO_DEF,
   NIGHTMARE_SCENARIO_DEF,
   // Complete Scenario Booklet v2 — Mercenary Mode scenarios (pp.9-13) and
   // the Mercenaries-set Story scenarios (p.9). Mercenary Mode entries carry
@@ -2339,6 +2359,12 @@ export function isMercenaryScenario(id: ScenarioId | string | undefined): boolea
   return SCENARIOS.some(s => s.id === id && (s as ScenarioDef).mercenary === true);
 }
 
+/** True for the Speed Mini-Game (RE5 Mercenaries Game Mode 3). */
+export function isSpeedMiniScenario(id: ScenarioId | string | undefined): boolean {
+  if (id === undefined) return false;
+  return id === 'speedMini' || SCENARIOS.some(s => s.id === id && (s as ScenarioDef).speedMini === true);
+}
+
 /** True for Outbreak Mode scenarios (the original Outbreak plus the booklet
  *  Outbreak Mode scenarios), whose defs carry `outbreak: true`. */
 export function isOutbreakScenario(id: ScenarioId | string | undefined): boolean {
@@ -2376,6 +2402,7 @@ export function scenarioGroup(id: ScenarioId): ScenarioGroup {
     return B4M_SCENARIOS.find(d => d.id === id)?.mode === 'mercenary' ? 'mercenaries' : 'campaign';
   }
   if (id === 'mercenaries' || isMercenaryScenario(id)) return 'mercenaries';
+  if (isSpeedMiniScenario(id)) return 'mercenaries';
   return 'story';
 }
 
@@ -2416,6 +2443,8 @@ export function scenarioBaseSets(id: ScenarioId): string {
       return 'Premier + Alliance + Outbreak + Nightmare';
     case 'mercenaries':
       return 'Premier + Mercenaries';
+    case 'speedMini':
+      return 'Mercenaries';
     case 'neophyte':
     case 'standardPlay':
     case 'easyActions':
@@ -2483,6 +2512,9 @@ export function supportsMercenaryMode(id: ScenarioId): boolean {
  * Expansion scenarios need ALL_CARDS or their piles resolve to nothing.
  */
 export function cardsForScenario(id: ScenarioId, opts?: { readonly skillSystem?: boolean; readonly customCards?: readonly string[]; readonly mercenariesBasicResources?: boolean; readonly usherMode?: boolean; readonly clockMode?: boolean; readonly ceMode?: boolean; readonly infectionMode?: boolean }): ReadonlyArray<CardDef> {
+  // Speed Mini-Game builds its own card pool (engine/speedMiniGame.ts); expose
+  // the Mercenaries defs so the wrapper GameState.cardDefs is populated.
+  if (isSpeedMiniScenario(id)) return MERCENARIES_CARDS;
   if (isBackForMoreScenario(id)) {
     // B4M scenarios use the Back For More pool only: it includes the basic
     // resources and the hand-implemented customs, so the stat-based starter

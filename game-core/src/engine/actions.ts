@@ -8,6 +8,7 @@ import { isNemesisPursuit, withNemesisPursuitBuff, applyNemesisPursuit, nemesisP
 import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDamage, applyDamageWithKevlar } from './outbreak';
 import { flipDown, levelForDecorations, abilitiesForLevel } from './characters';
 import { applyVersusDefeat, resolveVersusLoot, versusLevel } from './versus';
+import { applySpeedToWrapper } from './speedIntegration';
 import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mHealCountdownZombieReveal, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, b4mTurnOrder, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
 import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx } from './b4mMercenary';
 import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
@@ -1490,6 +1491,9 @@ function settleHeldDamageLoss(
 }
 
 export function applyAction(state: GameState, action: Action): GameState {
+  // Speed Mini-Game: delegate to its self-contained reducer and bypass ALL of
+  // the main-engine turn/hook machinery below (no characters, effects or turns).
+  if (state.speedMini !== undefined) return applySpeedToWrapper(state, action);
   let internal = applyActionInternal(state, action);
   // Back For More Co-Op: an Explore satisfies the seat's mandatory Explore.
   // A pre-battle window parks the Explore untouched (the same action is later

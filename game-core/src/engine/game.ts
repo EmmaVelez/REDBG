@@ -11,7 +11,8 @@ import { b4mCampaignSkillCleanup } from './campaignSkills';
 import { skillCardDefs, draftPrompt, turnStartSkillEffects, turnStartSkillPrompts } from './skill';
 import { poisonDamageAtTurnStart, returnCountersForNewlyDowned, returnCountersToSupply } from './counters';
 import { returnTrashedCardsToPiles } from './cards';
-import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, mercenaryDifficultyMansionFor, isMercenaryScenario, isVersusScenario, isOutbreakScenario, isSkillSystemScenario, scenarioUsesMercenariesBasics } from '../data/cards';
+import { MERCENARIES_BASIC_RESOURCES, ALL_CARDS, OUTBREAK_MANSION, mercenaryMansionFor, mercenaryDifficultyMansionFor, isMercenaryScenario, isVersusScenario, isOutbreakScenario, isSkillSystemScenario, isSpeedMiniScenario, scenarioUsesMercenariesBasics } from '../data/cards';
+import { buildSpeedGameState, speedWin } from './speedIntegration';
 import { OUTBREAK_CARDS } from '../data/outbreak';
 import { CE_CARD_IDS, CUSTOM_CARDS } from '../data/custom';
 import { INFECTED_CHARACTER_IDS } from '../data/outbreak';
@@ -577,6 +578,11 @@ function turnStartAbilityPrompts(
 }
 
 export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: ReadonlyArray<{ pileId: string; cardIds: readonly string[]; topFirst?: boolean }>, mansionCards?: ReadonlyArray<{ cardId: string; count: number }>, winInfectedCardId?: string, b4m?: B4mScenarioDef): GameState {
+  // Speed Mini-Game (RE5 Mercenaries Game Mode 3): a self-contained 2-player
+  // race that uses none of the character/resource/mansion machinery below.
+  if (isSpeedMiniScenario(setup.scenario) || setup.speedMiniMode === true) {
+    return buildSpeedGameState(setup);
+  }
   const defsById = new Map(cards.map(c => [c.id, c]));
   const cardDefs: Record<string, CardDef> = {};
   for (const c of cards) cardDefs[c.id] = c;
@@ -2532,7 +2538,8 @@ export function sherrySeat(state: GameState): number | undefined {
   return undefined;
 }
 
-export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' } {
+export function checkWin(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' | 'speedMini' } {
+  if (state.speedMini !== undefined) return speedWin(state);
   const base = checkWinBase(state);
   if (!base.gameOver) return base;
   // Storeroom (loc-030): each living investor gets one final extra turn after
@@ -2547,7 +2554,10 @@ export function checkWin(state: GameState): { gameOver: boolean; winners: readon
   return base;
 }
 
-export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' } {
+export function checkWinBase(state: GameState): { gameOver: boolean; winners: readonly number[]; endReason?: 'uroborosDefeated' | 'allPlayersDead' | 'allInfected' | 'scenarioInfectedDefeated' | 'sherryLastAlive' | 'coopBossDefeated' | 'coopPermanentDefeat' | 'mercenaryScore' | 'versusVictory' | 'speedMini' } {
+  // Speed Mini-Game: ends when a player empties their cards (R8) or both Mansions
+  // are exhausted (R9); the winner is the higher score (null = tie).
+  if (state.speedMini !== undefined) return speedWin(state);
   // Versus Mode: the first Character to 3 Decorations wins immediately. There
   // is no Mansion/boss ending and no permanent death, so none of the Story/
   // Outbreak conditions below apply.

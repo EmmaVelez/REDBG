@@ -7,6 +7,7 @@ import { useGameStore } from './store';
 import { createGameSocket } from './net/ws';
 import { ActionBar } from './ui/ActionBar';
 import { Board } from './ui/Board';
+import { SpeedMiniBoard } from './ui/SpeedMiniBoard';
 import { GameLog } from './ui/GameLog';
 import { Lobby } from './ui/Lobby';
 import { MansionReveal } from './ui/MansionReveal';
@@ -522,6 +523,49 @@ export function App(): JSX.Element {
     youDied !== null ||
     passPending;
 
+
+  // Speed Mini-Game (RE5 Mercenaries Game Mode 3): a self-contained 2-player
+  // race rendered straight from gameState.speedMini. Either seat may act at any
+  // time (R2), so there is NO activeSeat gate — only the game-over lock and the
+  // pass-and-play device hand-off (which the wrapper's activeSeat alternation
+  // drives automatically). The main Board/ActionBar/reveal machinery is bypassed.
+  if (gameState.speedMini !== undefined) {
+    const speedDisabled = gameOver !== null || passPending;
+    return (
+      <div className="app app-board app-speed">
+        <main className="app-main">
+          <SpeedMiniBoard
+            state={gameState}
+            mySeat={mySeat}
+            seatNames={seatNames}
+            onAction={a => dispatchClient({ kind: 'sendAction', action: a })}
+            disabled={speedDisabled}
+          />
+        </main>
+        {passPending && hotseat !== null && (
+          <SeatSwap
+            mode="pass"
+            nextName={hotseat.names[hotseatHolder] ?? `Player ${hotseatHolder + 1}`}
+            onContinue={() => useGameStore.getState().continuePass()}
+          />
+        )}
+        {showGameOverOverlay && (
+          <SeatSwap
+            mode="gameOver"
+            winners={gameOver?.winners}
+            endReason={gameOver?.endReason}
+            playerNames={seatNames}
+            standings={standings}
+            onContinue={() =>
+              hotseat !== null
+                ? useGameStore.getState().quitHotseat()
+                : useGameStore.getState().leaveToLobby()
+            }
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`app app-board${logOpen ? ' app-log-open' : ''}`}>

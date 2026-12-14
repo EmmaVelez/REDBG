@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useGameStore } from '../store';
 import type { RoomSnapshot, PlayerInfo } from '@re/server';
 import type { ScenarioId, MercenaryTeamMode, MercenaryDifficulty } from '@re/game-core';
-import { SCENARIOS, scenarioGroup, scenarioBaseSets, SCENARIO_GROUPS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS, BACK_FOR_MORE_CAMPAIGN_SKILLS, isBackForMoreScenario, isMercenaryScenario, supportsMercenaryMode, isVersusScenario, supportsVersusMode, supportsMercenaryDifficulty, MERCENARY_DIFFICULTIES, b4mCampaignName, b4mCampaignOfScenario, b4mChapterOfScenario, b4mScenarioForChapter } from '@re/game-core';
+import { SCENARIOS, scenarioGroup, scenarioBaseSets, SCENARIO_GROUPS, CUSTOM_CARDS, POISON_OPTION_ID, POISON_BUNDLE, canBePartner, isSelectableCharacter, ALL_CARDS, BACK_FOR_MORE_CAMPAIGN_SKILLS, isBackForMoreScenario, isMercenaryScenario, isSpeedMiniScenario, supportsMercenaryMode, isVersusScenario, supportsVersusMode, supportsMercenaryDifficulty, MERCENARY_DIFFICULTIES, b4mCampaignName, b4mCampaignOfScenario, b4mChapterOfScenario, b4mScenarioForChapter } from '@re/game-core';
 import type { CardDef } from '@re/game-core';
 
 /**
@@ -544,6 +544,8 @@ function PassAndPlay(props: {
     // A difficulty mansion only applies to Mercenaries-mansion scenarios; drop
     // the pick when moving to a scenario that cannot use it (mirrors the server).
     if (!supportsMercenaryDifficulty(next)) setMercenaryDifficulty(undefined);
+    // Speed Mini-Game is exactly 2 players.
+    if (isSpeedMiniScenario(next)) setCount(2);
     setScenario(next);
   };
 
@@ -773,7 +775,7 @@ function PassAndPlay(props: {
         </div>
       )}
       <div className="passandplay-count">
-        {[2, 3, 4].map(n => (
+        {(isSpeedMiniScenario(scenario) ? [2] : [2, 3, 4]).map(n => (
           <button
             key={n}
             type="button"
@@ -1132,6 +1134,10 @@ export function Lobby({
                   </label>
                 </div>
               )}
+              {isSpeedMiniScenario(room.scenario) && (
+                <p className="lobby-hint-small" data-testid="speed-lobby-note">Speed Mini-Game: a fast 2-player race with no Characters, Resource Area or card effects. Take exactly two seats (add a bot for solo play).</p>
+              )}
+              {!isSpeedMiniScenario(room.scenario) && (
               <div style={{ marginTop: '8px' }}>
                 <label style={{ display: 'block', fontSize: '0.9em' }}>
                   Main character:
@@ -1159,11 +1165,12 @@ export function Lobby({
                   </label>
                 )}
               </div>
+              )}
             </>
           )}
 
           <div className="lobby-seats">
-            {Array.from({ length: room.maxSeats }, (_, seat) => {
+            {Array.from({ length: isSpeedMiniScenario(room.scenario) ? 2 : room.maxSeats }, (_, seat) => {
               const sitter: PlayerInfo | undefined = room.players.find(p => p.seat === seat);
               return (
                 <div key={seat} className={`seat ${seat === me?.seat ? 'seat-me' : ''}`} data-seat={seat}>

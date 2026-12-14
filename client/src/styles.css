@@ -3889,3 +3889,61 @@ h1, h2 { margin: 0 0 8px; }
   .app-board .b4m-combo-cards .card { width: 40px; }
   .app-board .b4m-chip { font-size: 10px; padding: 1px 6px; }
 }
+
+/* ---- Speed Mini-Game (RE5 Mercenaries Game Mode 3) ---- */
+.app-speed .app-main { padding: 12px; overflow-y: auto; }
+.speed-board { display: flex; flex-direction: column; gap: 14px; max-width: 900px; margin: 0 auto; width: 100%; }
+.speed-header h2 { margin: 0 0 4px; font-size: 1.3rem; letter-spacing: 0.04em; }
+.speed-hint { margin: 0; font-size: 0.85rem; opacity: 0.75; line-height: 1.4; }
+
+.speed-stacks { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.speed-stack {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px; border: 2px solid var(--border); border-radius: 10px;
+  background: var(--panel); cursor: pointer; min-width: 150px;
+}
+.speed-stack:disabled { cursor: default; opacity: 0.85; }
+.speed-stack-selected { border-color: #d9a441; box-shadow: 0 0 0 2px rgba(217,164,65,0.35); }
+.speed-stack-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; }
+.speed-stack-empty { font-size: 0.9rem; opacity: 0.5; padding: 24px 0; }
+.speed-stack-count { font-size: 0.75rem; opacity: 0.65; }
+.speed-stack .card { width: 110px; }
+
+.speed-scores { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.speed-score {
+  display: flex; flex-direction: column; gap: 2px; align-items: center;
+  padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); min-width: 180px;
+}
+.speed-score-me { border-color: #3f7d4a; }
+.speed-score-name { font-size: 0.85rem; font-weight: 600; }
+.speed-score-value { font-size: 1.6rem; font-weight: 700; color: #d9a441; }
+.speed-score-detail { font-size: 0.72rem; opacity: 0.7; }
+
+.speed-hand { display: flex; flex-direction: column; gap: 10px; }
+.speed-hand-group { display: flex; flex-direction: column; gap: 4px; }
+.speed-hand-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; }
+.speed-hand-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.speed-hand-empty { font-size: 0.8rem; opacity: 0.5; }
+.speed-card { padding: 2px; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.speed-card:disabled { cursor: default; opacity: 0.7; }
+.speed-card-selected { border-color: #d9a441; box-shadow: 0 0 0 2px rgba(217,164,65,0.3); }
+.speed-card .card { width: 78px; }
+
+.speed-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.speed-readout { font-size: 0.82rem; opacity: 0.8; min-width: 160px; }
+.speed-btn {
+  padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel); color: inherit; font-size: 0.9rem; cursor: pointer;
+}
+.speed-btn:disabled { opacity: 0.45; cursor: default; }
+.speed-btn-attack:not(:disabled) { border-color: #b5482f; background: #7e2f1e; color: #ffe9df; font-weight: 600; }
+
+.speed-log { display: flex; flex-direction: column; gap: 2px; font-size: 0.75rem; opacity: 0.7; border-top: 1px solid var(--border); padding-top: 8px; }
+.speed-log-line { line-height: 1.35; }
+
+@media (max-width: 720px) {
+  .speed-stack { min-width: 120px; }
+  .speed-stack .card { width: 88px; }
+  .speed-card .card { width: 62px; }
+  .speed-score { min-width: 140px; }
+}

@@ -2,6 +2,7 @@
 import type { Action, GameState } from '../types';
 import { enumerateLegalActions, type EnumerateOptions, type ExplorePruning } from './enumerate';
 import { chooseGreedyAction, choosePlayoutAction } from './policy';
+import { chooseSpeedBotAction } from './speedPolicy';
 import { storageDrawAction, storageMoveAction } from './storagePolicy';
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
@@ -45,6 +46,9 @@ export const BOT_ENUMERATE_OPTIONS: EnumerateOptions = {
  * @returns The chosen Action.
  */
 export function chooseBotAction(state: GameState, seat: number, difficulty: BotDifficulty, rand: () => number = Math.random, options?: EnumerateOptions): Action {
+  // Speed Mini-Game: no turns/effects, so the generic playout does not apply —
+  // use the dedicated greedy Speed policy (attack > reload > mulligan).
+  if (state.speedMini !== undefined) return chooseSpeedBotAction(state.speedMini, seat);
   // FLAGGED: bots prune Explore combinations by default; see BOT_EXPLORE_PRUNING.
   const enumerateOptions = options ?? BOT_ENUMERATE_OPTIONS;
   // 1. Get all legal actions. With an open prompt for this seat only the
