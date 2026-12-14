@@ -491,7 +491,14 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
                   // Explore. Clicking one opens the picker with it selected,
                   // which is the only way to actually use it (dispatching
                   // playActionCard made the server reject the click).
-                  if (defForInstance(state, instanceId)?.type === 'weapon') {
+                  // CW-037 Proximity Bomb is the exception: tapping it in hand
+                  // places it in the Play Area (playFromHand's playWeapon
+                  // route, same as its button) — preselecting it here made an
+                  // illegal combo that blocked Exploring entirely.
+                  const tappedDef = defForInstance(state, instanceId);
+                  const isProximityBomb = (tappedDef?.weaponEffects ?? [])
+                    .some(e => e.kind === 'proximityBombTrap');
+                  if (tappedDef?.type === 'weapon' && !isProximityBomb) {
                     setSelected([instanceId]);
                     setPickerOpen(true);
                     return;

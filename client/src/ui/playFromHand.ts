@@ -5,10 +5,15 @@ import { defForInstance } from './cards';
  * Route a hand click to the right action kind by card type.
  *
  * `playActionCard` handles action cards, `playItem` items, `playAmmo`
- * ammunition. Weapons are deliberately absent: the rulebook has you play them
+ * ammunition. Weapons are generally absent: the rulebook has you play them
  * as part of an Explore ("that Player plays all of their Weapons they will be
  * using"), never as a standalone action, so the ActionBar opens the explore
  * picker for a clicked weapon instead of dispatching anything here.
+ *
+ * The exception is CW-037 Proximity Bomb: tapping it in hand PLACES it in
+ * the Play Area (the same `playWeapon` action as its "Place … in Play Area"
+ * button). Preselecting it in the picker instead only produced an illegal
+ * weapon combination, since the Bomb can never be spent as a Weapon.
  */
 
 export function playFromHand(
@@ -29,7 +34,12 @@ export function playFromHand(
     case 'ammunition':
       onAction({ type: 'playAmmo', seat, instanceId });
       return;
+    case 'weapon':
+      if ((def.weaponEffects ?? []).some(e => e.kind === 'proximityBombTrap')) {
+        onAction({ type: 'playWeapon', seat, instanceId });
+      }
+      return;
     default:
-      return; // weapons (used via Explore) and characters have no play action from hand
+      return; // characters have no play action from hand
   }
 }

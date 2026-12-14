@@ -2629,6 +2629,34 @@ describe('B4M-WE-025 Remote Bomb UI', () => {
   });
 });
 
+describe('CW-037 Proximity Bomb UI', () => {
+  const BOMB = 'cw-037#ui';
+
+  function proxState(): GameState {
+    const s = startTurn(
+      setup(
+        { seed: 11, players: [{ name: 'Me', controller: 'human' }] },
+        [...PREMIER_CARDS, ...CUSTOM_CARDS],
+        FIRST_TIMER_PILES,
+      ),
+    );
+    return withWeapon(s, 'cw-037', BOMB);
+  }
+
+  it('tapping it in hand places it in the Play Area (playWeapon, like the button)', () => {
+    const dispatched: Action[] = [];
+    playFromHand(proxState(), 0, BOMB, a => dispatched.push(a));
+    expect(dispatched).toEqual([{ type: 'playWeapon', seat: 0, instanceId: BOMB }]);
+  });
+
+  it('offers placing it as an "Other actions" button and never lists it in the picker', () => {
+    const state = proxState();
+    const html = renderToStaticMarkup(<ActionBar state={state} seat={0} onAction={() => {}} />);
+    expect(html).toContain('Place Proximity Bomb in Play Area');
+    expect(exploreWeaponOptions(state, 0).some(o => o.instanceId === BOMB)).toBe(false);
+  });
+});
+
 describe('b4m-ch-012 Piers Nivans market pricing', () => {
   function piersBoard(level: 0 | 1, gold: number): GameState {
     const s = startTurn(
