@@ -3,6 +3,8 @@ import { setup } from '../engine/game';
 import { applyAction } from '../engine/actions';
 import { cardsForScenario, pilesForScenario, SCENARIOS } from '../data/cards';
 import { chooseGreedyAction, choosePlayoutAction } from './policy';
+import { enumerateLegalActions } from './enumerate';
+import { validateAction } from '../engine/validate';
 import type { GameState } from '../types';
 
 /**
@@ -96,5 +98,27 @@ describe('versus bot deck building', () => {
     if (playout.type === 'attack') {
       expect((playout.weapons ?? []).length + (playout.infectionCardIds ?? []).length).toBeGreaterThan(0);
     }
+  });
+
+  it('never attacks a downed player (enumeration and validator both refuse)', () => {
+    let s = versusGame();
+    const knife = findCard(s, 0, 'we-004');
+    s = tune(s, 0, {
+      hand: [knife],
+      inventory: s.seats[0]!.inventory.filter(id => id !== knife),
+      hp: 100,
+      turnAmmo: 50,
+      turnGold: 0,
+      exploresLeft: 1,
+    });
+    // Down seat 1: a face-down Character cannot be attacked.
+    s = tune(s, 1, { downed: true, hp: 0 });
+
+    const attacks = enumerateLegalActions(s, 0).filter(a => a.type === 'attack');
+    expect(attacks.some(a => a.type === 'attack' && a.targetSeat === 1)).toBe(false);
+
+    const verdict = validateAction(s, { type: 'attack', seat: 0, targetSeat: 1, weapons: [knife] });
+    expect(verdict.ok).toBe(false);
+    if (!verdict.ok) expect(verdict.reason).toContain('downed');
   });
 });
