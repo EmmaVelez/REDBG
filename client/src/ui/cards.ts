@@ -1,4 +1,5 @@
 import type { CardDef, CardInstance, GameState } from '@re/game-core';
+import { FLAMETHROWER_ID } from '@re/game-core';
 
 /**
  * Shared card helpers for the UI. Everything resolves through the state's
@@ -84,7 +85,9 @@ export function typeClass(t: CardDef['type']): string {
 /** Short stat line: weapons show damage + ammo req, infected show HP + attack. */
 export function statLine(def: CardDef): string {
   if (def.type === 'weapon') {
-    const dmg = def.damage ?? 0;
+    // WE-024 Flamethrower's printed Damage is X (5 per card in the Discard
+    // Pile), so the card face shows "DMG X" rather than a misleading 0.
+    const dmg = def.id === FLAMETHROWER_ID ? 'X' : String(def.damage ?? 0);
     const ammo = def.ammoReq ?? 0;
     return `DMG ${dmg}${ammo > 0 ? ` · AMMO ${ammo}` : ''}`;
   }

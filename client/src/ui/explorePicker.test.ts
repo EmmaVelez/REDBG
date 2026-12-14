@@ -5,9 +5,12 @@ import {
   cardsForScenario,
   pilesForScenario,
   enumerateLegalActions,
+  PREMIER_CARDS,
+  FIRST_TIMER_PILES,
+  ALLIANCE_CARDS,
 } from '@re/game-core';
-import type { GameState } from '@re/game-core';
-import { evaluateExploreCombo, bestExploreCombo, legalAttacks } from './explorePicker';
+import type { CardInstance, GameState } from '@re/game-core';
+import { evaluateExploreCombo, bestExploreCombo, legalAttacks, exploreWeaponOptions } from './explorePicker';
 
 /**
  * Versus Mode has no Mansion, so the ActionBar's weapon picker submits an
@@ -93,5 +96,47 @@ describe('Versus attack combo evaluation', () => {
     expect(best).toContain('we-004#probe');
     // Explore mode has no legal combo, so Versus must not fall back to it.
     expect(bestExploreCombo(s, 0, 'main', 'explore')).toBeNull();
+  });
+});
+
+describe('WE-024 Flamethrower in the picker', () => {
+  function stateWithFlamethrower(discardSize: number): { state: GameState; id: string } {
+    const base = startTurn(setup(
+      { seed: 7, players: [{ name: 'Me', controller: 'human' }, { name: 'Bot', controller: 'human' }] },
+      PREMIER_CARDS,
+      FIRST_TIMER_PILES,
+    ));
+    const def = ALLIANCE_CARDS.find(c => c.id === 'we-024');
+    expect(def).toBeDefined();
+    const id = 'we-024#probe';
+    const discardIds = Array.from({ length: discardSize }, (_, i) => `am-001#probe${i}`);
+    const cards: Record<string, CardInstance> = {
+      ...base.cards,
+      [id]: { instanceId: id, cardId: 'we-024', location: { zone: 'hand', index: 0 } },
+    };
+    for (const discardId of discardIds) {
+      cards[discardId] = { instanceId: discardId, cardId: 'am-001', location: { zone: 'discard', index: 0, seat: 0 } };
+    }
+    const state: GameState = {
+      ...base,
+      cardDefs: { ...base.cardDefs, 'we-024': def! },
+      cards,
+      seats: base.seats.map((p, i) => (i === 0
+        ? { ...p, hand: [id, ...p.hand], discard: [...p.discard, ...discardIds] }
+        : p)),
+    };
+    return { state, id };
+  }
+
+  it('shows the dynamic per-weapon Damage (5 per Discard Pile card)', () => {
+    const { state, id } = stateWithFlamethrower(7);
+    expect(exploreWeaponOptions(state, 0).find(o => o.instanceId === id)?.damage).toBe(35);
+  });
+
+  it('prices the combo with the same dynamic Damage', () => {
+    const { state, id } = stateWithFlamethrower(9);
+    const combo = evaluateExploreCombo(state, 0, [id]);
+    expect(combo.legal).toBe(true);
+    expect(combo.damage).toBe(45);
   });
 });

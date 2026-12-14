@@ -95,6 +95,15 @@ describe('cards helper', () => {
     expect(statLine(def)).toContain('DMG');
     expect(costText(def)).toMatch(/^\d+$|—/);
   });
+
+  it('shows WE-024 Flamethrower’s dynamic damage as X, not 0', () => {
+    const flamethrower: CardDef = {
+      id: 'we-024', name: 'Flamethrower', type: 'weapon', set: 'alliance',
+      text: 'X = 5 x discard pile size. No ammo.', copies: 5, cost: 90,
+      ammoReq: 0, damage: 0,
+    };
+    expect(statLine(flamethrower)).toBe('DMG X');
+  });
 });
 
 describe('CardView (T03)', () => {

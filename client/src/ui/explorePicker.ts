@@ -11,6 +11,7 @@ import {
   leaderAbilities,
   xAmmoAllocationError,
   isHeldWeaponDue,
+  weaponBaseDamage,
 } from '@re/game-core';
 import { defForInstance } from './cards';
 
@@ -56,6 +57,7 @@ export function exploreWeaponOptions(
   leader?: 'main' | 'partner',
 ): readonly ExploreWeaponOption[] {
   const abilities = leaderAbilities(state, seat, leader ?? 'main');
+  const discardPileSize = state.seats[seat]?.discard.length ?? 0;
   return explorableWeapons(state, seat).map(instanceId => {
     const def = defForInstance(state, instanceId);
     return {
@@ -63,7 +65,9 @@ export function exploreWeaponOptions(
       name: def?.name ?? instanceId,
       // B4M-MA-086 Mounted Turret is an Event with a printed Weapon profile,
       // so read the damage from any card that can join an Explore.
-      damage: def?.type === 'weapon' || def?.playAreaWeapon === true ? def.damage ?? 0 : 0,
+      damage: def?.type === 'weapon' || def?.playAreaWeapon === true
+        ? weaponBaseDamage(def ?? undefined, discardPileSize)
+        : 0,
       ammo: requiredAmmoForWeapons(state, seat, [instanceId], wid => defForInstance(state, wid) ?? undefined, abilities),
       reusable: canReuseWeapon(state, seat, instanceId),
       held: isHeldWeaponDue(state, seat, instanceId),
@@ -199,10 +203,13 @@ export function bestExploreCombo(
     : legalExplores(state, seat);
   if (legal.length === 0) return null;
   const abilities = leaderAbilities(state, seat, leader ?? 'main');
+  const discardPileSize = state.seats[seat]?.discard.length ?? 0;
   const damageOf = (ids: readonly string[]): number =>
     ids.reduce((sum, id) => {
       const def = defForInstance(state, id);
-      return sum + (def !== null && (def.type === 'weapon' || def.playAreaWeapon === true) ? def.damage ?? 0 : 0);
+      return sum + (def !== null && (def.type === 'weapon' || def.playAreaWeapon === true)
+        ? weaponBaseDamage(def, discardPileSize)
+        : 0);
     }, 0);
   const ammoOf = (ids: readonly string[]): number =>
     requiredAmmoForWeapons(state, seat, ids, wid => defForInstance(state, wid) ?? undefined, abilities);

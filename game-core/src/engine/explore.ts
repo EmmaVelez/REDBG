@@ -88,6 +88,24 @@ export function requiredAmmo(weapons: readonly ExploreWeapon[]): number {
   return weapons.reduce((sum, weapon) => sum + weapon.ammoReq, 0);
 }
 
+/**
+ * WE-024 Flamethrower: "X = 5 times the number of cards in your Discard Pile.
+ * No ammo." Its printed Damage is dynamic, so it is evaluated against the
+ * exploring player's own Discard Pile at the moment the Weapon is used (the
+ * Weapon itself is in hand, then the Play Area — never the discard pile).
+ */
+export const FLAMETHROWER_ID = 'we-024';
+
+export function flamethrowerDamage(discardPileSize: number): number {
+  return 5 * discardPileSize;
+}
+
+/** Base (printed) Damage of a Weapon, including the dynamic X weapons. */
+export function weaponBaseDamage(def: CardDef | undefined, discardPileSize: number): number {
+  if (def?.id === FLAMETHROWER_ID) return flamethrowerDamage(discardPileSize);
+  return def?.damage ?? 0;
+}
+
 export function computeDamage(params: DamageParams): number {
   const { weapons, ammo, bonusDamage } = params;
   let damage = weapons.reduce((sum, weapon) => sum + weapon.damage, 0) + bonusDamage;
@@ -267,7 +285,7 @@ export function exploreDamage(
       0,
     );
     return {
-      damage: (def?.xAmmo === true ? Math.min(ammoByWeapon?.[id ?? ''] ?? 0, def.ammoCap ?? Infinity) : (player.armedLauncherInstanceId === id ? 0 : (def?.damage ?? 0))) + (player.weaponDamageBonusById?.[id ?? ''] ?? 0) + (coup !== undefined && coup.weaponInstanceId === id ? coup.amount : 0) + bowBonus + xpBonus + cac015Bonus + cac008Prev + cac009Prev + persistedBonus + (def?.id === 'we-028' && player.stunRodCharged === true ? stunRodChargeAmount(abilities) : 0),
+      damage: (def?.xAmmo === true ? Math.min(ammoByWeapon?.[id ?? ''] ?? 0, def.ammoCap ?? Infinity) : (player.armedLauncherInstanceId === id ? 0 : weaponBaseDamage(def, player.discard.length))) + (player.weaponDamageBonusById?.[id ?? ''] ?? 0) + (coup !== undefined && coup.weaponInstanceId === id ? coup.amount : 0) + bowBonus + xpBonus + cac015Bonus + cac008Prev + cac009Prev + persistedBonus + (def?.id === 'we-028' && player.stunRodCharged === true ? stunRodChargeAmount(abilities) : 0),
       ammoReq: def?.xAmmo === true ? Math.min(ammoByWeapon?.[id ?? ''] ?? 0, def.ammoCap ?? Infinity) : exploreAmmoReq(state, seat, id ?? '', weaponIds?.length ?? 1),
       weaponEffects: [...(def?.weaponEffects ?? []), ...copied],
       tags,

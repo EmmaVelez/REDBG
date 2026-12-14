@@ -23,7 +23,7 @@ export {
 export { buildSpeedGameState, applySpeedToWrapper, speedWin, isSpeedAction, toSpeedAction, syncSpeedWrapper } from "./engine/speedIntegration";
 export { enumerateSpeedActions, chooseSpeedBotAction } from "./ai/speedPolicy";
 export { validateAction } from "./engine/validate";
-export { exploreDamage, grantedExploresFor } from "./engine/explore";
+export { exploreDamage, grantedExploresFor, weaponBaseDamage, flamethrowerDamage, FLAMETHROWER_ID } from "./engine/explore";
 export { requiredAmmoForWeapons, ammoReqForWeapon, leaderAbilities, buyCostAfterReduction, characterAbilities } from "./engine/abilities";
 export { xAmmoAllocationError } from "./engine/ammo";
 export {
