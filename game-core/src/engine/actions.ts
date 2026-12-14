@@ -14531,7 +14531,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             ? { usedStartOfTurnAbilities: { ...(state.usedStartOfTurnAbilities ?? {}), giveOneCardToPlayerThenMaybeAnother: true } }
             : {}),
         };
-        // Second gift: same choices, chain prompt.
+        // Second gift (Rebecca only — her text chains it; AC-017 Fierce
+        // Battle's single gift must not prompt again).
+        if (!isNurseAbility) return gifted;
         const others = gifted.seats.filter(s => s.seat !== seat && !s.dead && !s.downed);
         return {
           ...gifted,

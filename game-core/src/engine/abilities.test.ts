@@ -682,12 +682,13 @@ describe('promo characters PR-002 / PR-009 / PR-010', () => {
     const gift = played.prompts.find(p => p.payload?.kind === 'giveOneCardToPlayer');
     expect(gift).toBeDefined();
     if (gift === undefined) return;
-    let after = applyAction(played, { type: 'chooseOption', seat: 0, promptId: gift.id, option: 0 });
-    // Clear any follow-up prompt so the seat is action-ready again.
-    const chain = after.prompts.find(p => p.payload?.kind === 'giveOneCardNoChain');
-    if (chain !== undefined) {
-      after = applyAction(after, { type: 'chooseOption', seat: 0, promptId: chain.id, option: chain.options.length - 1 });
-    }
+    const foeHandBefore = played.seats[1]?.hand.length ?? 0;
+    const after = applyAction(played, { type: 'chooseOption', seat: 0, promptId: gift.id, option: 0 });
+    // The gift landed exactly once.
+    expect(after.seats[1]?.hand.length).toBe(foeHandBefore + 1);
+    // Fierce Battle gifts exactly once: no chain prompt follows.
+    expect(after.prompts.find(p => p.payload?.kind === 'giveOneCardNoChain')).toBeUndefined();
+    expect(after.prompts.find(p => p.payload?.kind === 'giveOneCardToPlayer')).toBeUndefined();
     expect(after.usedStartOfTurnAbilities?.giveOneCardToPlayerThenMaybeAnother).toBeUndefined();
     expect(validateAction(after, { type: 'useCharacterAbility', seat: 0, abilityIndex: 0 }).ok).toBe(true);
   });
