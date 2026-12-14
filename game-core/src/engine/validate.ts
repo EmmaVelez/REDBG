@@ -1,7 +1,7 @@
 import type { GameState, Action, CardDef, ValidationResult } from '../types';
 import { seatAbilities, weaponCostCap, partnerAttachCap, leaderAbilities, characterSource, buyCostAfterReduction, mustExploreNow, attachEligibleHandCards, effectiveWeaponTags, useAnotherCharacterAvailable } from './abilities';
 import { requiredAmmoForExplore, xAmmoAllocationError } from './ammo';
-import { canReuseWeapon, isPartnerWeapon, remainingWeaponUses, canUseWeaponTimes, canPlayFromDiscard, weaponSourceAllowed, isExploreWeaponCard } from './weaponReuse';
+import { canReuseWeapon, isPartnerWeapon, isProximityBombDef, remainingWeaponUses, canUseWeaponTimes, canPlayFromDiscard, weaponSourceAllowed, isExploreWeaponCard } from './weaponReuse';
 import { nextCubeCost, locationBuyCostReduction, pileHasXpToken, readingRoomInvested, statueCorridorInvested, storeroomRearrangeInvested, exhibitionInPlay, elevatorInvested } from './locations';
 import { b4mBuyCostSurcharge } from './backForMore';
 import { b4mCampaignSkillActive } from './campaignSkills';
@@ -90,6 +90,11 @@ function dueHeldWeaponIds(state: GameState, seat: number): readonly string[] {
   if (player === undefined) return [];
   return Object.entries(player.heldWeaponTurns ?? {})
     .filter(([id, heldTurn]) => heldTurn < state.turnNumber && player.playArea.includes(id))
+    // Only the Remote Bomb's hold creates a must-use obligation. A Proximity
+    // Bomb placed in the Play Area carries no ledger entry (see the playWeapon
+    // reducer), but filter by kind here too so a stale entry can never make
+    // a trap card mandatory.
+    .filter(([id]) => (cardDef(state, id)?.weaponEffects ?? []).some(e => e.kind === 'holdInsteadOfUseThisTurn'))
     .map(([id]) => id);
 }
 
@@ -198,6 +203,11 @@ function validateExploreStyleWeaponSet(
     }
     if (weaponCardDef.type !== 'weapon') {
       return { ok: false, reason: `not a weapon: ${weaponId}` };
+    }
+    // CW-037 Proximity Bomb: placed in the Play Area via playWeapon, never
+    // spent as an Explore/Attack Weapon (its printed Damage is the trap's).
+    if (isProximityBombDef(weaponCardDef)) {
+      return { ok: false, reason: 'Proximity Bomb is placed in the Play Area, not used as a Weapon' };
     }
     const zoeyBan = seatAbilities(state, selection.seat).some(x =>
       x.kind === 'cannotUseWeaponTag'
@@ -459,14 +469,18 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       if (weaponCardDef.type !== 'weapon') {
         return { ok: false, reason: `playWeapon: not a weapon card: ${action.instanceId}` };
       }
-      // B4M-WE-025 Remote Bomb is the ONLY card played this way: putting it into
-      // the Play Area unused is its printed hold effect. Every other weapon is
-      // played as part of an Explore.
-      if (!(weaponCardDef.weaponEffects ?? []).some(e => e.kind === 'holdInsteadOfUseThisTurn')) {
+      // B4M-WE-025 Remote Bomb and CW-037 Proximity Bomb are played this way:
+      // putting the Weapon into the Play Area unused is its printed effect
+      // (hold for next turn / place a trap that stays in play). Every other
+      // weapon is played as part of an Explore.
+      const placeable = (weaponCardDef.weaponEffects ?? []).some(e =>
+        e.kind === 'holdInsteadOfUseThisTurn' || e.kind === 'proximityBombTrap');
+      if (!placeable) {
         return { ok: false, reason: 'playWeapon: this weapon cannot be held' };
       }
-      // The Bomb must still be usable on the NEXT turn (it becomes a mandatory
-      // Explore weapon), so never allow a hold the seat could not honour.
+      // A placed Weapon must still be usable by this seat (the Remote Bomb
+      // becomes mandatory next turn; a Proximity Bomb is a Weapon card play
+      // all the same), so never allow a placement the seat could not honour.
       if (!seatCanUseWeapon(state, action.seat, weaponCardDef)) {
         return { ok: false, reason: 'playWeapon: this seat cannot use the weapon' };
       }
@@ -598,6 +612,12 @@ export function validateAction(state: GameState, action: Action): ValidationResu
               }
               if (!isExploreWeaponCard(weaponCardDef)) {
                 return { ok: false, reason: `explore: not a weapon: ${weaponId}` };
+              }
+              // CW-037 Proximity Bomb: placed in the Play Area via playWeapon,
+              // never spent as an Explore Weapon (mirrors the shared
+              // explore-style weapon-set check used by Attack).
+              if (isProximityBombDef(weaponCardDef)) {
+                return { ok: false, reason: 'explore: Proximity Bomb is placed in the Play Area, not used as a Weapon' };
               }
               // z-001 Zoey L1: cannot use weapons with the banned tag (shotgun).
               const zoeyBan = seatAbilities(state, action.seat).some(x =>

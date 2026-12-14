@@ -11,7 +11,7 @@ import { applyVersusDefeat, resolveVersusLoot, versusLevel } from './versus';
 import { applySpeedToWrapper } from './speedIntegration';
 import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mHealCountdownZombieReveal, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, b4mTurnOrder, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
 import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx } from './b4mMercenary';
-import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, weaponUsesThisTurn } from './weaponReuse';
+import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, proximityBombAmount, proximityBombsInPlayArea, weaponUsesThisTurn } from './weaponReuse';
 import { b4mCampaignSkillActive, b4mCampaignExploreDamage, b4mCampaignEndOfTurnDraws, b4mCampaignDefeatGold, b4mCampaignInfectedDamageReduction, b4mCampaignMarkDefenseUsed, b4mCampaignCountdownBonus, b4mFieldMedicHeal } from './campaignSkills';
 import {
   characterAbilities,
@@ -716,11 +716,18 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         b4mPlayAreaWeaponIds.filter(id => !b4mUsedPlayAreaWeaponIds.includes(id)),
       );
 
+      // CW-037 Proximity Bomb: "At end of turn this card stays in play" — an
+      // armed Bomb in the Play Area is exempt from the end-of-turn discard on
+      // EVERY turn until a trigger trashes it.
+      const proximityKeptIds = proximityBombsInPlayArea(state, seat);
+      const proximityKeptSet = new Set(proximityKeptIds);
+
       const dh = discardHand({ hand: player.hand.filter(id => !keptIds.includes(id)), discard: player.discard });
       const dh2 = discardHand({
         hand: player.playArea.filter(id =>
           !recalledOrRecycled.has(id)
           && !heldThisTurnSet.has(id)
+          && !proximityKeptSet.has(id)
           && !b4mKeptPlayAreaWeaponSet.has(id)
           && !b4mUsedPlayAreaWeaponIds.includes(id)),
         discard: dh.discard,
@@ -893,7 +900,9 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
             : player.faceDownAttachedId,
           // B4M-MA-086 is never discarded at end of turn, even on a skipped
           // (downed) turn. A copy used this turn leaves the game instead.
-          playArea: [...b4mKeptPlayAreaWeaponSet],
+          // CW-037 Proximity Bombs likewise stay in play (unless trashed this
+          // turn by a trigger or a "trash at end of turn" marking).
+          playArea: [...proximityKeptIds.filter(id => !trashSet.has(id)), ...b4mKeptPlayAreaWeaponSet],
           heldWeaponTurns: undefined,
           infectionCards: infectionCardsOut,
           storageDrawPending: undefined,
@@ -960,7 +969,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         hand: [...keptIds, ...d.hand, ...storageHand],
         inventory: d.deck,
         discard: d.discard,
-        playArea: [...heldThisTurn, ...b4mKeptPlayAreaWeaponSet],
+        playArea: [...heldThisTurn, ...proximityKeptIds.filter(id => !trashSet.has(id)), ...b4mKeptPlayAreaWeaponSet],
         // "Trash at the end of the turn" applies from ANY zone the seat owns;
         // strip the id from the attachment lists too, or the returned card
         // would also stay attached (duplicated).
@@ -3727,7 +3736,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             // turn." The card enters the Play Area unused; `heldWeaponTurns`
             // records this turn so end-of-turn retention and the next turn's
             // mandatory Explore can find it.
+            // CW-037 Proximity Bomb uses the same placement action, but it is
+            // a trap, not a held weapon: no ledger entry (so no must-use-next
+            // -turn obligation), and its end-of-turn retention comes from the
+            // proximity effect itself ("At end of turn this card stays in
+            // play") until a trigger trashes it.
             const { seat, instanceId } = action;
+            const isHeldBomb = (cardDef(state, instanceId)?.weaponEffects ?? [])
+              .some(e => e.kind === 'holdInsteadOfUseThisTurn');
             return {
               ...state,
               ...nextBase,
@@ -3736,7 +3752,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                     ...s,
                     hand: s.hand.filter(id => id !== instanceId),
                     playArea: [...s.playArea, instanceId],
-                    heldWeaponTurns: { ...(s.heldWeaponTurns ?? {}), [instanceId]: state.turnNumber },
+                    ...(isHeldBomb
+                      ? { heldWeaponTurns: { ...(s.heldWeaponTurns ?? {}), [instanceId]: state.turnNumber } }
+                      : {}),
                   }
                 : s)),
             };
@@ -5597,10 +5615,25 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
           return 0;
         })();
+        // CW-037 Proximity Bomb (reveal trigger, multi-Explore): the FIRST
+        // Infected revealed in the batch sets the exploring seat's armed
+        // Bombs off — each adds its trap Damage to the pooled hit and is
+        // Trashed exactly once (mutating the shared locals, so every outcome
+        // branch below consumes them alike).
+        const proximityTriggeredMultiIds = infectedEntries.length > 0
+          ? playAreaAfter.filter(id => proximityBombAmount(state, id) > 0)
+          : [];
+        const proximityBonusMulti = proximityTriggeredMultiIds.reduce(
+          (sum, id) => sum + proximityBombAmount(state, id), 0);
+        if (proximityTriggeredMultiIds.length > 0) {
+          const triggeredSet = new Set(proximityTriggeredMultiIds);
+          playAreaAfter = playAreaAfter.filter(id => !triggeredSet.has(id));
+          removedAfter = [...removedAfter, ...proximityTriggeredMultiIds.filter(id => !removedAfter.includes(id))];
+        }
         const damage = computeDamage({
           weapons: exploreWeapons,
           ammo: ammoForEffects,
-          bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + ayaRifleKnifeBonus + ayaMultiBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + perDiscardCardBonus + blowbackBonus + armedLauncherEffect - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0) + (player.b4mAssistBonusDamage ?? 0),
+          bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + ayaRifleKnifeBonus + ayaMultiBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + perDiscardCardBonus + blowbackBonus + proximityBonusMulti + armedLauncherEffect - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0) + (player.b4mAssistBonusDamage ?? 0),
           knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat),
           ammoCardsInPlayArea,
           inventoryCount: player.inventory.length,
@@ -7820,13 +7853,30 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         ? 5 * player.attached.filter(aid =>
           (state.cardDefs[state.cards[aid]?.cardId ?? '']?.name.toLowerCase().includes("j'avo militia") ?? false)).length
         : 0;
+      // CW-037 Proximity Bomb (reveal trigger): the exploring seat's armed
+      // Bombs fire on this reveal — each adds its trap Damage to the battle
+      // and is Trashed (its own text trashes it, so Jill L2 / Grenade
+      // Launcher do not send it to the discard pile). Mutating the shared
+      // playAreaAfter/removedAfter locals means every return below (deferred
+      // reactive windows included) consumes the Bombs exactly once; a
+      // cancelled Explore restores them from the pre-Explore snapshot.
+      const proximityTriggeredIds = revealedDef?.type === 'infected'
+        ? playAreaAfter.filter(id => proximityBombAmount(state, id) > 0)
+        : [];
+      const proximityBonus = proximityTriggeredIds.reduce(
+        (sum, id) => sum + proximityBombAmount(state, id), 0);
+      if (proximityTriggeredIds.length > 0) {
+        const triggeredSet = new Set(proximityTriggeredIds);
+        playAreaAfter = playAreaAfter.filter(id => !triggeredSet.has(id));
+        removedAfter = [...removedAfter, ...proximityTriggeredIds.filter(id => !removedAfter.includes(id))];
+      }
       const exploreParams: ExploreParams = {
         weapons: exploreWeapons,
         infectedHpReduction: state.infectedHpReductionThisTurn,
         infectedHpBonus: locationInfectedHpBonus(state),
         revealBonus: player.helenaRevealBonus ?? 0,
         ammo: ammoForEffects,
-        bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + ayaRifleKnifeBonus + ayaMultiBonus + (player.firstExploreDamageBonus ?? 0) + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + pendingSkillDamage + perDiscardCardBonus + blowbackBonus - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0) + (player.b4mAssistBonusDamage ?? 0),
+        bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + ayaRifleKnifeBonus + ayaMultiBonus + (player.firstExploreDamageBonus ?? 0) + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + pendingSkillDamage + perDiscardCardBonus + blowbackBonus + proximityBonus - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0) + (player.b4mAssistBonusDamage ?? 0),
         ammoCardsInPlayArea,
         ammoX10InDiscardCount: ammoX10CountInDiscard(state, seat),
         revealed: {
@@ -10500,6 +10550,28 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               finalPlayer = { ...finalPlayer, hp: ric.hp };
             }
           }
+          // CW-037 Proximity Bomb (attack trigger): "the next time ... you are
+          // attacked, that player ... takes 20 Damage. Trash this card."
+          // The TARGET's armed Bombs fire: the attacker takes the trap Damage
+          // (counted as counter-damage) and each Bomb is Trashed. Fires on
+          // the attack itself, even if a held reaction later reduces the hit
+          // on the target.
+          const proximityAttackIds = (!target.dead && !target.downed)
+            ? proximityBombsInPlayArea(state, targetSeat)
+            : [];
+          const proximityAttackDamage = proximityAttackIds.reduce(
+            (sum, id) => sum + proximityBombAmount(state, id), 0);
+          if (proximityAttackIds.length > 0 && proximityAttackDamage > 0) {
+            const ric = applyRicardoDamage(state, seat, finalPlayer.hp, proximityAttackDamage);
+            state = ric.state;
+            counterDamage += Math.max(0, finalPlayer.hp - ric.hp);
+            finalPlayer = { ...finalPlayer, hp: ric.hp };
+            const triggeredSet = new Set(proximityAttackIds);
+            newTarget = {
+              ...newTarget,
+              playArea: newTarget.playArea.filter(id => !triggeredSet.has(id)),
+            };
+          }
           // CH-031 Zombie A: when this infected character attacks, all other
           // non-infected characters that are not being attacked take damage.
           const aoeAmount = seatAbilities(state, seat)
@@ -10538,7 +10610,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             }
             return s;
           });
-          const removedAfterAttack = [...state.removed, ...trashedWeaponIds, ...frenzyTrashed]
+          const removedAfterAttack = [...state.removed, ...trashedWeaponIds, ...frenzyTrashed, ...proximityAttackIds]
             .filter((id, i, arr) => arr.indexOf(id) === i);
           recordAttackResult({
             damage: Math.max(0, target.hp - ricTarget.hp),

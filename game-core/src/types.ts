@@ -319,6 +319,7 @@ export type WeaponEffect =
   | { readonly kind: "armedCoinFlipDefeatNextInfected" } // CW-034 Crossbow: the next Infected Revealed this turn is coin-flipped; heads = defeated + 1 Explore
   | { readonly kind: "payXpForFirstRevealedBuff" } // CW-035 Scoped Colt Anaconda: pay XP before Exploring; the first Infected Revealed gets +1 Decoration, +5 Health, +5 Damage per XP
   | { readonly kind: "holdInsteadOfUseThisTurn" } // B4M-WE-025 Remote Bomb: put it into the Play Area unused; it survives the end of the turn and must be used next turn
+  | { readonly kind: "proximityBombTrap"; readonly amount: number } // CW-037 Proximity Bomb: placed in the Play Area (via playWeapon) instead of being used; stays in play at end of turn until the next trigger — owner's Explore Reveals an Infected, or owner is Attacked — then deals `amount` damage and is trashed
   | { readonly kind: "onDefeatDrawCardAtEndOfTurn"; readonly count: number } // B4M-WE-008P Albert 01-R: Defeat an Infected with it -> draw N extra cards at end of turn
   // --- Back For More weapons ---
   | { readonly kind: "plusDamageIfMultiplePistols"; readonly amount: number } // B4M-WE-006 Wing Shooter: +N while using more than one Pistol

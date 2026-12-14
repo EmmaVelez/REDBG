@@ -1972,6 +1972,44 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     weaponEffects: [{ kind: 'plusDamagePerActionPlayedThisTurn', amount: 5 }],
   },
 
+  // ── Fan weapon: CW-037 Proximity Bomb (Manny's scan) ───────────────────
+  // Manny's print: WEAPON, cost 50, Ammo Requirement 00, Damage 20,
+  // "(EXPLOSIVE)". Rulings (the printed text is terse):
+  //  - PLACED, not used: like the Remote Bomb it enters the Play Area unused
+  //    via `playWeapon`; it can never be selected as an Explore/Attack
+  //    Weapon, and its printed 20 Damage is the trap's trigger damage.
+  //  - "At end of turn this card stays in play": it is exempt from the
+  //    end-of-turn Play Area discard on EVERY turn until it triggers (no
+  //    use-by-next-turn obligation — that is the Remote Bomb's rule, not
+  //    this one's).
+  //  - Reveal trigger: the NEXT time the OWNER's Explore Reveals an
+  //    Infected, each armed Bomb deals +20 Damage to that battle and is
+  //    Trashed (the card's own text trashes it — Jill L2 / Grenade Launcher
+  //    do not redirect it to the discard pile). Other players' Explores do
+  //    not set it off.
+  //  - Attack trigger: the next time the OWNER is Attacked (the target of
+  //    an `attack` action), the ATTACKER takes 20 Damage per armed Bomb
+  //    ("that player") and each Bomb is Trashed.
+  //  - Own Resource Area pile of 5 (Manny): `copies: 5` plus the
+  //    `pilesForScenario` exception below keeps it out of the merged
+  //    Explosive pile other custom weapons fold into.
+  // Art: CARD-ART/CW-037.png currently holds Manny's disc render; drop the
+  // full-card scan at the same path to replace it.
+  {
+    id: 'cw-037',
+    name: 'Proximity Bomb',
+    type: 'weapon',
+    set: 'custom',
+    text: 'The next time an Infected is Revealed or you are attacked, that player or Infected takes 20 Damage. Trash this card. At end of turn this card stays in play.',
+    copies: 5,
+    cost: 50,
+    ammoReq: 0,
+    damage: 20,
+    weaponType: 'explosive',
+    weaponTags: ['explosive'],
+    weaponEffects: [{ kind: 'proximityBombTrap', amount: 20 }],
+  },
+
   // ── Back For More WE-025 Remote Bomb (JP 2025) ────────────────────────
   // Manny's card print: WEAPON, cost 50, Ammo Requirement 0, Damage 25,
   // "Explosive". The printed code WE-025 collides with the OFFICIAL Outbreak

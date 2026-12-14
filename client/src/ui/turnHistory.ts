@@ -87,7 +87,12 @@ function describe(state: GameState, action: Action): string {
     }
     case 'playWeapon': {
       const name = cardName(state, action.instanceId);
-      return name !== null ? `held ${name} for next turn` : VERBS.playWeapon;
+      if (name === null) return VERBS.playWeapon;
+      // CW-037 Proximity Bomb is placed as a trap, not held for next turn.
+      const def = defForInstance(state, action.instanceId);
+      return (def?.weaponEffects ?? []).some(e => e.kind === 'proximityBombTrap')
+        ? `placed ${name} in the Play Area`
+        : `held ${name} for next turn`;
     }
     case 'buy': {
       // Prefer the physical card the engine recorded on the log entry: a

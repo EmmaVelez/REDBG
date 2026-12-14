@@ -343,7 +343,10 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
     }
     if (a.type === 'playWeapon') {
       const def = defForInstance(state, a.instanceId);
-      return `Hold ${def?.name ?? 'Weapon'} until next turn`;
+      const isProximityBomb = (def?.weaponEffects ?? []).some(e => e.kind === 'proximityBombTrap');
+      return isProximityBomb
+        ? `Place ${def?.name ?? 'Weapon'} in Play Area`
+        : `Hold ${def?.name ?? 'Weapon'} until next turn`;
     }
     if (a.type === 'attachCardFaceDown') {
       const def = defForInstance(state, a.instanceId);

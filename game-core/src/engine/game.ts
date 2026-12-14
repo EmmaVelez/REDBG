@@ -1775,7 +1775,12 @@ function startTurnInternal(state: GameState): GameState {
     // character with fewer than 5 cards whenever the inventory was low.
     const d = drawWithReshuffle({
       deck: ch.inventory,
-      discard: [...ch.discard, ...ch.hand],
+      // Armed Proximity Bombs / held Bombs sitting in the Play Area are folded
+      // back into the reshuffle too — the revive below clears the Play Area,
+      // and leaving them there would orphan the instances.
+      discard: [...ch.discard, ...ch.hand, ...player.playArea.filter(id =>
+        player.heldWeaponTurns?.[id] !== undefined
+        || (state.cardDefs[state.cards[id]?.cardId ?? '']?.weaponEffects ?? []).some(e => e.kind === 'proximityBombTrap'))],
       count: 5,
       rngState: state.rngState,
     });
@@ -2125,7 +2130,12 @@ function startTurnInternal(state: GameState): GameState {
     b4mNoWeaponCardsNextTurn: undefined,
     actionsCapNextTurn: undefined,
     cannotAttackSeatNextTurn: undefined,
-    playArea: [],
+    // Weapons that stay in play across turns survive the Play Area wipe:
+    // B4M-WE-025 Remote Bombs held into this turn, and CW-037 Proximity
+    // Bombs ("at end of turn this card stays in play") armed and untriggered.
+    playArea: player.playArea.filter(id =>
+      player.heldWeaponTurns?.[id] !== undefined
+      || (state.cardDefs[state.cards[id]?.cardId ?? '']?.weaponEffects ?? []).some(e => e.kind === 'proximityBombTrap')),
   };
 
   // PR-002 Jill super turn (designer ruling): the +5 cards are drawn at the

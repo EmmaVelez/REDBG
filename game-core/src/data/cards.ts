@@ -1251,8 +1251,11 @@ export function pilesForScenario(id: ScenarioId, opts?: { readonly customCards?:
     if (def.type === 'character' || def.type === 'skill') continue;
     if (def.cost === undefined) continue;
     if (known.has(def.id)) continue;
-    // Custom weapons: merge into the scenario pile with matching weapon type
-    if (def.type === 'weapon' && def.weaponTags && def.weaponTags.length > 0) {
+    // Custom weapons: merge into the scenario pile with matching weapon type.
+    // CW-037 Proximity Bomb is the exception (Manny's ruling): it gets its OWN
+    // Resource Area pile of 5 (`custom-cw-037`) instead of folding into the
+    // scenario's Explosive pile.
+    if (def.type === 'weapon' && cardId !== 'cw-037' && def.weaponTags && def.weaponTags.length > 0) {
       const primaryType = def.weaponTags[0];
       if (primaryType !== undefined) {
         const matchingPileId = typeToPile.get(primaryType);

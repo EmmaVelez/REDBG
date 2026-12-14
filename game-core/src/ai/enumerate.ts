@@ -241,16 +241,16 @@ export function enumerateLegalActions(state: GameState, seat: number, options?: 
     }
   }
 
-  // --- 3b. playWeapon (B4M-WE-025 Remote Bomb) ---
-  // Putting the Bomb into the Play Area unused is a free placement, not an
-  // Explore. It is offered only for cards printed with the hold effect (the
-  // server rejects every other weapon).
+  // --- 3b. playWeapon (B4M-WE-025 Remote Bomb / CW-037 Proximity Bomb) ---
+  // Putting the Weapon into the Play Area unused is a free placement, not an
+  // Explore. It is offered only for cards printed with the hold or trap
+  // effect (the server rejects every other weapon).
   for (const instanceId of player.hand) {
     const cardData = state.cards[instanceId];
     if (cardData === undefined) continue;
     const cardDef = state.cardDefs[cardData.cardId];
     if (cardDef?.type === 'weapon'
-      && (cardDef.weaponEffects ?? []).some(e => e.kind === 'holdInsteadOfUseThisTurn')) {
+      && (cardDef.weaponEffects ?? []).some(e => e.kind === 'holdInsteadOfUseThisTurn' || e.kind === 'proximityBombTrap')) {
       generatedActions.push({ type: 'playWeapon', seat, instanceId });
     }
   }

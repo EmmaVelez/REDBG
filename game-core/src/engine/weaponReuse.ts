@@ -146,6 +146,30 @@ export function isHeldWeaponDue(state: GameState, seat: number, weaponId: string
 }
 
 /**
+ * CW-037 Proximity Bomb: the trap damage this Weapon deals when it triggers
+ * (0 when the card is not a Proximity Bomb). The Bomb is PLACED in the Play
+ * Area via `playWeapon` and never spent as an Explore/Attack Weapon — its
+ * printed Damage is the trigger damage.
+ */
+export function proximityBombAmount(state: GameState, weaponId: string): number {
+  const def = weaponDef(state, weaponId);
+  return (def?.weaponEffects ?? []).reduce<number>((sum, e) =>
+    sum + (e.kind === 'proximityBombTrap' ? e.amount : 0), 0);
+}
+
+/** True when the card definition is a Proximity Bomb trap (CW-037). */
+export function isProximityBombDef(def: CardDef | undefined): boolean {
+  return (def?.weaponEffects ?? []).some(e => e.kind === 'proximityBombTrap');
+}
+
+/** Armed Proximity Bombs sitting in a seat's Play Area (placed, untriggered). */
+export function proximityBombsInPlayArea(state: GameState, seat: number): readonly string[] {
+  const player = state.seats[seat];
+  if (player === undefined) return [];
+  return player.playArea.filter(id => proximityBombAmount(state, id) > 0);
+}
+
+/**
  * True when this weapon may be played from the discard pile on explore
  * (CW-006 Kukri: playFromDiscardOnExplore). The weapon must be in the discard,
  * not already used this turn, and the seat must have the ability.
@@ -204,7 +228,7 @@ export function explorableWeapons(state: GameState, seat: number): readonly stri
   if (player.b4mCannotUseWeapons === true || player.b4mNoWeaponCardsThisTurn === true) return [];
   const allowed = weaponSourcesAllowed(state, seat);
   const fromHand = allowed.shared
-    ? player.hand.filter(id => isExploreWeaponCard(weaponDef(state, id)))
+    ? player.hand.filter(id => isExploreWeaponCard(weaponDef(state, id)) && proximityBombAmount(state, id) === 0)
     : [];
   const seen = new Set(fromHand);
   const fromPlayArea = allowed.shared
@@ -221,7 +245,7 @@ export function explorableWeapons(state: GameState, seat: number): readonly stri
   for (const id of fromDiscard) seen.add(id);
   const fromPartner = allowed.partnerAttached
     ? (player.partnerAttached ?? []).filter(
-        id => !seen.has(id) && isExploreWeaponCard(weaponDef(state, id)),
+        id => !seen.has(id) && isExploreWeaponCard(weaponDef(state, id)) && proximityBombAmount(state, id) === 0,
       )
     : [];
   return [...fromHand, ...fromPlayArea, ...fromDiscard, ...fromPartner];
