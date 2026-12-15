@@ -21,8 +21,9 @@
 - `engine/customSvetlana.test.ts` (14): card data + 5/8 gates, L1 hold /
   accept / decline / no-XP / non-explore / lethal decline, L2 gating,
   repeatability, XP exhaustion, explore bonus, L1 retained at Level 2.
-- Gates: `tsc --noEmit` clean in game-core / client / server; game-core
-  `customSvetlana` 14/14 plus the HUNK/Wesker/rulesText suites green.
+- Gates: `tsc --noEmit` clean in game-core / client / server; full game-core
+  **161 files / 2318 tests** (conservation soak included), `npm run build`
+  emits `CC-003` into `dist`.
 
 ## BACK FOR MORE — shared foundation: scenarios, split Mansion, Co-Op round (2026-12-10)
 
