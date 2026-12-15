@@ -24,7 +24,7 @@ function game(leonSeat = 1): GameState {
   return {
     ...started,
     seats: started.seats.map((p, i) => (i === leonSeat
-      ? { ...p, level: 1, decorations: 3 }
+      ? { ...p, level: 1, decorations: 5 }
       : { ...p, hand: [...p.hand, `ac-001#leon${++counter}`] })),
     cards: (() => {
       const c = { ...started.cards };
@@ -59,12 +59,19 @@ function leon(state: GameState, seat = 1): PlayerState {
 }
 
 describe('b4m-ch-015 Leon Kennedy — data', () => {
-  it('is defined with the printed stats and resolves its art', () => {
+  it('is a SINGULAR Level 1 ability gated at 5 Decorations (shield [1][5])', () => {
     const def = CUSTOM_CARDS.find(c => c.id === 'b4m-ch-015');
     expect(def).toEqual(expect.objectContaining({
       id: 'b4m-ch-015', name: 'Leon Kennedy', type: 'character', maxHp: 90,
-      level1At: 1, level2At: 5,
+      level1At: 5,
     }));
+    // No Level 2 exists on the printed card.
+    expect(def?.level2At).toBeUndefined();
+    expect(def?.levels).toHaveLength(1);
+    expect(def?.levels?.[0]?.level).toBe(1);
+    expect(def?.abilities).toHaveLength(1);
+    expect(def?.abilities?.[0]?.level).toBe(1);
+    expect(def?.text).toBe('Once per round, when another Player Trashes a card, you can put that card into your Hand.');
     expect(existsSync('src/data/CARD-ART/B4M-CH-015.png')).toBe(true);
   });
 });

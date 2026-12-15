@@ -134,23 +134,23 @@ export const BACK_FOR_MORE_NEW_CARDS: ReadonlyArray<BackForMoreCardDef> = [
     ],
   },
   {
+    // SINGULAR ability (Manny, re-read from the scan): one Level box only —
+    // shield [1][3] = Level 1 at 3 Decorations. The match reward is part of
+    // that same ability, not a Level 2 (there is no Level 2).
     id: "b4m-ch-021",
     name: "Ada Wong",
     type: 'character',
     set: 'custom',
     printedCode: "CH-021",
-    text: "Level 1: During your turn, you can name a card type. In that case, Reveal the top card of your Inventory.\nLevel 2: If the Revealed card was the named type, draw it and you get +1 Buy during this turn.",
+    text: "During your turn, you can name a card type. In that case, Reveal the top card of your Inventory. If the Revealed card was the named type, draw it and you get +1 Buy during this turn.",
     copies: 1,
     maxHp: 80,
-    level1At: 1,
-    level2At: 3,
+    level1At: 3,
     levels: [
-      { level: 1, text: "During your turn, you can name a card type. In that case, Reveal the top card of your Inventory." },
-      { level: 2, text: "If the Revealed card was the named type, draw it and you get +1 Buy during this turn." },
+      { level: 1, text: "During your turn, you can name a card type. In that case, Reveal the top card of your Inventory. If the Revealed card was the named type, draw it and you get +1 Buy during this turn." },
     ],
     abilities: [
       { kind: 'nameTypeRevealInventoryTopBuy', level: 1 },
-      { kind: 'nameTypeRevealInventoryTopBuy', level: 2 },
     ],
   },
   {

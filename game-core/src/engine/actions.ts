@@ -9388,8 +9388,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               };
             }
             case 'nameTypeRevealInventoryTopBuy': {
-              // b4m-ch-021 Ada: name a card type, reveal the top of the
-              // Inventory. At L2 a match is drawn and grants +1 Buy.
+              // b4m-ch-021 Ada (singular Level 1 ability): name a card type,
+              // reveal the top of the Inventory; a match is drawn and grants
+              // +1 Buy (resolved in the b4mAdaNameType prompt branch).
               if (player.inventory.length === 0) return { ...state, ...nextBase };
               return {
                 ...state,
@@ -9401,7 +9402,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                     seat,
                     text: 'Ada Wong: name a card type to reveal the top of your Inventory.',
                     options: ['action', 'item', 'weapon', 'ammunition', 'infected', 'character', 'Decline'],
-                    payload: { kind: 'b4mAdaNameType', level: String(ability.level) },
+                    payload: { kind: 'b4mAdaNameType' },
                   },
                 ],
               };
@@ -14307,19 +14308,19 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       }
 
       if (kind === 'b4mAdaNameType') {
-        // b4m-ch-021 Ada: reveal the top of the Inventory. At Level 2 a match
-        // is drawn and grants +1 Buy.
+        // b4m-ch-021 Ada (singular ability): reveal the top of the Inventory.
+        // A match with the named type is drawn and grants +1 Buy — part of
+        // the same Level 1 ability, at every level.
         if (chosenId === undefined || chosenId === 'Decline') {
           return { ...state, ...nextBase, prompts: newPrompts };
         }
-        const level = Math.max(Number(prompt.payload?.level ?? '1'), player.level);
         const topId = player.inventory[0];
         if (topId === undefined) {
           return { ...state, ...nextBase, prompts: newPrompts };
         }
         recordCardReveals([{ instanceId: topId, pile: 'inventory' }]);
         const match = cardDef(state, topId)?.type === chosenId;
-        if (!match || level < 2) {
+        if (!match) {
           return { ...state, ...nextBase, prompts: newPrompts };
         }
         return {

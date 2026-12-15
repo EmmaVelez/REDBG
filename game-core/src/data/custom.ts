@@ -1614,6 +1614,8 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   },
   // ── Fan character: Leon Kennedy (JP print, CH-015) ─────────────────────
   // The printed code collides with official CH-015, hence the family prefix.
+  // SINGULAR ability (Manny, re-read from the scan): the card has one Level
+  // box only — shield [1][5] = Level 1 at 5 Decorations. There is no Level 2.
   {
     id: 'b4m-ch-015',
     name: 'Leon Kennedy',
@@ -1622,11 +1624,9 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     text: 'Once per round, when another Player Trashes a card, you can put that card into your Hand.',
     copies: 1,
     maxHp: 90,
-    level1At: 1,
-    level2At: 5,
+    level1At: 5,
     levels: [
       { level: 1, text: 'Once per round, when another Player Trashes a card, you can put that card into your Hand.' },
-      { level: 2, text: 'Once per round, when another Player Trashes a card, you can put that card into your Hand.' },
     ],
     abilities: [
       { kind: 'takeTrashedCardFromOtherPlayerOncePerRound', level: 1 },

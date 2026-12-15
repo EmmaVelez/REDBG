@@ -9,6 +9,7 @@ import { revive } from './characters';
 import { SCENARIOS, cardsForScenario, pilesForScenario } from '../data/cards';
 import type { ScenarioId } from '../data/cards';
 import { b4mScenario } from '../data/backForMoreScenarios';
+import { BACK_FOR_MORE_CARDS } from '../data/backForMore';
 
 /**
  * Back For More character prints (CH-001, CH-013/014, CH-019..023).
@@ -269,11 +270,24 @@ describe('b4m-ch-020 Ada Wong', () => {
 });
 
 describe('b4m-ch-021 Ada Wong', () => {
-  it('L2: a matching named type is drawn and grants +1 Buy', () => {
-    const base = gameFor(['b4m-ch-021', 'b4m-ch-001'], [{ level: 2 }]);
+  it('is a SINGULAR Level 1 ability gated at 3 Decorations (shield [1][3])', () => {
+    const def = BACK_FOR_MORE_CARDS.find(c => c.id === 'b4m-ch-021');
+    expect(def).toBeDefined();
+    expect(def).toEqual(expect.objectContaining({
+      name: 'Ada Wong', type: 'character', maxHp: 80, level1At: 3,
+    }));
+    expect(def?.level2At).toBeUndefined();
+    expect(def?.levels).toHaveLength(1);
+    expect(def?.abilities).toHaveLength(1);
+    expect(def?.abilities?.[0]?.level).toBe(1);
+    expect(def?.text).toBe('During your turn, you can name a card type. In that case, Reveal the top card of your Inventory. If the Revealed card was the named type, draw it and you get +1 Buy during this turn.');
+  });
+
+  it('the single ability: a matching named type is drawn and grants +1 Buy', () => {
+    const base = gameFor(['b4m-ch-021', 'b4m-ch-001'], [{ level: 1 }]);
     const top = addTo(base, 0, 'b4m-we-003', 'inventory');
     const buysBefore = base.seats[0]?.buysLeft ?? 0;
-    const chosen = applyAction(top.state, { type: 'useCharacterAbility', seat: 0, abilityIndex: 1 });
+    const chosen = applyAction(top.state, { type: 'useCharacterAbility', seat: 0, abilityIndex: 0 });
     const namePrompt = promptOf(chosen, 'b4mAdaNameType');
     expect(namePrompt).toBeDefined();
     if (namePrompt === undefined) return;
@@ -283,6 +297,22 @@ describe('b4m-ch-021 Ada Wong', () => {
     expect(after.seats[0]?.hand).toContain(top.id);
     expect(after.seats[0]?.inventory).not.toContain(top.id);
     expect(after.seats[0]?.buysLeft).toBe(buysBefore + 1);
+  });
+
+  it('the single ability: a non-matching type reveals but draws nothing and grants no Buy', () => {
+    const base = gameFor(['b4m-ch-021', 'b4m-ch-001'], [{ level: 1 }]);
+    const top = addTo(base, 0, 'b4m-we-003', 'inventory');
+    const buysBefore = base.seats[0]?.buysLeft ?? 0;
+    const chosen = applyAction(top.state, { type: 'useCharacterAbility', seat: 0, abilityIndex: 0 });
+    const namePrompt = promptOf(chosen, 'b4mAdaNameType');
+    expect(namePrompt).toBeDefined();
+    if (namePrompt === undefined) return;
+    const after = applyAction(chosen, {
+      type: 'chooseOption', seat: 0, promptId: namePrompt.id, option: namePrompt.options.indexOf('action'),
+    });
+    expect(after.seats[0]?.inventory[0]).toBe(top.id);
+    expect(after.seats[0]?.hand).not.toContain(top.id);
+    expect(after.seats[0]?.buysLeft).toBe(buysBefore);
   });
 });
 
