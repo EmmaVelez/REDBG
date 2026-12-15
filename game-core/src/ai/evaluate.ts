@@ -15,8 +15,25 @@ const AMMO_USEFUL_CAP = 40;
 const AMMO_EXCESS_PER_POINT = 0.1;
 /** Ammunition x10 cards (>cap) get a small positive weight so the bot still
  *  considers them; otherwise the cap made everything above 40 ammo worthless
- *  and prevented bots from ever upgrading from stock ammo. */
+ *  and prevented bots from ever upgrading from stock ammo. (Ammo x10 itself
+ *  is carved out below — see AMMO_X10_GAIN_PENALTY.) */
 const AMMO_CAP_BONUS = 8;
+/**
+ * Manny's ruling: GAINING an "Ammo x10" LOSES points. The card is free
+ * (cost 0, 28-copy pile) and was valued at +48 before: measured bot games
+ * (firstTimer, 4 hard bots) bought 29-49 of them per game and played 326+
+ * Ammo x10s while exploring only 0.11-0.19 times per turn — a
+ * buy-free-ammo/play-ammo loop that crowded out exploring and ended with
+ * every copy owned. At -48 (the mirror of its old yield value) a buy nets
+ * roughly -88 against the spent Buy, so bots stop farming the pile, and
+ * trashing an Ammo x10 gains +48 — bots now thin them out voluntarily
+ * when a trash choice offers. Playing one still pays through the pools
+ * (+Ammo under the 40 cap, +Gold), so it is spent when actually needed.
+ * Both Ammo x10 prints are covered: am-001 (Premier) and am-005
+ * (Mercenaries); bigger ammo (x20/x30/x40) keeps its positive yield.
+ */
+const AMMO_X10_GAIN_PENALTY = 48;
+const AMMO_X10_IDS = new Set(['am-001', 'am-005']);
 const POOL_PER_BONUS = 40; // buys / actions / explores each top out at 40/point
 /** Value of drawing one card (a fresh draw is worth about an average card). */
 const CARD_DRAW_VALUE = 20;
@@ -415,8 +432,9 @@ function marketPull(cardDef: CardDef, abilities: readonly CharacterAbility[], bl
  *  In Versus Mode damage IS the win condition — every point of weapon
  *  Damage is opponent Health removed every future turn — so weapons are
  *  valued at 10 + damage * VERSUS_DAMAGE_WEIGHT there. Without it a
- *  25-Damage shotgun (worth 15) never beats a free Ammo x10 (worth 48) or
- *  an immediate attack, and versus bots never build damage. The weight
+ *  25-Damage shotgun (worth 15) never beats an immediate attack, and
+ *  versus bots never build damage. (Ammo x10 no longer competes with
+ *  weapon buys at all: it is valued negatively — see ammoYieldValue.) The weight
  *  is high because a point of Damage pays out every turn the weapon is
  *  drawn, and with one Buy per turn it must outrank the free-ammo buy. */
 const VERSUS_DAMAGE_WEIGHT = 6;
@@ -427,11 +445,14 @@ function weaponBaseValue(damage: number, versus = false): number {
 /**
  * Value of an ammunition card's yield when played: what its bonuses grant in
  * pools, scored at the pool weights (ammo 3/point, gold 1-point). Ammo cards
- * with raw ammo > AMMO_USEFUL_CAP (e.g. ammo x10 = ~50) get a flat bonus so
- * they are worth buying even though turn-ammo is capped; otherwise bots never
- * upgrade from stock ammo.
+ * with raw ammo > AMMO_USEFUL_CAP get a flat bonus so they are worth buying
+ * even though turn-ammo is capped; otherwise bots never upgrade from stock
+ * ammo. The exception is Ammo x10 itself (am-001/am-005), which is worth
+ * NEGATIVE points to own — see AMMO_X10_GAIN_PENALTY.
  */
 function ammoYieldValue(cardDef: CardDef): number {
+  // Ammo x10: gaining one loses points (see AMMO_X10_GAIN_PENALTY).
+  if (AMMO_X10_IDS.has(cardDef.id)) return -AMMO_X10_GAIN_PENALTY;
   const b = cardDef.bonuses;
   if (b === undefined) return 8;
   const rawAmmo = b.ammo ?? 0;

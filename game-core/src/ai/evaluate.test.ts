@@ -112,6 +112,31 @@ describe('evaluateState', () => {
         expect(evaluateState(s, 0)).toBe(215);
       });
 
+  // 8b. 'Ammo x10 is worth NEGATIVE points to own (gaining one loses points)'
+  test('Ammo x10 (am-001 and am-005) is a liability; bigger ammo stays positive', () => {
+    const ammoCards = (id: string, bonuses: { ammo: number; gold: number }) =>
+      baseState({
+        seats: [player(0, { hand: [`${id}#1`] }), player(1)],
+        cards: cardsWith(`${id}#1`),
+        cardDefs: { ...DEFS, [id]: def(id, { type: 'ammunition', bonuses }) },
+      });
+    // baseline 130 - 48 per Ammo x10 held.
+    expect(evaluateState(ammoCards('am-001', { ammo: 10, gold: 10 }), 0)).toBe(82);
+    expect(evaluateState(ammoCards('am-005', { ammo: 10, gold: 10 }), 0)).toBe(82);
+    // Ammo x20 keeps its positive yield: 8 + 20*3 + 20 = 88 -> 130 + 88.
+    expect(evaluateState(ammoCards('am-002', { ammo: 20, gold: 20 }), 0)).toBe(218);
+    // Trashing an Ammo x10 gains the points back: owned in discard (82)
+    // vs gone from the game entirely (baseline 130).
+    const owned = baseState({
+      seats: [player(0, { discard: ['am-001#1'] }), player(1)],
+      cards: cardsWith('am-001#1'),
+      cardDefs: { ...DEFS, 'am-001': def('am-001', { type: 'ammunition', bonuses: { ammo: 10, gold: 10 } }) },
+    });
+    expect(evaluateState(owned, 0)).toBe(82);
+    const trashed = { ...owned, seats: [player(0), player(1)], removed: ['am-001#1'] };
+    expect(evaluateState(trashed, 0)).toBe(130);
+  });
+
   // 9. 'attached infected trophies are valuable'
   test('attached infected trophies are valuable', () => {
     const s = baseState({ seats: [player(0, { attached: ['ma-1#1', 'ma-1#2'] }), player(1)] });
