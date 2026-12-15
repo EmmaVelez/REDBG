@@ -1,4 +1,29 @@
 # HANDOFF — resume here
+## CC-003 SVETLANA BELIKOVA — fan character, XP reduction / XP for +Damage (2026-12-15)
+
+- **cc-003 Svetlana Belikova** (printed CC-003; same family as cc-001 Claire /
+  cc-002 Javier): 80 Health, Level 1 gate 5, Level 2 gate 8. Art →
+  `CARD-ART/CC-003.png` (320x446, resized from Manny's 375x523 render).
+- **L1** `damageReductionForXp`: "Whenever Svetlana would take damage, you may
+  remove an XP to reduce it by 20." A held choice in the same
+  `settleHeldDamageLoss` shape as HUNK/Wesker — `queueXpDamageReductionPrompt`
+  queues `xpDamageReduction`, and the resolver spends 1 XP and applies the
+  reduced loss (full loss on Decline or if the XP is gone at resolution).
+  Offered only when the character reaching the damage window owns the ability
+  (`leaderAbilities` at the explore sites, `characterAbilities` in the shared
+  helpers) and the seat has 1+ XP. Wired at both explore damage sites and at
+  `dealDamageToCharacter` / `dealRevealAoeDamage` in `mercenaries.ts`.
+- **L2** `xpForPlusDamageThisTurn`: "During your turn, you may remove an XP to
+  have her deal an additional 20 Damage this turn." Manual activation
+  (`useCharacterAbility`), repeatable while XP remains — the card prints no
+  once-per-turn cap. Spends 1 XP and adds +20 to `weaponDamageBonusThisTurn`,
+  the field Barry L1 uses, so the picker preview and the reducer agree.
+- `engine/customSvetlana.test.ts` (14): card data + 5/8 gates, L1 hold /
+  accept / decline / no-XP / non-explore / lethal decline, L2 gating,
+  repeatability, XP exhaustion, explore bonus, L1 retained at Level 2.
+- Gates: `tsc --noEmit` clean in game-core / client / server; game-core
+  `customSvetlana` 14/14 plus the HUNK/Wesker/rulesText suites green.
+
 ## BACK FOR MORE — shared foundation: scenarios, split Mansion, Co-Op round (2026-12-10)
 
 M1-M3 of `docs/rules/BACK-FOR-MORE-ENGINE-SPEC.md`. B4M is playable as a

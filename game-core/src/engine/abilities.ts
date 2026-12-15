@@ -1423,6 +1423,38 @@ export function queueHunkReductionPrompt(
 }
 
 /**
+ * CC-003 Svetlana Belikova L1: "Whenever Svetlana would take damage, you may
+ * remove an XP to reduce it by 20."
+ *
+ * Same hold-and-settle shape as CH-045 HUNK / CH-049 Wesker: the caller keeps
+ * the leading Character at its pre-damage Health and queues this prompt; the
+ * resolver spends 1 XP and applies the reduced loss, or applies the full loss
+ * on Decline (and when the seat no longer has XP at resolution time).
+ */
+export function queueXpDamageReductionPrompt(
+  state: GameState,
+  seat: number,
+  loss: number,
+  amount: number,
+  partnerLead: boolean,
+  killerSeat?: number,
+): GameState {
+  return {
+    ...state,
+    prompts: [...state.prompts, {
+      id: `xp-reduce-${seat}-v${state.version}`,
+      seat,
+      text: `Svetlana would take ${loss} damage — remove 1 XP to reduce it by ${amount}?`,
+      options: [`Remove 1 XP (reduce by ${amount})`, 'Decline'],
+      payload: {
+        kind: 'xpDamageReduction', loss: String(loss), amount: String(amount), leader: partnerLead ? 'partner' : 'main',
+        ...(killerSeat !== undefined ? { killerSeat: String(killerSeat) } : {}),
+      },
+    }],
+  };
+}
+
+/**
  * CH-049 ALBERT WESKER (Mercenaries) L1: "When Albert would take any damage
  * while exploring, you may lower that damage by 10 for every card in your hand."
  *

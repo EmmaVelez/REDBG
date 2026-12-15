@@ -497,6 +497,26 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
+    // Fan character (printed code CC-003). Same family as cc-001/cc-002.
+    id: 'cc-003',
+    name: 'Svetlana Belikova',
+    type: 'character',
+    set: 'custom',
+    text: 'Level 1: Whenever Svetlana would take damage, you may remove an XP to reduce it by 20.\nLevel 2: During your turn, you may remove an XP to have her deal an additional 20 Damage this turn.',
+    copies: 1,
+    maxHp: 80,
+    level1At: 5,
+    level2At: 8,
+    levels: [
+      { level: 1, text: 'Whenever Svetlana would take damage, you may remove an XP to reduce it by 20.' },
+      { level: 2, text: 'During your turn, you may remove an XP to have her deal an additional 20 Damage this turn.' },
+    ],
+    abilities: [
+      { kind: 'damageReductionForXp', amount: 20, level: 1 },
+      { kind: 'xpForPlusDamageThisTurn', amount: 20, level: 2 },
+    ],
+  },
+  {
     // Fan character (printed code FCH-003). Richard Aiken, S.T.A.R.S. Bravo.
     id: 'fch-003',
     name: 'Richard Aiken',
