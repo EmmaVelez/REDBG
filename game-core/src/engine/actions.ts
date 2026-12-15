@@ -9,10 +9,10 @@ import { applyOutbreakRevealEffects, outbreakTrapDamage, kevlarJacketPreventsDam
 import { flipDown, levelForDecorations, abilitiesForLevel } from './characters';
 import { applyVersusDefeat, resolveVersusLoot, versusLevel } from './versus';
 import { applySpeedToWrapper } from './speedIntegration';
-import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mHealCountdownZombieReveal, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, b4mTurnOrder, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
-import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx } from './b4mMercenary';
+import { b4mApplyCountdownExcess, b4mApplyGuessResult, b4mAssistPromptFor, b4mAttachKeyItem, b4mGainKeyItemFromOutside, b4mShuffleRandomResourcePile, b4mBottomCountdownCard, b4mBuyCostSurcharge, b4mClearCountdown, b4mCountAttachedNamed, b4mCountdownRevealable, b4mCvirusTrashPrompt, b4mEligibleAssistSeats, b4mEligibleExplosiveSeats, b4mExplosiveInResourceArea, b4mExplosivePromptFor, b4mHealCountdownZombieReveal, b4mLocationBattleEffects, b4mSearchMansionForNamed, b4mApplySiege, b4mSiegeShufflePrompt, b4mTurnOrder, moveB4mCardToCountdown, b4mPayAssistCost, b4mResolveCountdownLeavers, recordB4mExplore, revealB4mLocation } from './backForMore';
+import { b4mMercenaryAddToCombo, b4mMercenaryAddTurns, b4mMercenaryAfterTurnEnd, b4mMercenaryCollectDefeated, b4mMercenaryRevealFx, b4mTimeBonusPlusOwners, b4mTimeBonusPlusPrompt } from './b4mMercenary';
 import { canPlayFromDiscard, isHeldWeaponDue, maxWeaponUses, proximityBombAmount, proximityBombsInPlayArea, weaponUsesThisTurn } from './weaponReuse';
-import { b4mCampaignSkillActive, b4mCampaignExploreDamage, b4mCampaignEndOfTurnDraws, b4mCampaignDefeatGold, b4mCampaignInfectedDamageReduction, b4mCampaignMarkDefenseUsed, b4mCampaignCountdownBonus, b4mFieldMedicHeal } from './campaignSkills';
+import { b4mCampaignSkillActive, b4mCampaignExploreDamage, b4mCampaignEndOfTurnDraws, b4mCampaignDefeatGold, b4mCampaignInfectedDamageReduction, b4mCampaignMarkDefenseUsed, b4mCampaignCountdownBonus, b4mFieldMedicPrompt, b4mFieldMedicApply } from './campaignSkills';
 import {
   characterAbilities,
   cardsOnDamageTakenDuringTurn,
@@ -41,6 +41,7 @@ import {
   queueHunkReductionPrompt,
   queueWeskerReductionPrompt,
   queueChrisL1ReductionPrompt,
+  queueXpDamageReductionPrompt,
   attachedKevlarId,
   heldAc012Id,
   heldAc008Id,
@@ -1497,6 +1498,45 @@ function settleHeldDamageLoss(
       ? { ...x, hp: flip.hp, downed: flip.downed, dead: flip.dead, hand: flip.hand, discard: flip.discard, inventory: flip.inventory }
       : x)),
   };
+}
+
+/**
+ * MA-054o Kevlar Jacket for NON-battle damage (Event self-damage, traps,
+ * on-Reveal pings, Countdown Events).
+ *
+ * The jacket is a CHOICE — exactly as in the battle path — so it must not be
+ * auto-consumed. When the leading character wears one, the whole hit is HELD
+ * behind `queueKevlarJacketPrompt`: this helper returns `damage: 0` and the
+ * caller applies no Health loss. The prompt resolver either moves the jacket
+ * to the bottom (accept) or settles the loss on the live state (decline).
+ *
+ * FCH-003 Richard Aiken L2's fatal-wound reduction is folded into the held loss
+ * BEFORE the prompt, mirroring the battle path, so declining lands the true
+ * post-reduction value.
+ *
+ * Without a jacket the amount is returned unchanged, so the call site's
+ * existing Ricardo / HP pipeline still applies it inline.
+ */
+function holdKevlarDamage(
+  state: GameState,
+  seat: number,
+  amount: number,
+  partnerLead: boolean,
+): { state: GameState; damage: number } {
+  if (amount <= 0) return { state, damage: 0 };
+  const player = state.seats[seat] as PlayerState | undefined;
+  if (player === undefined || player.dead || player.downed) return { state, damage: amount };
+  const jacketId = attachedKevlarId(state, seat);
+  if (jacketId === undefined) return { state, damage: amount };
+  const leadingHp = partnerLead ? (player.partnerHp ?? player.hp) : player.hp;
+  let loss = amount;
+  if (loss >= leadingHp) {
+    const l2 = characterAbilities(state, seat).find(a => a.kind === 'fatalWoundDamageReduction');
+    if (l2 !== undefined && l2.kind === 'fatalWoundDamageReduction') {
+      loss = Math.max(loss - l2.amount, 0);
+    }
+  }
+  return { state: queueKevlarJacketPrompt(state, seat, loss, jacketId, partnerLead), damage: 0 };
 }
 
 export function applyAction(state: GameState, action: Action): GameState {
@@ -3679,19 +3719,22 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       const mergedSeats = cleared.seats.map(s => (s.seat === seat
         ? { ...(finalSeats[seat] as PlayerState), counters: s.counters }
         : s));
-      const playItemSeats = healedCharacter === undefined
-        ? mergedSeats
-        : b4mFieldMedicHeal(state, mergedSeats, seat, healedCharacter);
-      return {
+      const merged = {
         ...cleared,
         ...nextBase,
-        seats: playItemSeats,
+        seats: mergedSeats,
         removed: cleared.removed,
         marketPiles: cleared.marketPiles,
         cards: cleared.cards,
         prompts,
         rngState: played.rngState,
       };
+      // CS-010 Field Medic: an Item heal also lets the healer Heal another
+      // Character by 10 — a CHOICE, resolved by its own prompt.
+      const fieldMedic = b4mFieldMedicPrompt(state, mergedSeats, seat, healedCharacter);
+      return fieldMedic === undefined
+        ? merged
+        : { ...merged, prompts: [...merged.prompts, fieldMedic] };
           }
 
           case 'playAmmo': {
@@ -4426,6 +4469,33 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               };
             }
           }
+          // CE-008 Low on Ammo: "Players may use 'Pistol' Weapons without
+          // paying their ammo cost if they do Trash them at the end of the
+          // turn." The choice changes what this Explore costs AND whether the
+          // Pistols are Trashed at end of turn, so it is parked before the
+          // Ammo is charged. `undefined` (not answered) defaults to the
+          // beneficial free route, matching the pre-existing behaviour.
+          if (state.exploreChoiceAsk === undefined
+            && player.exploreChoicePending !== true
+            && player.lowOnAmmoChoice === undefined
+            && hasFreePistolTrashAtEnd(state)
+            && weapons.some(id => (cardDef(state, id)?.weaponTags ?? []).includes('pistol'))) {
+            const fullAmmo = requiredAmmoForExplore(state, seat, weapons, abilities, action.ammoByWeapon);
+            return {
+              ...state,
+              exploreChoiceAsk: { seat, action, kind: 'lowOnAmmo' },
+              seats: state.seats.map(x => (x.seat === seat ? { ...x, exploreChoicePending: true } : x)),
+              prompts: [...state.prompts, {
+                id: `explore-choice-${seat}-v${state.version}`,
+                seat,
+                text: 'Low on Ammo: use Pistol Weapons without paying their Ammo cost? If you do, Trash them at the end of the turn.',
+                options: player.turnAmmo >= fullAmmo
+                  ? ['Use Low on Ammo', 'Decline']
+                  : ['Use Low on Ammo'],
+                payload: { kind: 'exploreChoice', choice: 'lowOnAmmo' },
+              }],
+            };
+          }
           // b4m-ch-023 Carla L1: "when Carla would Defeat an Infected, you can remove
           // it from the game instead (none of its Abilities activate). In that
           // case, deal 10 Damage to any Character." A throwaway preview run
@@ -4470,7 +4540,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const chrisSingleDiscount = weapons.length === 1 ? singleWeaponAmmoDiscount(abilities) : 0;
           const chrisTypeDiscount = chosenWeaponTypeAmmoDiscount(abilities);
           const chrisTypeDiscountTypes = player.chrisAmmoDiscountTypes ?? [];
-          const requiredAmmo = requiredAmmoForExplore(state, seat, weapons, abilities, action.ammoByWeapon);
+          // CE-008 Low on Ammo: nothing is answered as "paid" until the park's
+          // Decline; `undefined` keeps the free route so a low-Ammo seat can
+          // still Explore.
+          const lowOnAmmoFree = hasFreePistolTrashAtEnd(state) && player.lowOnAmmoChoice !== 'paid';
+          const requiredAmmo = requiredAmmoForExplore(state, seat, weapons, abilities, action.ammoByWeapon, lowOnAmmoFree);
           const turnAmmoAfter = Math.max(player.turnAmmo - requiredAmmo, 0);
 
           // WE-025 Blowback Pistol: "Discard any number of 'Pistol' cards from
@@ -4695,10 +4769,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               const cd = state.cardDefs[state.cards[id]?.cardId ?? ''];
               return cd?.type === 'infected';
             }).length;
-            const cac008Bonus = player.playArea.some(id => state.cardDefs[state.cards[id]?.cardId ?? '']?.id === 'cac-008')
+            const playAreaIds = player.playArea.map(id => state.cardDefs[state.cards[id]?.cardId ?? '']?.id);
+            const cac008Bonus = playAreaIds.some(id => id === 'cac-008' || id === 'b4m-ac-008')
               ? 5 * Math.floor(attachedInfected / 3)
               : 0;
-            const cac009Card = player.playArea.find(id => state.cardDefs[state.cards[id]?.cardId ?? '']?.id === 'cac-009');
+            const cac009Card = player.playArea.find(id => {
+              const cardId = state.cardDefs[state.cards[id]?.cardId ?? '']?.id;
+              return cardId === 'cac-009' || cardId === 'b4m-ac-009';
+            });
             const cac009Bonus = cac009Card !== undefined
               ? (() => {
                 const hp = revealedInstanceId !== undefined
@@ -4725,7 +4803,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               ammoReq: isX ? assigned : (() => {
                 const baseReq = exploreAmmoReq(state, seat, instId ?? '', weapons.length, abilities);
                 // Low on Ammo: pistols cost 0 ammo but are trashed at end of turn
-                if (hasFreePistolTrashAtEnd(state) && wTags.includes('pistol')) {
+                if (lowOnAmmoFree && wTags.includes('pistol')) {
                   return 0;
                 }
                 return baseReq;
@@ -5639,6 +5717,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           inventoryCount: player.inventory.length,
           damageMultiplier: player.damageMultiplierThisTurn ?? 1,
           infectedBattledThisTurn: exploreCount,
+          revealedInfectedHps: infectedEntries.map(({ def }) => def.hp ?? 0),
         });
 
         // ---- Back For More events revealed in this batch ----
@@ -6118,6 +6197,19 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             newLeadingHp = baseLeadingHp;
             state = queueHunkReductionPrompt(state, seat, hunkHeldLoss, hunkReduceAmount, leadingIsPartner);
           }
+          // CC-003 Svetlana L1: "Whenever Svetlana would take damage, you may
+          // remove an XP to reduce it by 20." Same held-choice shape. `abilities`
+          // is already the LEADING character's list, so this only fires when the
+          // character taking the hit is the one that owns the ability.
+          const xpReduceAmount = player.downed || player.dead
+            ? 0
+            : abilities.reduce((sum, a) => (a.kind === 'damageReductionForXp' ? sum + a.amount : sum), 0);
+          if (!reductionQueued && xpReduceAmount > 0
+              && (player.xp ?? 0) >= 1 && kevlar.damage > 0) {
+            reductionQueued = true;
+            newLeadingHp = baseLeadingHp;
+            state = queueXpDamageReductionPrompt(state, seat, kevlar.damage, xpReduceAmount, leadingIsPartner);
+          }
           // CH-049 Albert Wesker L1: -10 per card in hand, also a CHOICE.
           const weskerAbility = abilities.find(a => a.kind === 'exploreDamageReductionPerHandCard') as
             { amount: number } | undefined;
@@ -6189,19 +6281,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const actionCount = playAreaAfter.filter(pid => cardDef(state, pid)?.type === 'action').length;
           const trapDamage = outbreakTrapDamage(trapDef, playAreaTypes, actionCount);
           if (trapDamage > 0) {
-            const kevlarTrap = applyDamageWithKevlar(state, seat, trapDamage);
+            // MA-054o Kevlar Jacket is a CHOICE, not an auto-consume: the hit
+            // is held behind the prompt and settled on the live state.
+            const kevlarTrap = holdKevlarDamage(state, seat, trapDamage, leadingIsPartner);
             state = kevlarTrap.state;
-            for (const bid of kevlarTrap.movedIds) {
-              if (!mDeck.includes(bid)) mDeck = [...mDeck, bid];
-            }
-            const ric = applyRicardoDamage(state, seat, trapHp ?? newLeadingHp, kevlarTrap.damage);
-            state = ric.state;
-            const damagedHp = ric.hp;
-            trapHp = damagedHp;
-            // The partner-led case folds into partnerHp below, so only the
-            // main character's seat may be written here.
-            if (!leadingIsPartner) {
-              state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: damagedHp } : x)) };
+            if (kevlarTrap.damage > 0) {
+              const ric = applyRicardoDamage(state, seat, trapHp ?? newLeadingHp, kevlarTrap.damage);
+              state = ric.state;
+              const damagedHp = ric.hp;
+              trapHp = damagedHp;
+              // The partner-led case folds into partnerHp below, so only the
+              // main character's seat may be written here.
+              if (!leadingIsPartner) {
+                state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: damagedHp } : x)) };
+              }
             }
           }
         }
@@ -6237,17 +6330,16 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
         }
         if (eventSelfDamage > 0) {
-          const kevlarEv = applyDamageWithKevlar(state, seat, eventSelfDamage);
+          const kevlarEv = holdKevlarDamage(state, seat, eventSelfDamage, leadingIsPartner);
           state = kevlarEv.state;
-          for (const bid of kevlarEv.movedIds) {
-            if (!mDeck.includes(bid)) mDeck = [...mDeck, bid];
-          }
-          const ric = applyRicardoDamage(state, seat, trapHp ?? newLeadingHp, kevlarEv.damage);
-          state = ric.state;
-          const damagedHp = ric.hp;
-          trapHp = damagedHp;
-          if (!leadingIsPartner) {
-            state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: damagedHp } : x)) };
+          if (kevlarEv.damage > 0) {
+            const ric = applyRicardoDamage(state, seat, trapHp ?? newLeadingHp, kevlarEv.damage);
+            state = ric.state;
+            const damagedHp = ric.hp;
+            trapHp = damagedHp;
+            if (!leadingIsPartner) {
+              state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: damagedHp } : x)) };
+            }
           }
         }
         if (trapHp !== undefined) newLeadingHp = trapHp;
@@ -6362,6 +6454,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             payload: { kind: 'chrisL2TopChoose', instanceId: chrisL2Candidate },
           });
         }
+        // B4M "when not Defeated" effects that hit the exploring Character are
+        // applied to the rebuilt seat below, so accumulate them here.
+        let explorerNotDefeatedSelfDamage = 0;
         for (const { id, def } of infectedEntries) {
           const ctx = { seat, revealedInstanceId: id, revealedDef: def, weapons, handAfter, attachedInfectedCount: player.attached.length, characterXp: player.xp ?? 0 };
           if (defeated && !carlaRemovedSet.has(id)) {
@@ -6395,12 +6490,21 @@ function applyActionInternal(state: GameState, action: Action): GameState {
               for (const e of def.infectedEffects ?? []) {
                 if (e.kind === 'onDefeatShuffleCardIntoMansion') {
                   fxState = shuffleCopyIntoMansion(fxState, e.cardId);
+                } else if (e.kind === 'onDefeatGainKeyItem') {
+                  // B4M-MA-009/061: Gain 1 "Key Item" from outside the Game.
+                  fxState = b4mGainKeyItemFromOutside(fxState, seat);
+                } else if (e.kind === 'onDefeatShuffleResourcePile') {
+                  // B4M-MA-010: "you can shuffle a Resource Pile". The choice is
+                  // auto-resolved to a random non-trivial pile (documented
+                  // approximation; bots/previews need no prompt).
+                  fxState = b4mShuffleRandomResourcePile(fxState);
                 }
               }
             }
           } else {
             const r = applyMercenariesNotDefeatedEffects(fxState, ctx);
             fxState = r.state;
+            explorerNotDefeatedSelfDamage += r.explorerSelfDamage ?? 0;
             defeatFxPrompts.push(...r.prompts);
             // MA-078 (Red Executioner) already shuffled ITSELF back into the
             // Mansion inside the effect and returned the updated deck; doing it
@@ -6421,6 +6525,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // exploring Character, trashing the highest-Damage Weapon(s) they used.
         const oscarTrample = !defeated && undefeatedEntries.some(({ id, def }) =>
           !negatedIds.has(id) && (def.infectedEffects ?? []).some(e => e.kind === 'onNotDefeatedTrashHighestDamageUsedWeapons'));
+        // Fold "when not Defeated" damage aimed at the exploring Character into
+        // the combat outcome; the seat is rebuilt from `newHp` below.
+        if (!defeated && explorerNotDefeatedSelfDamage > 0) {
+          newHp = Math.max(newHp - explorerNotDefeatedSelfDamage, 0);
+        }
         mDeck = fxState.mansionDeck;
 
         // The not-defeated effects ran on the PRE-explore seat. MA-078 moves the
@@ -6492,11 +6601,30 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
         }
 
+        // "When not Defeated" effects can also change the exploring seat's zones
+        // or next-turn Action cap. `newPlayer` is rebuilt from the pre-explore
+        // snapshot, so carry those deltas forward: anything in the live seat's
+        // hand/discard that was not in any pre-explore zone is an effect gain,
+        // and anything dropped from Inventory was trashed by an effect.
+        if (liveSeat !== undefined) {
+          const preZones = new Set<string>([
+            ...player.hand, ...player.discard, ...player.inventory, ...player.playArea,
+          ]);
+          const gainedHand = liveSeat.hand.filter(id => !preZones.has(id));
+          const gainedDiscard = liveSeat.discard.filter(id => !preZones.has(id));
+          if (gainedHand.length > 0) handOut = [...handOut, ...gainedHand];
+          if (gainedDiscard.length > 0) discardOut = [...discardOut, ...gainedDiscard];
+          const liveInv = new Set(liveSeat.inventory);
+          inventoryOut = inventoryOut.filter(id => liveInv.has(id) || !player.inventory.includes(id));
+        }
         const newPlayer: PlayerState = applyNightmareGains({
           ...player,
           // MA-048 can randomly target the exploring seat; the lock is armed on
           // the live seat after the not-defeated effects, so carry it forward.
           ...(liveSeat?.b4mNoWeaponCardsNextTurn === true ? { b4mNoWeaponCardsNextTurn: true } : {}),
+          ...(liveSeat?.actionsCapNextTurn !== undefined
+            ? { actionsCapNextTurn: liveSeat.actionsCapNextTurn }
+            : {}),
           hand: handOut,
           playArea: [...playAreaAfter, ...b4mPlayAreaEventIds],
           discard: discardOut,
@@ -6539,7 +6667,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           downed,
           ...(liveSeat !== undefined && liveSeat.dead ? { dead: true } : {}),
           // Low on Ammo: pistols used for free (0 ammo cost) are trashed at end of turn
-          trashAtEndOfTurn: hasFreePistolTrashAtEnd(state)
+          trashAtEndOfTurn: lowOnAmmoFree
             ? [...(player.trashAtEndOfTurn ?? []), ...weapons.filter(id => {
                 const wDef = cardDef(state, id);
                 return wDef?.type === 'weapon' && (wDef.weaponTags ?? []).includes('pistol');
@@ -6616,6 +6744,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           }
           if (out.seats[seat]?.b4mZeroWeaponChoice !== undefined) {
             out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mZeroWeaponChoice: undefined } : s)) };
+          }
+          // CE-008 Low on Ammo: the answer lasts for exactly one Explore.
+          if (out.seats[seat]?.lowOnAmmoChoice !== undefined) {
+            out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, lowOnAmmoChoice: undefined } : s)) };
           }
           if (out.seats[seat]?.b4mCvirusTargetSeat !== undefined) {
             out = { ...out, seats: out.seats.map(s => (s.seat === seat ? { ...s, b4mCvirusTargetSeat: undefined } : s)) };
@@ -6879,14 +7011,15 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         state = b4mFx.state;
         const b4mSelf = state.seats[seat] as PlayerState;
         if (b4mFx.selfDamage > 0 && !b4mSelf.dead && !b4mSelf.downed) {
-          const kevlarB4m = applyDamageWithKevlar(state, seat, b4mFx.selfDamage);
+          // Kevlar Jacket is a CHOICE: hold the on-Reveal hit behind the
+          // prompt instead of auto-consuming the jacket.
+          const kevlarB4m = holdKevlarDamage(state, seat, b4mFx.selfDamage, false);
           state = kevlarB4m.state;
-          for (const id of kevlarB4m.movedIds) {
-            if (!mansionDeck.includes(id)) mansionDeck = [...mansionDeck, id];
+          if (kevlarB4m.damage > 0) {
+            const ricB4m = applyRicardoDamage(state, seat, b4mSelf.hp, kevlarB4m.damage);
+            state = ricB4m.state;
+            state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ricB4m.hp } : x)) };
           }
-          const ricB4m = applyRicardoDamage(state, seat, b4mSelf.hp, kevlarB4m.damage);
-          state = ricB4m.state;
-          state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ricB4m.hp } : x)) };
         }
         player = refreshPlayer();
       }
@@ -6977,7 +7110,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (revealedDef && false) {}
         // Treat the two revealed cards; if either is infected, battle combined with current explore damage.
         const infectedTargets = [revealedDef, secondDef].filter(d => d?.type === 'infected');
-        const exploreDmg = computeDamage({ weapons: exploreWeapons, ammo: ammoForEffects, bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0), knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat) });
+        const exploreDmg = computeDamage({ weapons: exploreWeapons, ammo: ammoForEffects, bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0), knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat), revealedInfectedHps: infectedTargets.map(d => d?.hp ?? 0) });
         // resolve combined battle
         const multiResult = resolveMultiExplore({
           damage: exploreDmg,
@@ -7111,14 +7244,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const actionsInPlay = playAreaAfter.filter(pid => cardDef(state, pid)?.type === 'action').length;
         let ricHp = player.hp;
         if (actionsInPlay > 0 && !player.dead && !player.downed) {
-          const kevlarGas = applyDamageWithKevlar(state, seat, 10 * actionsInPlay);
+          // Kevlar Jacket: hold the hit behind the choice.
+          const kevlarGas = holdKevlarDamage(state, seat, 10 * actionsInPlay, false);
           state = kevlarGas.state;
-          for (const bid of kevlarGas.movedIds) {
-            if (!mansionDeck.includes(bid)) mansionDeck = [...mansionDeck, bid];
+          if (kevlarGas.damage > 0) {
+            const ricGas = applyRicardoDamage(state, seat, player.hp, kevlarGas.damage);
+            state = ricGas.state;
+            ricHp = ricGas.hp;
           }
-          const ricGas = applyRicardoDamage(state, seat, player.hp, kevlarGas.damage);
-          state = ricGas.state;
-          ricHp = ricGas.hp;
         }
         const newPlayer: PlayerState = applyNightmareGains({ ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft: exploresLeft + grantedExplores, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false, hp: ricHp });
         return {
@@ -7412,19 +7545,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           mustExplore: false,
         });
         if (trapDamage > 0 && !trapPlayer.dead && !trapPlayer.downed) {
-          const kevlarTrap = applyDamageWithKevlar(state, seat, trapDamage);
+          // Kevlar Jacket: hold the trap hit behind the choice.
+          const kevlarTrap = holdKevlarDamage(state, seat, trapDamage, false);
           state = kevlarTrap.state;
-          for (const id of kevlarTrap.movedIds) {
-            if (!mansionDeck.includes(id)) mansionDeck = [...mansionDeck, id];
+          if (kevlarTrap.damage > 0) {
+            const ricTrap = applyRicardoDamage(state, seat, trapPlayer.hp, kevlarTrap.damage);
+            state = ricTrap.state;
+            trapPlayer = {
+              ...trapPlayer,
+              hp: ricTrap.hp,
+            };
+          } else {
+            // Held: keep any attachment changes the reveal handlers made.
+            trapPlayer = { ...trapPlayer, attached: (state.seats[seat] as PlayerState).attached };
           }
-          const ricTrap = applyRicardoDamage(state, seat, trapPlayer.hp, kevlarTrap.damage);
-          state = ricTrap.state;
-          trapPlayer = {
-            ...trapPlayer,
-            // Keep the post-kevlar `attached`: the jacket left play.
-            attached: (state.seats[seat] as PlayerState).attached,
-            hp: ricTrap.hp,
-          };
         }
         return {
           ...state,
@@ -7911,15 +8045,15 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       if (revealedDef?.id === 'b4m-ma-025jm' && !infectedEffectNegated) {
         const ma025Damage = exploreDamage(state, seat, weapons, exploreLeader);
         if (ma025Damage >= 80) {
-          const kevlarMa025 = applyDamageWithKevlar(state, seat, 30);
+          // Kevlar Jacket: hold the 30 Damage behind the choice.
+          const kevlarMa025 = holdKevlarDamage(state, seat, 30, false);
           state = kevlarMa025.state;
-          for (const movedId of kevlarMa025.movedIds) {
-            if (!mansionDeck.includes(movedId)) mansionDeck = [...mansionDeck, movedId];
+          if (kevlarMa025.damage > 0) {
+            const ricMa025 = applyRicardoDamage(state, seat, player.hp, kevlarMa025.damage);
+            state = ricMa025.state;
+            state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ricMa025.hp } : x)) };
+            player = refreshPlayer();
           }
-          const ricMa025 = applyRicardoDamage(state, seat, player.hp, kevlarMa025.damage);
-          state = ricMa025.state;
-          state = { ...state, seats: state.seats.map(x => (x.seat === seat ? { ...x, hp: ricMa025.hp } : x)) };
-          player = refreshPlayer();
         } else if (ma025Damage >= 20 && ma025Damage <= 75) {
           exploresLeft += 1;
           state = {
@@ -8201,6 +8335,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   pendingBackstab: undefined,
                   attached: carlaRemove || defeatedToBottom ? attachedAfterReveal : [...attachedAfterReveal, revealedInstanceId, ...chainAttachedIds],
                   partnerAttached: reaperPartnerAttached,
+                  // CE-008 Low on Ammo: free Pistols are Trashed at end of turn.
+                  trashAtEndOfTurn: lowOnAmmoFree
+                    ? [...(player.trashAtEndOfTurn ?? []), ...weapons.filter(id => {
+                        const wDef = cardDef(state, id);
+                        return wDef?.type === 'weapon' && (wDef.weaponTags ?? []).includes('pistol');
+                      })]
+                    : player.trashAtEndOfTurn,
                   infectionCards: infectionBySeat.get(seat) ?? player.infectionCards ?? [],
                 });
         const hasSkip = !carlaRemove && !infectedEffectNegated && (revealedDef?.infectedEffects?.some(e => e.kind === 'skipNextTurnOfAPlayerOnDefeat') ?? false);
@@ -8329,6 +8470,12 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             if (e.kind === 'onDefeatShuffleCardIntoMansion') {
               defeatFxState = shuffleCopyIntoMansion(defeatFxState, e.cardId);
               mansionDeck = defeatFxState.mansionDeck;
+            } else if (e.kind === 'onDefeatGainKeyItem') {
+              // B4M-MA-009/061: Gain 1 "Key Item" from outside the Game.
+              defeatFxState = b4mGainKeyItemFromOutside(defeatFxState, seat);
+            } else if (e.kind === 'onDefeatShuffleResourcePile') {
+              // B4M-MA-010: "you can shuffle a Resource Pile" (auto-resolved).
+              defeatFxState = b4mShuffleRandomResourcePile(defeatFxState);
             }
           }
         }
@@ -8473,6 +8620,18 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         reductionQueued = true;
         newLeadingHp = baseLeadingHp;
         state = queueHunkReductionPrompt(state, seat, hunkHeldLoss, hunkReduceAmount, leadingIsPartner);
+      }
+      // CC-003 Svetlana L1: hold the leading Character and offer the XP-for-20
+      // reduction. `abilities` is the leading character's list, so the ability
+      // only fires for the character that actually takes the hit.
+      const xpReduceAmount = player.downed || player.dead
+        ? 0
+        : abilities.reduce((sum, a) => (a.kind === 'damageReductionForXp' ? sum + a.amount : sum), 0);
+      if (!reductionQueued && xpReduceAmount > 0
+          && (player.xp ?? 0) >= 1 && kevlar.damage > 0) {
+        reductionQueued = true;
+        newLeadingHp = baseLeadingHp;
+        state = queueXpDamageReductionPrompt(state, seat, kevlar.damage, xpReduceAmount, leadingIsPartner);
       }
       // CH-049 Albert Wesker L1: -10 per card in hand, also a CHOICE.
       const weskerAbility = abilities.find(a => a.kind === 'exploreDamageReductionPerHandCard') as
@@ -8663,6 +8822,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 : {}),
               downed,
               ...(liveExploreSeat !== undefined && liveExploreSeat.dead ? { dead: true } : {}),
+              // CE-008 Low on Ammo: free Pistols are Trashed at end of turn.
+              trashAtEndOfTurn: lowOnAmmoFree
+                ? [...(player.trashAtEndOfTurn ?? []), ...weapons.filter(id => {
+                    const wDef = cardDef(state, id);
+                    return wDef?.type === 'weapon' && (wDef.weaponTags ?? []).includes('pistol');
+                  })]
+                : player.trashAtEndOfTurn,
               infectionCards: infectionBySeat.get(seat) ?? player.infectionCards ?? [],
             });
       const removedFinal = partnerDied
@@ -8697,9 +8863,15 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         state = b4mCampaignMarkDefenseUsed(state, seat);
       }
       const notDefeatedFx = infectedEffectNegated
-        ? { state, prompts: [] as Prompt[], infectedShuffledBack: false }
+        ? { state, prompts: [] as Prompt[], infectedShuffledBack: false, explorerSelfDamage: 0 }
         : applyMercenariesNotDefeatedEffects(state, mercCtx);
       state = notDefeatedFx.state;
+      // "When not Defeated" damage aimed at the exploring Character lands on the
+      // rebuilt seat here (the multi-Explore path folds it into its own rebuild).
+      const explorerNotDefeatedDamage = notDefeatedFx.explorerSelfDamage ?? 0;
+      if (explorerNotDefeatedDamage > 0) {
+        state = dealDamageToCharacter(state, seat, explorerNotDefeatedDamage);
+      }
       mansionDeck = state.mansionDeck;
       if (notDefeatedFx.prompts.length > 0) {
         state = { ...state, prompts: [...state.prompts, ...notDefeatedFx.prompts] };
@@ -8854,6 +9026,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           // MA-037CM: the chosen zeroed Weapon lasts for exactly one Explore.
           if (clockFinal.b4mZeroWeaponAsk === undefined && clockFinal.seats[seat]?.b4mZeroWeaponChoice !== undefined) {
             clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, b4mZeroWeaponChoice: undefined } : s)) };
+          }
+          // CE-008 Low on Ammo: the answer lasts for exactly one Explore (and
+          // is dropped once the re-dispatched Explore resolves).
+          if (clockFinal.exploreChoiceAsk === undefined && clockFinal.seats[seat]?.lowOnAmmoChoice !== undefined) {
+            clockFinal = { ...clockFinal, seats: clockFinal.seats.map(s => (s.seat === seat ? { ...s, lowOnAmmoChoice: undefined } : s)) };
           }
           // MA-092: the chosen Character lasts for exactly one Explore.
           if (clockFinal.b4mCvirusAsk === undefined && clockFinal.seats[seat]?.b4mCvirusTargetSeat !== undefined) {
@@ -9169,6 +9346,26 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 seats: state.seats.map(s =>
                   s.seat === seat
                     ? { ...player, weaponDamageBonusThisTurn: player.weaponDamageBonusThisTurn + ability.amount }
+                    : s,
+                ),
+              };
+            }
+            case 'xpForPlusDamageThisTurn': {
+              // CC-003 Svetlana L2: "During your turn, you may remove an XP to
+              // have her deal an additional 20 Damage this turn." Repeatable as
+              // printed — each XP buys another +amount; validate rejects the
+              // activation once the seat has no XP left.
+              if ((player.xp ?? 0) < 1) return { ...state, ...nextBase };
+              return {
+                ...state,
+                ...nextBase,
+                seats: state.seats.map(s =>
+                  s.seat === seat
+                    ? {
+                        ...s,
+                        xp: (s.xp ?? 0) - 1,
+                        weaponDamageBonusThisTurn: s.weaponDamageBonusThisTurn + ability.amount,
+                      }
                     : s,
                 ),
               };
@@ -10672,7 +10869,10 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // look at another Player's Hand and have them Discard a card; this
       // card then goes into that Player's Hand. The turn finishes only
       // after the choice, so raise the prompt instead of ending now.
-      const fromBad = player.playArea.find(id => cardDef(state, id)?.id === 'cac-013');
+      const fromBad = player.playArea.find(id => {
+        const cardId = cardDef(state, id)?.id;
+        return cardId === 'cac-013' || cardId === 'b4m-ac-013';
+      });
       if (fromBad !== undefined && !state.prompts.some(p => p.seat === seat)) {
         const others = state.seats.filter(s => s.seat !== seat && !s.dead && !s.downed && s.hand.length > 0);
         if (others.length > 0) {
@@ -15025,7 +15225,20 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (chosen !== 'Yes' || amount <= 0) {
           return { ...state, ...nextBase, prompts: newPrompts };
         }
-        return { ...b4mMercenaryAddTurns({ ...state, ...nextBase, prompts: newPrompts }, amount) };
+        const added = b4mMercenaryAddTurns({ ...state, ...nextBase, prompts: newPrompts }, amount);
+        // CS-030 Time Bonus +: each owner may add 1 more — asked, not auto-added.
+        const plusPrompts = b4mTimeBonusPlusOwners(added).map(owner => b4mTimeBonusPlusPrompt(added, owner));
+        return plusPrompts.length === 0 ? added : { ...added, prompts: [...added.prompts, ...plusPrompts] };
+      }
+
+      if (kind === 'b4mTimeBonusPlus') {
+        // CS-030 answer: add exactly one extra turn, or decline.
+        const chosen = prompt.options[option];
+        const amount = Number(prompt.payload?.amount ?? 0);
+        if (chosen === undefined || chosen === 'Decline' || amount <= 0) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        return b4mMercenaryAddTurns({ ...state, ...nextBase, prompts: newPrompts }, amount);
       }
 
       if (kind === 'b4mResourceGain') {
@@ -15812,9 +16025,11 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   ? { ...s, b4mItemHealedTurn: state.turnNumber }
                   : s));
               };
-              // CS-010 Field Medic: another Character also heals 10.
-              const applyFieldMedic = (seats: readonly PlayerState[]): readonly PlayerState[] =>
-                b4mFieldMedicHeal(state, seats, seat, healSeat);
+              // CS-010 Field Medic: another Character also heals 10 — a CHOICE.
+              const withFieldMedicPrompt = (base: readonly Prompt[], healedSeats: readonly PlayerState[]): readonly Prompt[] => {
+                const p = b4mFieldMedicPrompt(state, healedSeats, seat, healSeat);
+                return p === undefined ? base : [...base, p];
+              };
               // Chain the SK-004 offer after the heal (and after SK-005's trash
               // offer). Only when the +N would actually change a Health total.
               const withMedicBonusPrompt = (base: readonly Prompt[], healedSeats: readonly PlayerState[]): readonly Prompt[] => {
@@ -15834,36 +16049,36 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 }];
               };
               if (healAmount === 20) {
-                const healed = applyFieldMedic(withItemHealMarker(healSeats({
+                const healed = withItemHealMarker(healSeats({
                   turnGold: player.turnGold + joshGold,
                   healedFirstTimeThisTurn: true,
-                })));
+                }));
                 return {
                   ...state,
                   ...nextBase,
                   seats: healed,
-                  prompts: withMedicBonusPrompt(withHealPrompts(newPrompts), healed),
+                  prompts: withFieldMedicPrompt(withMedicBonusPrompt(withHealPrompts(newPrompts), healed), healed),
                 };
               }
               // Heal 60 requires a second Green Herb in hand; both the played
               // herb (already in removed) and the hand herb are trashed.
               const otherHerb = player.hand.find(id => isGreenHerb(state, id));
               if (otherHerb === undefined) {
-                const healed = applyFieldMedic(withItemHealMarker(healSeats()));
+                const healed = withItemHealMarker(healSeats());
                 return {
                   ...state,
                   ...nextBase,
                   seats: healed,
-                  prompts: withMedicBonusPrompt(withHealPrompts(newPrompts), healed),
+                  prompts: withFieldMedicPrompt(withMedicBonusPrompt(withHealPrompts(newPrompts), healed), healed),
                 };
               }
-              const healed = applyFieldMedic(withItemHealMarker(healSeats({ hand: player.hand.filter(id => id !== otherHerb) })));
+              const healed = withItemHealMarker(healSeats({ hand: player.hand.filter(id => id !== otherHerb) }));
               return {
                 ...state,
                 ...nextBase,
                 seats: healed,
                 removed: [...state.removed, otherHerb],
-                prompts: withMedicBonusPrompt(withHealPrompts(newPrompts), healed),
+                prompts: withFieldMedicPrompt(withMedicBonusPrompt(withHealPrompts(newPrompts), healed), healed),
               };
             }
 
@@ -15888,10 +16103,21 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         return {
           ...state,
           ...nextBase,
-          // CS-010 Field Medic: another Character also heals 10.
-          seats: b4mFieldMedicHeal(state, healedSeats, seat, healSeat),
-          prompts: newPrompts,
+          seats: healedSeats,
+          // CS-010 Field Medic: another Character also heals 10 — a CHOICE.
+          prompts: (() => {
+            const p = b4mFieldMedicPrompt(state, healedSeats, seat, healSeat);
+            return p === undefined ? newPrompts : [...newPrompts, p];
+          })(),
         };
+      }
+
+      if (kind === 'fieldMedicHeal' && chosenId !== undefined) {
+        // CS-010 Field Medic answer: +10 to the chosen `seat:main`/`partner`
+        // target (Decline leaves every Health total untouched).
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        if (chosenId === 'Decline') return cleared;
+        return { ...cleared, seats: b4mFieldMedicApply(cleared.seats, chosenId) };
       }
 
       if (kind === 'skillHealTrashFromDiscard' && chosenId !== undefined && chosenId !== 'Decline') {
@@ -16393,6 +16619,30 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         return settleHeldDamageLoss(s, seat, applied, partnerLead, killerSeat);
       }
 
+      if (kind === 'xpDamageReduction' && chosenId !== undefined) {
+        // CC-003 Svetlana L1: the hit was held at pre-damage Health. Accept
+        // spends 1 XP and applies the reduced loss; Decline (or no XP left at
+        // resolution) applies the full loss. Lethal results settle normally.
+        const decline = chosenId === 'Decline';
+        const loss = Number(prompt.payload?.loss ?? '0');
+        const amount = Number(prompt.payload?.amount ?? '0');
+        const partnerLead = prompt.payload?.leader === 'partner';
+        const killerSeat = prompt.payload?.killerSeat !== undefined ? Number(prompt.payload.killerSeat) : undefined;
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        const cur = cleared.seats[seat] as PlayerState | undefined;
+        if (cur === undefined || loss <= 0) return cleared;
+        const canPay = (cur.xp ?? 0) >= 1;
+        const applied = decline || !canPay ? loss : Math.max(loss - amount, 0);
+        const s: GameState = decline || !canPay
+          ? cleared
+          : {
+              ...cleared,
+              seats: cleared.seats.map(x => (x.seat === seat ? { ...x, xp: (x.xp ?? 0) - 1 } : x)),
+            };
+        if (applied <= 0) return s;
+        return settleHeldDamageLoss(s, seat, applied, partnerLead, killerSeat);
+      }
+
       if (kind === 'weskerDamageReduction' && chosenId !== undefined) {
         // CH-049 Albert Wesker L1: same hold; the reduction has no printed cost,
         // so there is nothing extra to pay on acceptance.
@@ -16820,7 +17070,17 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         let s: GameState = { ...cleared, exploreChoiceAsk: undefined };
         const weaponId = String(prompt.payload?.instanceId ?? '');
         const decline = chosenId === 'Decline';
-        if (!decline && weaponId !== '') {
+        if (ask.kind === 'lowOnAmmo') {
+          // CE-008 Low on Ammo: record the answer for this Explore and
+          // re-dispatch. Declining pays the printed Ammo and keeps the
+          // Pistols; accepting pays 0 and Trashes them at end of turn.
+          s = {
+            ...s,
+            seats: s.seats.map(x => (x.seat === seat
+              ? { ...x, lowOnAmmoChoice: decline ? 'paid' : 'free' }
+              : x)),
+          };
+        } else if (!decline && weaponId !== '') {
           const cur = s.seats[seat] as PlayerState | undefined;
           if (cur !== undefined) {
             if (ask.kind === 'alyssaPayAmmo') {

@@ -7,7 +7,7 @@
  * (what was bought) and "active skills" (what currently applies) are separate.
  */
 
-import type { CardDef, GameState, PlayerState, WeaponTag } from '../types';
+import type { CardDef, GameState, PlayerState, Prompt, WeaponTag } from '../types';
 
 /** Total Decorations a seat has earned in the current Chapter. */
 export function b4mChapterDecorations(state: GameState, seat: number): number {
@@ -221,36 +221,50 @@ export function b4mCampaignCountdownBonus(state: GameState, seat: number): numbe
  * CS-010 Field Medic: "When you use an Item to Heal your Character's Health,
  * you can Heal another Character's Health by 10."
  *
- * Applied right after an Item heal. The recipient is the living Character
- * (Main or Partner) with the lowest current Health that is not the Character
- * just healed; ties go to the lowest seat, Main before Partner. No-op when
- * nobody is missing Health or the Skill is inactive.
+ * The heal is a CHOICE and the target is any OTHER surviving, injured
+ * Character (Main or Partner), so the caller queues a prompt instead of
+ * auto-healing the lowest-Health Character. `b4mFieldMedicApply` resolves the
+ * chosen `seat:main` / `seat:partner` key.
  */
-export function b4mFieldMedicHeal(
+export function b4mFieldMedicPrompt(
   state: GameState,
   seats: readonly PlayerState[],
   healerSeat: number,
   healed: 'main' | 'partner' | undefined,
-): readonly PlayerState[] {
-  if (healed === undefined || !active(state, healerSeat, 'b4m-cs-010')) return seats;
-  let best: { seat: number; partner: boolean; hp: number } | undefined;
-  const consider = (seat: number, partner: boolean, hp: number, maxHp: number): void => {
-    if (seat === healerSeat && (healed === 'partner') === partner) return; // the healed Character
-    if (hp >= maxHp) return;
-    if (best === undefined || hp < best.hp) best = { seat, partner, hp };
-  };
+): Prompt | undefined {
+  if (healed === undefined || !active(state, healerSeat, 'b4m-cs-010')) return undefined;
+  const options: string[] = [];
   for (const s of seats) {
     if (s.dead || s.downed) continue;
-    consider(s.seat, false, s.hp, s.maxHp);
-    if (s.partnerInstanceId !== undefined) {
-      consider(s.seat, true, s.partnerHp ?? s.hp, s.partnerMaxHp ?? s.maxHp);
+    const mainIsHealed = s.seat === healerSeat && healed === 'main';
+    if (!mainIsHealed && s.hp < s.maxHp) options.push(`${s.seat}:main`);
+    const partnerIsHealed = s.seat === healerSeat && healed === 'partner';
+    if (!partnerIsHealed && s.partnerInstanceId !== undefined
+      && (s.partnerHp ?? s.hp) < (s.partnerMaxHp ?? s.maxHp)) {
+      options.push(`${s.seat}:partner`);
     }
   }
-  if (best === undefined) return seats;
-  const target = best;
+  if (options.length === 0) return undefined;
+  return {
+    id: `field-medic-${healerSeat}-v${state.version}`,
+    seat: healerSeat,
+    text: 'Field Medic: Heal another Character by 10?',
+    options: [...options, 'Decline'],
+    payload: { kind: 'fieldMedicHeal' },
+  };
+}
+
+/** Resolve a Field Medic target key (`<seat>:main` or `<seat>:partner`). */
+export function b4mFieldMedicApply(
+  seats: readonly PlayerState[],
+  key: string,
+): readonly PlayerState[] {
+  const [seatStr, which] = key.split(':');
+  const seat = Number(seatStr);
+  if (!Number.isFinite(seat) || (which !== 'main' && which !== 'partner')) return seats;
   return seats.map(s => {
-    if (s.seat !== target.seat) return s;
-    if (target.partner) {
+    if (s.seat !== seat) return s;
+    if (which === 'partner') {
       const maxHp = s.partnerMaxHp ?? s.maxHp;
       return { ...s, partnerHp: Math.min((s.partnerHp ?? s.hp) + 10, maxHp) };
     }

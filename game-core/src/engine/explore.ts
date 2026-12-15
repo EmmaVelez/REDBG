@@ -80,6 +80,8 @@ export interface DamageParams {
   readonly discardWeaponTagCounts?: Readonly<Partial<Record<WeaponTag, number>>>;
   /** Number of Infected battled this turn (Incendiary Grenade). */
   readonly infectedBattledThisTurn?: number;
+  /** Health of each Infected revealed in this battle (CW-005 Combat Knife). */
+  readonly revealedInfectedHps?: readonly number[];
   /** Claire Redfield (Alliance) L2: multiplies the final damage. */
   readonly damageMultiplier?: number;
 }
@@ -155,6 +157,12 @@ export function computeDamage(params: DamageParams): number {
         // the first Infected is the baseline, so the count is battled - 1.
         if (effect.kind === 'plusDamagePerAdditionalInfectedBattled') {
           damage += effect.amount * Math.max(0, (params.infectedBattledThisTurn ?? 0) - 1);
+        }
+        // CW-005 Combat Knife: "+N whenever an Infected with `threshold`+ Health
+        // is Revealed" — one instance of the bonus per qualifying reveal.
+        if (effect.kind === 'plusDamageIfRevealedInfectedHpAtLeast') {
+          damage += effect.amount
+            * (params.revealedInfectedHps ?? []).filter(hp => hp >= effect.threshold).length;
         }
         // CW-031 Akimbo Flintlock Pistols: +N when Battling `threshold`+ Infected.
         if (effect.kind === 'plusDamageIfInfectedBattledAtLeast'
@@ -266,10 +274,11 @@ export function exploreDamage(
       const cd = state.cardDefs[state.cards[a]?.cardId ?? ''] as { type?: string } | undefined;
       return cd?.type === 'infected';
     }).length;
-    const cac008Prev = player.playArea.some(pid => state.cardDefs[state.cards[pid]?.cardId ?? '']?.id === 'cac-008')
+    const playAreaIdsPrev = player.playArea.map(pid => state.cardDefs[state.cards[pid]?.cardId ?? '']?.id);
+    const cac008Prev = playAreaIdsPrev.some(id => id === 'cac-008' || id === 'b4m-ac-008')
       ? 5 * Math.floor(attachedInfectedPrev / 3)
       : 0;
-    const cac009Prev = player.playArea.some(pid => state.cardDefs[state.cards[pid]?.cardId ?? '']?.id === 'cac-009')
+    const cac009Prev = playAreaIdsPrev.some(id => id === 'cac-009' || id === 'b4m-ac-009')
       ? (() => {
         const top = revealTop({ deck: state.mansionDeck });
         const hp = top.revealedInstanceId !== undefined
@@ -376,6 +385,14 @@ export function exploreDamage(
       discardWeaponTagCounts[tag] = (discardWeaponTagCounts[tag] ?? 0) + 1;
     }
   }
+  // CW-005 preview: peek the Mansion top only when there is a card there. This
+  // runs in Versus/attack previews too, where the Mansion may be empty.
+  const peekedTop = state.mansionDeck.length > 0
+    ? revealTop({ deck: state.mansionDeck })
+    : undefined;
+  const previewRevealedHps = peekedTop?.revealedInstanceId === undefined
+    ? []
+    : [state.cardDefs[state.cards[peekedTop.revealedInstanceId]?.cardId ?? '']?.hp ?? 0];
   return computeDamage({
     weapons,
     ammo: player.turnAmmo,
@@ -386,6 +403,7 @@ export function exploreDamage(
     bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + ayaRifleKnife + ayaMulti + starCrossedBonus + perDiscardCardBonus + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + (armedLauncherAmount * battledCount),
     damageMultiplier: player.damageMultiplierThisTurn ?? 1,
     infectedBattledThisTurn: battledCount,
+    revealedInfectedHps: previewRevealedHps,
   });
 }
 
@@ -408,7 +426,7 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
 
   const revealBonus = (revealHighHpInfectedBonusDamage(characterAbilities ?? [], revealed.hp ?? 0))
     + (params.revealBonus ?? 0);
-  const baseDamage = computeDamage({ weapons, ammo, bonusDamage: bonusDamage + revealBonus, knifeUsesEarlierThisTurn, ammoCardsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, damageMultiplier, infectedBattledThisTurn: infectedBattledThisTurn ?? (revealed.type === 'infected' ? 1 : 0) });
+  const baseDamage = computeDamage({ weapons, ammo, bonusDamage: bonusDamage + revealBonus, knifeUsesEarlierThisTurn, ammoCardsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, damageMultiplier, infectedBattledThisTurn: infectedBattledThisTurn ?? (revealed.type === 'infected' ? 1 : 0), revealedInfectedHps: [revealed.hp ?? 0] });
   // cu-005 Ashley Graham (Resolute) L1: while exploring, all Weapons get -10 Damage
   const ashleyResolutePenalty = characterAbilities?.some(a => a.kind === 'ashleyResoluteDamageReduction') ? -10 : 0;
   const damage = baseDamage + ashleyResolutePenalty;

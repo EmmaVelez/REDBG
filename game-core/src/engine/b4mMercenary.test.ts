@@ -146,7 +146,7 @@ describe('Mercenary bonus Events', () => {
     expect(answered.b4mMercenary?.bonusTurns).toBe(2);
   });
 
-  test('CS-030 adds one extra turn to each Time Bonus', () => {
+  test('CS-030 offers its owner an extra turn instead of auto-adding it', () => {
     const before = makeGame(2);
     const { state, id } = putOnTop({
       ...before,
@@ -157,7 +157,26 @@ describe('Mercenary bonus Events', () => {
     const prompt = out.prompts.find(p => p.payload?.kind === 'b4mTimeBonus');
     expect(prompt).toBeDefined();
     const answered = applyAction(out, { type: 'chooseOption', seat: 0, promptId: prompt!.id, option: 0 });
-    expect(answered.b4mMercenary?.turnsRemaining).toBe(16);
+    // The base Time Bonus landed; CS-030's +1 is a separate choice.
+    expect(answered.b4mMercenary?.turnsRemaining).toBe(15);
+    const plus = answered.prompts.find(p => p.payload?.kind === 'b4mTimeBonusPlus');
+    expect(plus?.seat).toBe(0);
+    const boosted = applyAction(answered, { type: 'chooseOption', seat: 0, promptId: plus!.id, option: 0 });
+    expect(boosted.b4mMercenary?.turnsRemaining).toBe(16);
+  });
+
+  test('CS-030 can be declined', () => {
+    const before = makeGame(2);
+    const { state } = putOnTop({
+      ...before,
+      seats: before.seats.map(s => (s.seat === 0 ? { ...s, campaignSkills: ['b4m-cs-030'], decorations: 1 } : s)),
+    }, 'b4m-ma-099');
+    const out = applyAction(state, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const prompt = out.prompts.find(p => p.payload?.kind === 'b4mTimeBonus')!;
+    const answered = applyAction(out, { type: 'chooseOption', seat: 0, promptId: prompt.id, option: 0 });
+    const plus = answered.prompts.find(p => p.payload?.kind === 'b4mTimeBonusPlus')!;
+    const declined = applyAction(answered, { type: 'chooseOption', seat: 0, promptId: plus.id, option: 1 });
+    expect(declined.b4mMercenary?.turnsRemaining).toBe(15);
   });
 });
 

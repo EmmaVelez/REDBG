@@ -103,6 +103,11 @@ export function requiredAmmoForExplore(
    * the printed `ammoReq` (which is 0 on an X weapon). Omitted means 0.
    */
   ammoByWeapon?: Readonly<Record<string, number>>,
+  /**
+   * CE-008 Low on Ammo: the seat chose the free route, so Pistol Weapons cost
+   * no Ammo (they are Trashed at end of turn instead).
+   */
+  freePistols = false,
 ): number {
   const abils = abilities ?? characterAbilities(state, seat);
   const total = weaponIds.reduce((sum, id) => {
@@ -111,6 +116,7 @@ export function requiredAmmoForExplore(
     if (def?.xAmmo === true) {
       return sum + Math.min(ammoByWeapon?.[id] ?? 0, def.ammoCap ?? Infinity);
     }
+    if (freePistols && (def?.weaponTags ?? []).includes('pistol')) return sum;
     return sum + exploreAmmoReq(state, seat, id, weaponIds.length, abils);
   }, 0);
   // b4m-ch-013 Leon L2: a flat total discount for 2+ "Pistol" Weapons.

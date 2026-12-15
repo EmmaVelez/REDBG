@@ -2306,7 +2306,10 @@ function startTurnInternal(state: GameState): GameState {
 
   // CAC-010 Onslaught: at the beginning of the turn, an attached copy applies
   // its bonus icons, grants +amount Damage this turn, then is discarded.
-  const onslaughtIds = turnPlayer.attached.filter(id => state.cardDefs[state.cards[id]?.cardId ?? '']?.id === 'cac-010');
+  const onslaughtIds = turnPlayer.attached.filter(id => {
+    const cardId = state.cardDefs[state.cards[id]?.cardId ?? '']?.id;
+    return cardId === 'cac-010' || cardId === 'b4m-ac-010';
+  });
   if (onslaughtIds.length > 0) {
     let op = turnPlayer;
     let orng = nextRng;

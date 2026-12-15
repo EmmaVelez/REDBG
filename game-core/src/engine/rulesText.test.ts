@@ -291,9 +291,16 @@ describe('MA-054o Kevlar Jacket — attach, then prevent damage', () => {
     };
     const hpBefore = withJacket.seats[0]!.hp;
     const after = applyAction(withJacket, { type: 'explore', seat: 0, weapons: ['we-009#1'], exploreCount: 1 });
+    // A trap is now a held choice (same as battle damage), so the jacket stays
+    // attached until the player accepts.
     expect(after.seats[0]?.hp).toBe(hpBefore);
-    expect(after.seats[0]?.attached ?? []).not.toContain('ma-054o#1');
-    expect(after.mansionDeck).toContain('ma-054o#1');
+    expect(after.seats[0]?.attached ?? []).toContain('ma-054o#1');
+    const prompt = after.prompts.find(p => p.payload?.kind === 'kevlarJacket');
+    expect(prompt).toBeDefined();
+    const accepted = applyAction(after, { type: 'chooseOption', seat: 0, promptId: prompt!.id, option: 0 });
+    expect(accepted.seats[0]?.hp).toBe(hpBefore);
+    expect(accepted.seats[0]?.attached ?? []).not.toContain('ma-054o#1');
+    expect(accepted.mansionDeck.filter(id => id === 'ma-054o#1')).toHaveLength(1);
   });
 });
 

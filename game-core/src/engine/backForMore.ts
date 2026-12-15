@@ -497,6 +497,24 @@ export function b4mKeyItemCleanup(state: GameState): GameState {
   };
 }
 
+/** B4M-MA-010 J'avo Gangster (Stun Rod): "When this Infected is Defeated, you
+ *  can shuffle a Resource Pile in the Resource Area." The optional choice is
+ *  auto-resolved to a random pile with at least two cards so bots and previews
+ *  never need a prompt (documented approximation). */
+export function b4mShuffleRandomResourcePile(state: GameState): GameState {
+  const piles = Object.values(state.marketPiles ?? {}).filter(p => p.cards.length >= 2);
+  if (piles.length === 0) return state;
+  const pick = nextInt(makeRng(state.rngState), piles.length);
+  const chosen = piles[pick.value];
+  if (chosen === undefined) return state;
+  const r = shuffle(pick.rng, chosen.cards);
+  return {
+    ...state,
+    rngState: r.rng.s,
+    marketPiles: { ...state.marketPiles, [chosen.pileId]: { ...chosen, cards: [...r.value] } },
+  };
+}
+
 function b4mDamageAllCharacters(state: GameState, amount: number): GameState {
   let next = state;
   for (const seat of state.seats) {

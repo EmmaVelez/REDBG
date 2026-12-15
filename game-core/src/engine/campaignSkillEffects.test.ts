@@ -245,7 +245,7 @@ describe('Campaign Skills — the final five hooks', () => {
     }
   });
 
-  test('CS-010 Field Medic heals another Character for 10 after an Item heal', () => {
+  test('CS-010 Field Medic offers another Character a 10-Heal after an Item heal', () => {
     const base = withSkill('b4m-cs-010', 5);
     const spray = 'spray#fieldmedic';
     const state: GameState = {
@@ -263,7 +263,13 @@ describe('Campaign Skills — the final five hooks', () => {
     };
     const after = applyAction(state, { type: 'playItem', seat: 0, instanceId: spray });
     expect(after.seats[0]?.hp).toBe(after.seats[0]?.maxHp);
-    expect(after.seats[1]?.hp).toBe(30);
+    // Not auto-resolved: the healer chooses the recipient (or declines).
+    expect(after.seats[1]?.hp).toBe(20);
+    const prompt = after.prompts.find(p => p.payload?.kind === 'fieldMedicHeal');
+    expect(prompt?.seat).toBe(0);
+    expect(prompt?.options).toContain('1:main');
+    const answered = applyAction(after, { type: 'chooseOption', seat: 0, promptId: prompt!.id, option: 0 });
+    expect(answered.seats[1]?.hp).toBe(30);
   });
 
   function withTopInfected(state: GameState, id: string): GameState {

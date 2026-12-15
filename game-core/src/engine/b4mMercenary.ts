@@ -505,23 +505,37 @@ export function b4mMercenaryAfterTurnEnd(state: GameState, fromSeat: number): Ga
   return next;
 }
 
-/** Add turns from a Time Bonus Event (B4M CS-030 adds one more per owner). */
+/** Add turns from a Time Bonus Event. CS-030's optional extra turn is a CHOICE
+ *  and is asked separately (`b4mTimeBonusPlusPrompt`), never auto-added. */
 export function b4mMercenaryAddTurns(state: GameState, amount: number): GameState {
   const merc = state.b4mMercenary;
   if (merc === undefined || amount <= 0) return state;
-  let extra = amount;
-  if (merc.mode === 'b4m') {
-    for (const seat of state.seats) {
-      if (!seat.dead && b4mCampaignSkillActive(state, seat.seat, 'b4m-cs-030')) extra += 1;
-    }
-  }
   return {
     ...state,
     b4mMercenary: {
       ...merc,
-      turnsRemaining: merc.turnsRemaining + extra,
-      bonusTurns: merc.bonusTurns + extra,
+      turnsRemaining: merc.turnsRemaining + amount,
+      bonusTurns: merc.bonusTurns + amount,
     },
+  };
+}
+
+/** Living seats that own the active CS-030 "Time Bonus +" Skill. */
+export function b4mTimeBonusPlusOwners(state: GameState): readonly number[] {
+  if (state.b4mMercenary?.mode !== 'b4m') return [];
+  return state.seats
+    .filter(s => !s.dead && b4mCampaignSkillActive(state, s.seat, 'b4m-cs-030'))
+    .map(s => s.seat);
+}
+
+/** CS-030's optional +1 turn, asked of its owner. */
+export function b4mTimeBonusPlusPrompt(state: GameState, ownerSeat: number): Prompt {
+  return {
+    id: `b4m-timeBonusPlus-${ownerSeat}-v${state.version}`,
+    seat: ownerSeat,
+    text: 'Time Bonus +: add 1 additional turn?',
+    options: ['Add 1 turn', 'Decline'],
+    payload: { kind: 'b4mTimeBonusPlus', amount: '1' },
   };
 }
 

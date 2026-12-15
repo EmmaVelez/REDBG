@@ -162,11 +162,15 @@ export function kevlarJacketPreventsDamage(state: GameState, seat: number): bool
  * Apply damage to a seat, honouring MA-054o Kevlar Jacket.
  *
  * The jacket is a one-shot: when the wearer would take damage, the jacket is
- * moved to the bottom of the Mansion and the damage is prevented. The engine
- * auto-takes the beneficial option (the alternative — a prompt at every damage
- * site — would need the damage held across the prompt, which the reducer does
- * not support); the jacket leaves play either way, so it cannot absorb a second
- * hit.
+ * moved to the bottom of the Mansion and the damage is prevented.
+ *
+ * NOTE: this is the AUTO-take helper. Explore battle damage and the non-battle
+ * sites (traps, Event self-damage, on-Reveal pings) route the jacket through
+ * the hold-and-settle prompt (`queueKevlarJacketPrompt` + `settleHeldDamageLoss`)
+ * so the player chooses. The one remaining caller is the Versus/Infected-
+ * character attack path, where the target's Health is already held at its
+ * pre-attack value for the Slough Armor choice (composing a second hold there
+ * would need a shared damage window).
  */
 export function applyDamageWithKevlar(
   state: GameState,

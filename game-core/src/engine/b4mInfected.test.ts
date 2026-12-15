@@ -9,6 +9,7 @@ import { SCENARIOS, cardsForScenario, pilesForScenario } from '../data/cards';
 import type { ScenarioId } from '../data/cards';
 import { b4mScenario } from '../data/backForMoreScenarios';
 import { BACK_FOR_MORE_CARDS } from '../data/backForMore';
+import { applyMercenariesNotDefeatedEffects } from './mercenaries';
 import type { CardDef, GameState, InfectedEffect } from '../types';
 
 /**
@@ -539,5 +540,164 @@ describe('Back For More — attached-name scaling and seat clauses', () => {
     });
     expect(resolved.b4mZeroWeaponAsk).toBeUndefined();
     expect(resolved.seats[0]?.b4mZeroWeaponChoice).toBeUndefined();
+  });
+});
+
+describe('Back For More — on-not-defeated board effects', () => {
+  function ctxFor(def: CardDef, seat = 0, weapons: readonly string[] = []) {
+    return {
+      seat,
+      revealedInstanceId: `${def.id}#x`,
+      revealedDef: def,
+      weapons,
+      handAfter: [] as readonly string[],
+      attachedInfectedCount: 0,
+      characterXp: 0,
+    };
+  }
+
+  function withPlayArea(
+    state: GameState,
+    seat: number,
+    cardId: string,
+    count: number,
+  ): { state: GameState; ids: string[] } {
+    let next = state;
+    const ids: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      seq += 1;
+      const id = `${cardId}#pa${seq}`;
+      ids.push(id);
+      next = {
+        ...next,
+        cards: {
+          ...next.cards,
+          [id]: { instanceId: id, cardId, location: { zone: 'playArea', index: i, seat } },
+        },
+      };
+    }
+    return {
+      ids,
+      state: {
+        ...next,
+        seats: next.seats.map(s => (s.seat === seat
+          ? { ...s, playArea: [...s.playArea, ...ids] }
+          : s)),
+      },
+    };
+  }
+
+  test('MA-012: 10 Damage to every Character (explorer reported separately)', () => {
+    const s = makeGame('b4mChris1');
+    const hp = s.seats.map(x => x.hp);
+    const r = applyMercenariesNotDefeatedEffects(s, ctxFor(card('b4m-ma-012')));
+    expect(r.explorerSelfDamage).toBe(10);
+    expect(r.state.seats[1]?.hp).toBe((hp[1] ?? 0) - 10);
+  });
+
+  test('MA-007: 20 Damage to non-Exploring Characters only', () => {
+    const s = makeGame('b4mChris1');
+    const hp = s.seats.map(x => x.hp);
+    const r = applyMercenariesNotDefeatedEffects(s, ctxFor(card('b4m-ma-007')));
+    expect(r.explorerSelfDamage).toBe(0);
+    expect(r.state.seats[1]?.hp).toBe((hp[1] ?? 0) - 20);
+  });
+
+  test('MA-008: 40 Damage to non-Exploring Characters', () => {
+    const s = makeGame('b4mChris1');
+    const hp = s.seats.map(x => x.hp);
+    const r = applyMercenariesNotDefeatedEffects(s, ctxFor(card('b4m-ma-008')));
+    expect(r.state.seats[1]?.hp).toBe((hp[1] ?? 0) - 40);
+  });
+
+  test('MA-030JM: 20 Damage to the lowest-Health Character', () => {
+    const base = makeGame('b4mChris1');
+    const s = {
+      ...base,
+      seats: base.seats.map(x => (x.seat === 1 ? { ...x, hp: 10 } : { ...x, hp: 50 })),
+    };
+    const r = applyMercenariesNotDefeatedEffects(s, ctxFor(card('b4m-ma-030jm')));
+    expect(r.explorerSelfDamage).toBe(0);
+    expect(r.state.seats[1]?.hp ?? 0).toBeLessThanOrEqual(0);
+  });
+
+  test('MA-030JM: hits the explorer when it has the lowest Health', () => {
+    const base = makeGame('b4mChris1');
+    const s = {
+      ...base,
+      seats: base.seats.map(x => (x.seat === 0 ? { ...x, hp: 5 } : { ...x, hp: 50 })),
+    };
+    const r = applyMercenariesNotDefeatedEffects(s, ctxFor(card('b4m-ma-030jm')));
+    expect(r.explorerSelfDamage).toBe(20);
+  });
+
+  test('MA-028JM: 10 Damage per Action in the Play Area', () => {
+    const base = makeGame('b4mChris1');
+    const pa = withPlayArea(base, 0, 'b4m-ac-001', 2);
+    const r = applyMercenariesNotDefeatedEffects(pa.state, ctxFor(card('b4m-ma-028jm')));
+    expect(r.explorerSelfDamage).toBe(20);
+  });
+
+  test('MA-024JM: every Player is capped at 1 Action next turn', () => {
+    const s = makeGame('b4mChris1');
+    const r = applyMercenariesNotDefeatedEffects(s, ctxFor(card('b4m-ma-024jm')));
+    for (const seat of r.state.seats) expect(seat.actionsCapNextTurn).toBe(1);
+  });
+
+  test('MA-046: prompts to Trash one used Weapon', () => {
+    const base = makeGame('b4mChris1');
+    const pa = withPlayArea(base, 0, 'b4m-we-001', 1);
+    const weaponId = pa.ids[0]!;
+    const r = applyMercenariesNotDefeatedEffects(pa.state, ctxFor(card('b4m-ma-046'), 0, [weaponId]));
+    const prompt = r.prompts.find(p => p.payload?.kind === 'ma090ChooseWeapon');
+    expect(prompt?.options).toContain(weaponId);
+  });
+
+  test('MA-043: puts 1 attached "Rasklapanje (Hands)" on the Mansion bottom', () => {
+    const base = makeGame('b4mChris1');
+    const s = withAttached(base, 0, ['b4m-ma-040']);
+    const handsId = s.seats[0]!.attached.find(id =>
+      s.cardDefs[s.cards[id]?.cardId ?? '']?.name === 'Rasklapanje (Hands)')!;
+    const r = applyMercenariesNotDefeatedEffects(s, ctxFor(card('b4m-ma-043')));
+    expect(r.state.seats[0]?.attached).not.toContain(handsId);
+    expect(r.state.mansionDeck[r.state.mansionDeck.length - 1]).toBe(handsId);
+  });
+
+  test('MA-009 Defeated: gains a Key Item from outside the Game', () => {
+    let s = makeGame('b4mChris1');
+    s = { ...s, seats: s.seats.map(x => (x.seat === 0 ? { ...x, weaponDamageBonusThisTurn: 200 } : x)) };
+    s = putOnTop(s, 'b4m-ma-009').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 1 });
+    const hasKeyItem = (out.seats[0]?.attached ?? []).some(id =>
+      out.cardDefs[out.cards[id]?.cardId ?? '']?.id === 'b4m-it-003');
+    expect(hasKeyItem).toBe(true);
+  });
+
+  test('multi Explore: MA-024JM Action cap survives the exploring-seat rebuild', () => {
+    let s = makeGame('b4mChris1');
+    s = withExplores(s, 0, 2);
+    s = putOnTop(s, 'b4m-ma-024jm').state;
+    s = putOnTop(s, 'b4m-ma-024jm').state;
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 2 });
+    expect(out.seats[0]?.actionsCapNextTurn).toBe(1);
+  });
+
+  test('multi Explore: MA-060 gained Ammo survives the exploring-seat rebuild', () => {
+    let s = makeGame('b4mChris1');
+    s = withExplores(s, 0, 2);
+    s = putOnTop(s, 'b4m-ma-060').state;
+    s = putOnTop(s, 'b4m-ma-060').state;
+    const countAmmo = (st: GameState, seat: number): number => (st.seats[seat]?.discard ?? [])
+      .filter(id => st.cardDefs[st.cards[id]?.cardId ?? '']?.type === 'ammunition').length;
+    const before = countAmmo(s, 0);
+    const out = applyAction(s, { type: 'explore', seat: 0, weapons: [], exploreCount: 2 });
+    expect(countAmmo(out, 0)).toBe(before + 2);
+  });
+
+  test('the new B4M mappings are registered on the card data', () => {
+    expect(card('b4m-ma-012').infectedEffects?.[0]?.kind).toBe('onNotDefeatedDamageToAllCharacters');
+    expect(card('b4m-ma-067').infectedEffects?.some(e => e.kind === 'onNotDefeatedExploringPlayerGainsAmmoX10')).toBe(true);
+    expect(card('b4m-ma-029jm').infectedEffects?.[0]).toEqual({ kind: 'onNotDefeatedInsertIntoMansionAt', position: 0 });
+    expect(card('b4m-ma-046').infectedEffects?.[0]?.kind).toBe('onNotDefeatedTrashUsedWeapon');
   });
 });

@@ -422,6 +422,15 @@ export type InfectedEffect =
   | { readonly kind: "onRevealRemoveCarlaSporesShuffleIntoMansion" } // MA-082: remove every "Carla Spore" attached to a Character and shuffle them into the Mansion
 | { readonly kind: "onRevealRandomTurnOrderNextRound" } // MA-006: the next Round plays in a random seat order
 | { readonly kind: "onNotDefeatedTrashMansionTop"; readonly amount: number } // MA-050: remove the top N cards of the Mansion
+  // --- Back For More infected effects with no earlier engine analogue ---
+  | { readonly kind: "onNotDefeatedDamageToAllCharacters"; readonly amount: number } // MA-012/017/064/074/077/081: Damage every Character
+  | { readonly kind: "onNotDefeatedDamageToLowestHealth"; readonly amount: number } // MA-030JM/063: Damage the Character with the lowest Health
+  | { readonly kind: "onNotDefeatedDamagePerActionInPlayArea"; readonly amount: number } // MA-028JM: N Damage per Action in the explorer's Play Area
+  | { readonly kind: "onNotDefeatedTrashUsedWeapon" } // MA-046 Ustanak (Drill): Trash 1 Weapon in the explorer's Play Area
+  | { readonly kind: "onNotDefeatedReturnAttachedHandsToBottom" } // MA-043 Rasklapanje: put 1 attached "Rasklapanje (Hands)" on the Mansion bottom
+  | { readonly kind: "onNotDefeatedAllPlayersActionsCap"; readonly cap: number } // MA-024JM: each Player uses at most N Actions next turn
+  | { readonly kind: "onDefeatGainKeyItem" } // MA-009/061: Gain 1 "Key Item" from outside the Game
+  | { readonly kind: "onDefeatShuffleResourcePile" } // MA-010: shuffle a Resource Pile
 
 export type ItemEffect =
   | { readonly kind: "healFixed20OrTrashWithSecondFor60" }                   // Green Herb
@@ -953,6 +962,9 @@ export type CharacterAbility =
   | { readonly kind: "noTurnSkipAfterDowned"; readonly level: 1 | 2 } // FCH-003 Richard Aiken L1: do not skip the recovery turn after being fatally wounded
   | { readonly kind: "fatalWoundDamageReduction"; readonly amount: number; readonly level: 1 | 2 } // FCH-003 Richard Aiken L2: the fatally wounding attack deals `amount` less damage
   | { readonly kind: "explorePeekInventoryTopTakeWeapon"; readonly level: 1 | 2 } // FCH-007 Jill Valentine (S.T.A.R.S.) L2: when she explores, she may look at ANOTHER player's top Inventory card; a Weapon may be taken
+  // --- Fan character CC-003 Svetlana Belikova ---
+  | { readonly kind: "damageReductionForXp"; readonly amount: number; readonly level: 1 | 2 } // CC-003 Svetlana L1: remove 1 XP to reduce incoming Damage by amount (held choice)
+  | { readonly kind: "xpForPlusDamageThisTurn"; readonly amount: number; readonly level: 1 | 2 } // CC-003 Svetlana L2: remove 1 XP for +amount Damage this turn (repeatable)
   // --- Fan characters (JM-001..) ---
   | { readonly kind: "trashTopFromDiscardOnBigHit"; readonly threshold: number; readonly count: number; readonly level: 1 | 2 } // JM-001 Jake Muller L1: when he takes more than `threshold` Damage, Trash the top `count` cards of his Discard Pile
   | { readonly kind: "plusDecorationOnDefeatHighHp"; readonly threshold: number; readonly amount: number; readonly level: 1 | 2 } // JM-001 Jake Muller L2: +amount Decorations for each Infected with more than `threshold` Health he defeats
@@ -1429,6 +1441,11 @@ export interface PlayerState {
   /** True while a pre-reveal explore park (PR-004 / PR-007) is open or being
    *  applied, so the parked explore cannot re-offer. */
   readonly exploreChoicePending?: boolean;
+  /** CE-008 Low on Ammo: the seat's answer for the current Explore. `undefined`
+   *  means "not answered yet" (the park is raised when a Pistol is used);
+   *  'paid' pays the printed Ammo and keeps the Pistols, 'free' pays 0 Ammo but
+   *  Trashes the used Pistols at end of turn. Cleared when the Explore resolves. */
+  readonly lowOnAmmoChoice?: 'free' | 'paid';
   /** cu-004 Ashley Graham L1: true while her pre-reveal park is open or being
    *  applied, so one Explore cannot re-offer (a later Explore can). */
   readonly ashleyExplorePending?: boolean;
@@ -2142,11 +2159,13 @@ export interface GameState {
   };
   /** Pre-reveal explore parks shared by PR-004 Jim Chapman L1 (coin flip) and
    *  PR-007 Alyssa Ashcroft L1 (pay Ammo for +damage): both change THAT combat,
-   *  so the explore must be decided before it resolves. */
+   *  so the explore must be decided before it resolves. CE-008 Low on Ammo also
+   *  parks (free Pistols vs paying) because the answer changes the Ammo spent
+   *  and the end-of-turn Trash list. */
   readonly exploreChoiceAsk?: {
     readonly seat: number;
     readonly action: Action;
-    readonly kind: 'jimCoinFlip' | 'alyssaPayAmmo';
+    readonly kind: 'jimCoinFlip' | 'alyssaPayAmmo' | 'lowOnAmmo';
   };
   /** cu-004 Ashley Graham L1: an Explore PARKED while her "receive 10 Damage
    *  to bottom the revealed Infected" window is open. The answer handler

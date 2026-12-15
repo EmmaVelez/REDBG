@@ -1,7 +1,7 @@
 import type { CardDef, GameState, PlayerState, Prompt } from '../types';
 import { gainCard } from './gainCard';
 import { sendToBottom, shuffleBack } from './mansion';
-import { characterAbilities, seatAbilities, applyHpLoss, applyRicardoDamage, effectiveWeaponTags, queueHunkReductionPrompt } from './abilities';
+import { characterAbilities, seatAbilities, applyHpLoss, applyRicardoDamage, effectiveWeaponTags, queueHunkReductionPrompt, queueXpDamageReductionPrompt } from './abilities';
 import { flipDown } from './characters';
 import { makeRng, nextInt, shuffle } from '../util/rng';
 import { isTurnEligible, nextAliveSeat } from './turn';
@@ -38,6 +38,10 @@ export interface MercenariesResult {
   /** MA-078: this Infected was shuffled back into the Mansion by the effect,
    *  so the caller must not send it to the bottom again. */
   readonly infectedShuffledBack?: boolean;
+  /** Damage a not-defeated effect dealt to the EXPLORING Character. The caller
+   *  folds this into its rebuilt seat: the multi-Explore path rebuilds that seat
+   *  from the combat outcome, so writing it to the effect state would be lost. */
+  readonly explorerSelfDamage?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -135,6 +139,13 @@ export function dealDamageToCharacter(state: GameState, seat: number, amount: nu
     // pays the Ammo x10. Main-oriented (this helper has always hit `hp`).
     return queueHunkReductionPrompt(state, seat, amount, hunkReduce, false);
   }
+  // CC-003 Svetlana L1: same held choice, paid with 1 XP instead of Ammo.
+  const xpReduce = player.downed || player.dead
+    ? 0
+    : abilities.reduce((sum, a) => (a.kind === 'damageReductionForXp' ? sum + a.amount : sum), 0);
+  if (xpReduce > 0 && (player.xp ?? 0) >= 1) {
+    return queueXpDamageReductionPrompt(state, seat, amount, xpReduce, false);
+  }
   const ric = applyRicardoDamage(state, seat, player.hp, amount);
   state = ric.state;
   const newHp = ric.hp;
@@ -188,6 +199,13 @@ export function dealRevealAoeDamage(state: GameState, seat: number, amount: numb
     : abilities.reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
   if (hunkReduce > 0) {
     return queueHunkReductionPrompt(state, seat, amount, hunkReduce, false);
+  }
+  // CC-003 Svetlana L1: same held choice, paid with 1 XP.
+  const xpReduce = player.downed || player.dead
+    ? 0
+    : abilities.reduce((sum, a) => (a.kind === 'damageReductionForXp' ? sum + a.amount : sum), 0);
+  if (xpReduce > 0 && (player.xp ?? 0) >= 1) {
+    return queueXpDamageReductionPrompt(state, seat, amount, xpReduce, false);
   }
   const ric = applyRicardoDamage(state, seat, player.hp, amount);
   state = ric.state;
@@ -730,9 +748,97 @@ export function applyMercenariesNotDefeatedEffects(state: GameState, ctx: Mercen
   let prompts: Prompt[] = [];
   let mansionDeck = s.mansionDeck;
   let infectedShuffledBack = false;
+  let explorerSelfDamage = 0;
 
   for (const e of def.infectedEffects ?? []) {
     switch (e.kind) {
+      case 'onNotDefeatedDamageToAllCharacters': {
+        // MA-012/017/064/074/077/081: "it deals N Damage to each Character".
+        // The exploring seat is reported separately so the multi-Explore rebuild
+        // does not drop it.
+        for (const x of s.seats) {
+          if (x.dead) continue;
+          if (x.seat === ctx.seat) explorerSelfDamage += e.amount;
+          else s = dealDamageToCharacter(s, x.seat, e.amount);
+        }
+        break;
+      }
+      case 'onNotDefeatedDamageToLowestHealth': {
+        // MA-030JM/063: "it deals N Damage to the Character with the lowest
+        // Health." Ties resolve to the first seat in turn order.
+        const alive = s.seats.filter(x => !x.dead);
+        if (alive.length === 0) break;
+        const minHp = Math.min(...alive.map(x => x.hp));
+        const target = alive.find(x => x.hp === minHp);
+        if (target === undefined) break;
+        if (target.seat === ctx.seat) explorerSelfDamage += e.amount;
+        else s = dealDamageToCharacter(s, target.seat, e.amount);
+        break;
+      }
+      case 'onNotDefeatedDamagePerActionInPlayArea': {
+        // MA-028JM: "the Exploring Character takes N Damage for each Action in
+        // your Play Area." Counted before the battle's own mutations.
+        const player = s.seats[ctx.seat];
+        if (player === undefined) break;
+        const actions = player.playArea.filter(id =>
+          s.cardDefs[s.cards[id]?.cardId ?? '']?.type === 'action').length;
+        if (actions <= 0) break;
+        explorerSelfDamage += e.amount * actions;
+        break;
+      }
+      case 'onNotDefeatedTrashUsedWeapon': {
+        // MA-046 Ustanak (Drill): "Trash 1 Weapon in the Exploring Character's
+        // Play Area." Reuses the MA-090 weapon-choice resolver.
+        const candidates = ctx.weapons.filter(id => {
+          const inst = s.cards[id];
+          const d = inst === undefined ? undefined : s.cardDefs[inst.cardId];
+          return d?.type === 'weapon';
+        });
+        if (candidates.length === 0) break;
+        prompts = [...prompts, {
+          id: `b4m-ma046-${ctx.seat}-v${s.version}`,
+          seat: ctx.seat,
+          text: 'Ustanak (Drill) was not Defeated: Trash 1 Weapon the Exploring Character is using.',
+          options: [...candidates, 'Decline'],
+          payload: { kind: 'ma090ChooseWeapon' },
+        }];
+        break;
+      }
+      case 'onNotDefeatedReturnAttachedHandsToBottom': {
+        // MA-043 Rasklapanje: put 1 attached "Rasklapanje (Hands)" on the
+        // bottom of the Mansion. Leaving the Combo Pile drops its Decorations.
+        const player = s.seats[ctx.seat];
+        if (player === undefined) break;
+        const handsId = player.attached.find(id =>
+          s.cardDefs[s.cards[id]?.cardId ?? '']?.name === 'Rasklapanje (Hands)');
+        if (handsId === undefined) break;
+        const bottomed = sendToBottom({ deck: mansionDeck }, handsId);
+        mansionDeck = bottomed.deck;
+        const prevAttached = player.attached;
+        const newAttached = prevAttached.filter(id => id !== handsId);
+        const delta = decorationDelta(s, prevAttached, newAttached);
+        s = {
+          ...s,
+          seats: s.seats.map(x => (x.seat === ctx.seat
+            ? { ...x, attached: newAttached, decorations: x.decorations + delta }
+            : x)),
+        };
+        break;
+      }
+      case 'onNotDefeatedAllPlayersActionsCap': {
+        // MA-024JM Glava-Dim: "each Player cannot use more than N Action during
+        // their next turn." `actionsCapNextTurn` is consumed at turn start.
+        s = {
+          ...s,
+          seats: s.seats.map(x => (x.dead ? x : {
+            ...x,
+            actionsCapNextTurn: x.actionsCapNextTurn !== undefined
+              ? Math.min(x.actionsCapNextTurn, e.cap)
+              : e.cap,
+          })),
+        };
+        break;
+      }
       case 'onNotDefeatedReduceAllMaxHpIfPilesBelow': {
         const piles = nonEmptyPileIds(s).length;
         if (piles >= e.pileThreshold) break;
@@ -890,7 +996,7 @@ export function applyMercenariesNotDefeatedEffects(state: GameState, ctx: Mercen
     }
   }
 
-  return { state: { ...s, mansionDeck }, prompts, infectedShuffledBack };
+  return { state: { ...s, mansionDeck }, prompts, infectedShuffledBack, explorerSelfDamage };
 }
 
 // ---------------------------------------------------------------------------

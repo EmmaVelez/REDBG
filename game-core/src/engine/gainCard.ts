@@ -204,10 +204,14 @@ if (dest === 'discard'
 
 // CAC-005 Combat Medic: the FIRST gain of the turn offers a 10 Health heal.
   // The card must be in the player's PLAY AREA (i.e. played this turn).
+  const isCombatMedic = (id: string): boolean => {
+    const cardId = s.cardDefs[s.cards[id]?.cardId ?? '']?.id;
+    return cardId === 'cac-005' || cardId === 'b4m-ac-005';
+  };
   if ((newPlayer.gainedThisTurn ?? []).length === 1
     && newPlayer.cac005HealUsedThisTurn !== true
-    && newPlayer.playArea.some(id => s.cardDefs[s.cards[id]?.cardId ?? '']?.id === 'cac-005')) {
-    const medic = newPlayer.playArea.find(id => s.cardDefs[s.cards[id]?.cardId ?? '']?.id === 'cac-005');
+    && newPlayer.playArea.some(isCombatMedic)) {
+    const medic = newPlayer.playArea.find(isCombatMedic);
     const amount = (s.cardDefs[s.cards[medic ?? '']?.cardId ?? '']?.actionEffects ?? [])
       .find(e => e.kind === 'healOnFirstGainThisTurn') as { amount: number } | undefined;
     if (medic !== undefined && amount !== undefined) {

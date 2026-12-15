@@ -11,6 +11,19 @@ import { grantedExploresFor } from './explore';
 import { canAttack, canMulligan, canReload } from './speedMiniGame';
 import { isSpeedAction } from './speedIntegration';
 
+/** CE-008 Low on Ammo: is the free-Pistol attachment active? (Same check as
+ *  `hasFreePistolTrashAtEnd`, inlined to avoid a game.ts import cycle.) */
+function lowOnAmmoActive(state: GameState): boolean {
+  for (const attId of state.mansionAttachments ?? []) {
+    const inst = state.cards[attId];
+    if (inst === undefined) continue;
+    if (state.cardDefs[inst.cardId]?.attachmentEffects?.some(e => e.kind === 'freePistolTrashAtEnd')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Speed Mini-Game validation: only Speed actions are legal, and only when the
  *  mini-game reducer accepts them (either seat may act at any time — R2). */
 function validateSpeedAction(state: GameState, action: Action): ValidationResult {
@@ -231,7 +244,14 @@ function validateExploreStyleWeaponSet(
   if (allocationError !== null) {
     return { ok: false, reason: allocationError };
   }
-  const requiredAmmo = requiredAmmoForExplore(state, selection.seat, selection.weapons, leaderAbils, selection.ammoByWeapon);
+  const requiredAmmo = requiredAmmoForExplore(
+    state,
+    selection.seat,
+    selection.weapons,
+    leaderAbils,
+    selection.ammoByWeapon,
+    lowOnAmmoActive(state) && state.seats[selection.seat]?.lowOnAmmoChoice !== 'paid',
+  );
   if (player.turnAmmo < requiredAmmo) {
     return { ok: false, reason: 'insufficient ammo' };
   }
@@ -652,7 +672,14 @@ export function validateAction(state: GameState, action: Action): ValidationResu
             // Ability-aware ammo cost (Leon L1 pistols -10, Sheva L2 rifles -20,
             // Skill discounts, Claire/Jill Mercenaries modifiers). X-ammo weapons
             // cost exactly what was allocated.
-            const requiredAmmo = requiredAmmoForExplore(state, action.seat, action.weapons, leaderAbils, action.ammoByWeapon);
+            const requiredAmmo = requiredAmmoForExplore(
+              state,
+              action.seat,
+              action.weapons,
+              leaderAbils,
+              action.ammoByWeapon,
+              lowOnAmmoActive(state) && state.seats[action.seat]?.lowOnAmmoChoice !== 'paid',
+            );
             if (player.turnAmmo < requiredAmmo) {
               return { ok: false, reason: 'explore: insufficient ammo' };
             }
@@ -913,6 +940,15 @@ export function validateAction(state: GameState, action: Action): ValidationResu
       }
 
       switch (ability.kind) {
+        case 'xpForPlusDamageThisTurn': {
+          // CC-003 Svetlana L2: costs 1 XP; repeatable while XP remains (the
+          // card prints no once-per-turn limit). Not part of the once-per-turn
+          // log-scan group below.
+          if ((player.xp ?? 0) < 1) {
+            return { ok: false, reason: 'useCharacterAbility: no XP to remove' };
+          }
+          return { ok: true };
+        }
         case 'plusDamageThisTurn':
         case 'herbTrashForActionOrExplore':
         case 'attachCardFaceDownToCharacter':
