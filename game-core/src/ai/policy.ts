@@ -5,6 +5,7 @@ import { evaluateState, MAX_INFECTION_LEVEL_AI, MAX_INFECTION_PENALTY, HIGH_INFE
 import { applyAction } from '../engine/actions';
 import { checkWin } from '../engine/game';
 import { mustExploreNow } from '../engine/abilities';
+import { VERSUS_WIN_DECORATIONS } from '../engine/versus';
 
 /**
  * Flat score bonus applied to explore candidates (all difficulties).
@@ -20,6 +21,102 @@ import { mustExploreNow } from '../engine/abilities';
  * progress when healthy.
  */
 export const EXPLORE_BIAS = 80;
+
+// ---------------------------------------------------------------------------
+// Versus kill-ownership — "don't feed the next bot a KO".
+//
+// The 1-ply scorer prices every attack as if THIS seat collects the Defeat
+// (downed opponent +150 in the evaluator, plus the attacker's own +1
+// Decoration at +50). In Versus the Defeat IS the entire win condition (first
+// to 3 Decorations, one per Defeat), so a non-lethal attack that leaves the
+// target finishable by a seat acting between us and the target's next turn is
+// not progress at all — it hands a rival a kill we will never collect. The
+// observed failure was every bot piling the same victim in seat order, so the
+// last bot before the victim's turn collected the Decoration every round and
+// ran away with the game. Two adjustments, applied per attack candidate:
+//
+// 1. KILL_FEED_PENALTY — an attack that leaves the defender alive and within
+//    the one-attack reach of an alive, standing seat between us and the
+//    defender's next turn is worth the kill value in NEGATIVE terms. The bot
+//    only commits damage it is positioned to collect (a kill it lands itself,
+//    or a target no rival can finish before the defender recovers).
+// 2. LEADER_DOWN_BONUS — a lethal attack on a defender who is one kill from
+//    victory (VERSUS_WIN_DECORATIONS - 1) stops the win-leader, so bots
+//    converge on the player about to win instead of bunny-hunting the
+//    weakest target.
+// ---------------------------------------------------------------------------
+export const KILL_FEED_PENALTY = 250;
+export const LEADER_DOWN_BONUS = 120;
+
+/**
+ * Estimated damage a seat could throw at a Character THIS turn: the two
+ * biggest Weapon damages across Hand, Play Area and Partner attachments. Two
+ * Weapons is the practical attack ceiling (combos cap the Explore pool) and
+ * ability bonuses / Ammo limits are ignored, so the estimate runs ahead of
+ * reality — an anti-feed guard built on it may over-protect, never
+ * under-protect.
+ */
+function estimatedAttackDamage(state: GameState, seat: number): number {
+  const player = state.seats[seat];
+  if (player === undefined) return 0;
+  const zones: ReadonlyArray<readonly string[]> = [
+    player.hand,
+    player.playArea,
+    player.partnerAttached ?? [],
+  ];
+  const damages: number[] = [];
+  for (const zone of zones) {
+    for (const id of zone) {
+      const inst = state.cards[id];
+      const def = inst === undefined ? undefined : state.cardDefs[inst.cardId];
+      if (def?.type !== 'weapon' || def.damage === undefined) continue;
+      damages.push(def.damage);
+    }
+  }
+  damages.sort((a, b) => b - a);
+  return (damages[0] ?? 0) + (damages[1] ?? 0);
+}
+
+/**
+ * Versus-only score adjustment for a candidate ATTACK action (0 in every other
+ * mode). `state` is the PRE-action state, `next` the simulated post-action
+ * state — see the kill-ownership header above.
+ */
+export function versusAttackAdjustment(state: GameState, action: Action, next: GameState): number {
+  if (state.versusMode !== true) return 0;
+  if (action.type !== 'attack') return 0;
+  const defender = next.seats[action.targetSeat];
+  if (defender === undefined) return 0;
+
+  // We landed the Defeat: the equipment already pays it out (downed +150 +
+  // our own Decoration +50). Win-leader focus: a defender ONE kill from
+  // victory is the single most valuable target on the board.
+  if (defender.downed || defender.dead) {
+    const before = state.seats[action.targetSeat];
+    if (before !== undefined && (before.decorations ?? 0) >= VERSUS_WIN_DECORATIONS - 1) {
+      return LEADER_DOWN_BONUS;
+    }
+    return 0;
+  }
+
+  // Non-lethal: the kill on the defender belongs to whoever can finish them
+  // before they act again. Seats between us and the defender's turn (cyclic
+  // seat order) each get a swing first — if any of them can currently land
+  // enough damage, we are feeding them, not fighting.
+  const remainingAfter = defender.hp;
+  if (remainingAfter <= 0) return 0;
+  const n = state.seats.length;
+  for (let i = 1; i < n; i++) {
+    const rivalSeat = (action.seat + i) % n;
+    if (rivalSeat === action.targetSeat) return 0; // defender acts next: no rival swing before it
+    const rival = state.seats[rivalSeat];
+    if (rival === undefined || rival.dead || rival.downed) continue;
+    if (estimatedAttackDamage(state, rivalSeat) >= remainingAfter) {
+      return -KILL_FEED_PENALTY;
+    }
+  }
+  return 0;
+}
 
 /**
  * True when applying the action changed nothing meaningful (only version/log
@@ -321,6 +418,11 @@ export function chooseGreedyAction(state: GameState, seat: number, options?: Enu
           }
         }
 
+        // Versus kill-ownership: an attack that hands a rival the Defeat is
+        // worth the value of that kill in NEGATIVE terms — see
+        // versusAttackAdjustment.
+        finalScore += versusAttackAdjustment(state, action, next);
+
         // The seat's best explore, kept aside as the stall-breaking move.
         if (isExplore && (progressExplore === undefined || finalScore > progressExplore.score)) {
           progressExplore = { action, score: finalScore };
@@ -532,7 +634,12 @@ export function choosePlayoutAction(state: GameState, seat: number, options?: En
       seat,
       { clampDiscardToHeld: action.type === 'buy' ? false : true },
     );
-    const score = action.type === 'explore' && action.weapons.length > 0 ? raw + EXPLORE_BIAS : raw;
+    const score = action.type === 'explore' && action.weapons.length > 0
+      ? raw + EXPLORE_BIAS
+      // Versus kill-ownership: an attack that hands a rival the Defeat is
+      // worth the value of that kill in NEGATIVE terms — see
+      // versusAttackAdjustment.
+      : raw + versusAttackAdjustment(state, action, next);
 
     const kind = candidateKind(action);
     const prev = byKind.get(kind);
