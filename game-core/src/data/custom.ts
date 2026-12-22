@@ -2933,6 +2933,31 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     dependencies: ['we-008'],
     itemEffects: [{ kind: 'storageBox' }],
   },
+  // ── Custom item: CIT-002 Lockpick (fan design) ────────────────────────
+  // Manny's card print: ITEM, cost 40, "trash on use", "+1 explore".
+  // Ruling (Manny): the printed "trash on use" is OVERRIDDEN — after use
+  // the card returns to its Resource Area pile instead of being trashed.
+  // The printed footer code is ignored: this is the next CIT item after
+  // CIT-001 Storage Box.
+  // No new ItemEffect kind is needed: `bonuses: { explores: 1 }` is applied
+  // by withBonusesAndDraws when the item is played, and playItem returns
+  // any played item that has a home pile to the BOTTOM of that pile.
+  // `pilesForScenario` gives this costed, non-mansion custom its own
+  // `custom-CIT-002` pile, so the return-to-pile path is automatic.
+  // It is NOT a mansion card.
+  // Art: CARD-ART/CIT-002.png is the full-card scan (Manny's DeviantArt
+  // download), normalized like CW-037: 320 px wide, 256-colour indexed
+  // palette, optimized PNG.
+  {
+    id: 'CIT-002',
+    name: 'Lockpick',
+    type: 'item',
+    set: 'custom',
+    text: '+1 Explore. Return this card to the Resource Area.',
+    copies: 5,
+    cost: 40,
+    bonuses: { explores: 1 },
+  },
 ];
 
 /**
