@@ -10659,26 +10659,51 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             ? sloughArmorEffect.amount
             : 0;
           const sloughQueued = sloughReduction > 0 && !target.dead && !target.downed;
-          // While the choice is open the FULL pre-Slough hit is used, so the
-          // auto-applied Kevlar Jacket still composes correctly underneath it.
+          // While the Slough choice is open the FULL pre-Slough hit is used.
           const sloughBase = sloughQueued ? damage : Math.max(damage - sloughReduction, 0);
-          // MA-054o Kevlar Jacket: the target's jacket absorbs this damage.
-          const kevlar = applyDamageWithKevlar(state, targetSeat, sloughBase);
-          state = kevlar.state;
-          const ricTarget = applyRicardoDamage(state, targetSeat, target.hp, kevlar.damage);
-          state = ricTarget.state;
-          let newTarget: PlayerState = {
-            ...target,
-            // Keep the post-kevlar `attached`: the jacket left play.
-            attached: (state.seats[targetSeat] as PlayerState).attached,
-            hp: ricTarget.hp,
-            infectionCards: targetInfectionCards,
-            ...targetFlags,
-          };
-          if (sloughQueued) {
-            // Hold at pre-attack Health; the resolver settles the loss.
-            newTarget = { ...newTarget, hp: target.hp };
-            state = queueSloughArmorPrompt(state, targetSeat, kevlar.damage, sloughReduction, sloughArmorId as string, seat);
+
+          // MA-054o KEVLAR JACKET: a CHOICE, not an auto-take. The target's
+          // jacket is offered the whole hit as the shared hold-and-settle
+          // window (the same shape as the Explore reducers); until it is
+          // answered, the target is held at pre-attack Health and the jacket
+          // stays attached. The jacket is offered FIRST and takes priority —
+          // the Slough Armor / HUNK / AC-012 / AC-008 windows all act on the
+          // Damage this hit would deal, so they yield while the jacket is held.
+          // The attacker rides along as killerSeat so a declined lethal hit
+          // still scores the Versus Decoration (or the trophy transfer).
+          const kevlarId = (!target.dead && !target.downed) ? attachedKevlarId(state, targetSeat) : undefined;
+          const kevlarHeld = kevlarId !== undefined && sloughBase > 0;
+          let ricTarget: { state: GameState; hp: number };
+          let newTarget: PlayerState;
+          if (kevlarHeld) {
+            state = queueKevlarJacketPrompt(state, targetSeat, sloughBase, kevlarId as string, false, seat);
+            newTarget = {
+              ...target,
+              // The jacket left play only when the player accepts it.
+              attached: target.attached,
+              hp: target.hp,
+              infectionCards: targetInfectionCards,
+              ...targetFlags,
+            };
+            ricTarget = { state, hp: target.hp };
+          } else {
+            const kevlar = applyDamageWithKevlar(state, targetSeat, sloughBase);
+            state = kevlar.state;
+            ricTarget = applyRicardoDamage(state, targetSeat, target.hp, kevlar.damage);
+            state = ricTarget.state;
+            newTarget = {
+              ...target,
+              // Keep the post-kevlar `attached`: the jacket left play.
+              attached: (state.seats[targetSeat] as PlayerState).attached,
+              hp: ricTarget.hp,
+              infectionCards: targetInfectionCards,
+              ...targetFlags,
+            };
+            if (sloughQueued) {
+              // Hold at pre-attack Health; the resolver settles the loss.
+              newTarget = { ...newTarget, hp: target.hp };
+              state = queueSloughArmorPrompt(state, targetSeat, sloughBase, sloughReduction, sloughArmorId as string, seat);
+            }
           }
           // CH-045 HUNK L1: "When Hunk would take any Damage, you can lower that
           // Damage by 20. In that case, Gain 1 'Ammo x10'." The target's own
@@ -10687,9 +10712,9 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const hunkTargetReduce = target.downed || target.dead
             ? 0
             : characterAbilities(state, targetSeat).reduce((sum, a) => (a.kind === 'damageReductionForAmmo' ? sum + a.amount : sum), 0);
-          if (hunkTargetReduce > 0 && kevlar.damage > 0) {
+          if (!kevlarHeld && hunkTargetReduce > 0 && sloughBase > 0) {
             newTarget = { ...newTarget, hp: target.hp };
-            state = queueHunkReductionPrompt(state, targetSeat, kevlar.damage, hunkTargetReduce, false, seat);
+            state = queueHunkReductionPrompt(state, targetSeat, sloughBase, hunkTargetReduce, false, seat);
           }
 
           // AC-012 Struggle for Survival: "You can Discard this card from your
@@ -10699,21 +10724,21 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const ac012Seat = (attackWeaponCost !== undefined && attackWeaponCost <= 40)
             ? state.seats.find(o => o.seat !== seat && !o.dead && !o.downed && heldAc012Id(state, o.seat) !== undefined)?.seat
             : undefined;
-          if (ac012Seat !== undefined && kevlar.damage > 0) {
+          if (!kevlarHeld && ac012Seat !== undefined && sloughBase > 0) {
             // Hold at pre-attack Health; the resolver zeroes the hit or applies it.
             newTarget = { ...newTarget, hp: target.hp };
-            state = queueAc012Prompt(state, ac012Seat, kevlar.damage, heldAc012Id(state, ac012Seat) as string, targetSeat, seat);
+            state = queueAc012Prompt(state, ac012Seat, sloughBase, heldAc012Id(state, ac012Seat) as string, targetSeat, seat);
           }
           // AC-008 Back to Back: the Versus sibling of Struggle for Survival,
           // lowering 1 opposing Weapon's Damage by 20. Only one reaction window
           // is offered per attack, so it yields to a queued AC-012/Slough Armor.
-          if (state.versusMode === true && ac012Seat === undefined && !sloughQueued
-            && attackWeaponCost !== undefined && kevlar.damage > 0) {
+          if (state.versusMode === true && !kevlarHeld && ac012Seat === undefined && !sloughQueued
+            && attackWeaponCost !== undefined && sloughBase > 0) {
             const ac008Seat = state.seats.find(o =>
               o.seat !== seat && !o.dead && !o.downed && heldAc008Id(state, o.seat) !== undefined)?.seat;
             if (ac008Seat !== undefined) {
               newTarget = { ...newTarget, hp: target.hp };
-              state = queueAc008Prompt(state, ac008Seat, kevlar.damage, 20, heldAc008Id(state, ac008Seat) as string, targetSeat, seat);
+              state = queueAc008Prompt(state, ac008Seat, sloughBase, 20, heldAc008Id(state, ac008Seat) as string, targetSeat, seat);
             }
           }
           let finalPlayer: PlayerState = {
@@ -17515,21 +17540,26 @@ function applyActionInternal(state: GameState, action: Action): GameState {
 
       if (kind === 'kevlarJacket' && chosenId !== undefined) {
         // MA-054o Kevlar Jacket: accepting moves it to the bottom of the Mansion
-        // and prevents the whole hit; declining applies the full loss.
+        // and prevents the whole hit; declining applies the full loss. The
+        // optional `killerSeat` (Versus attack site) rides along so a declined
+        // lethal hit settles the Versus defeat / trophies exactly like the
+        // other attack windows do.
         const decline = chosenId === 'Decline';
         const loss = Number(prompt.payload?.loss ?? '0');
         const jacketId = String(prompt.payload?.instanceId ?? '');
         const partnerLead = prompt.payload?.leader === 'partner';
+        const killerRaw = prompt.payload?.killerSeat;
+        const killerSeat = killerRaw === undefined ? undefined : Number(killerRaw);
         const cleared = { ...state, ...nextBase, prompts: newPrompts };
         if ((cleared.seats[seat] as PlayerState | undefined) === undefined || loss <= 0) return cleared;
-        if (decline || jacketId === '') return settleHeldDamageLoss(cleared, seat, loss, partnerLead);
+        if (decline || jacketId === '') return settleHeldDamageLoss(cleared, seat, loss, partnerLead, killerSeat);
         const s: GameState = {
           ...cleared,
           seats: cleared.seats.map(x => (x.seat === seat ? { ...x, attached: x.attached.filter(id => id !== jacketId) } : x)),
           // Move to the BOTTOM: drop any stray copy first, then append.
           mansionDeck: [...cleared.mansionDeck.filter(id => id !== jacketId), jacketId],
         };
-        return settleHeldDamageLoss(s, seat, 0, partnerLead);
+        return settleHeldDamageLoss(s, seat, 0, partnerLead, killerSeat);
       }
 
       if (kind === 'chrisL1DamageReduction' && chosenId !== undefined) {

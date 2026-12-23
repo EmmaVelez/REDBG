@@ -1651,7 +1651,9 @@ export function queueSloughArmorPrompt(
  *
  * A CHOICE that fully prevents the hit (rather than lowering it), and consumes
  * the jacket. Same hold-and-settle shape; `instanceId` rides along so the
- * resolver can move the jacket.
+ * resolver can move the jacket. `killerSeat` rides along for the Versus attack
+ * site, so the resolver can perform the Versus defeat / trophy transfer on a
+ * declined lethal hit (the same way the Slough Armor / HUNK / AC windows do).
  */
 export function queueKevlarJacketPrompt(
   state: GameState,
@@ -1659,6 +1661,7 @@ export function queueKevlarJacketPrompt(
   loss: number,
   jacketId: string,
   partnerLead: boolean,
+  killerSeat?: number,
 ): GameState {
   return {
     ...state,
@@ -1667,7 +1670,14 @@ export function queueKevlarJacketPrompt(
       seat,
       text: `Move the Kevlar Jacket to the bottom of the Mansion to prevent ${loss} damage?`,
       options: ['Prevent the damage', 'Decline'],
-      payload: { kind: 'kevlarJacket', loss: String(loss), amount: String(loss), instanceId: jacketId, leader: partnerLead ? 'partner' : 'main' },
+      payload: {
+        kind: 'kevlarJacket',
+        loss: String(loss),
+        amount: String(loss),
+        instanceId: jacketId,
+        leader: partnerLead ? 'partner' : 'main',
+        ...(killerSeat !== undefined ? { killerSeat: String(killerSeat) } : {}),
+      },
     }],
   };
 }

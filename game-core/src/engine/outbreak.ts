@@ -164,13 +164,12 @@ export function kevlarJacketPreventsDamage(state: GameState, seat: number): bool
  * The jacket is a one-shot: when the wearer would take damage, the jacket is
  * moved to the bottom of the Mansion and the damage is prevented.
  *
- * NOTE: this is the AUTO-take helper. Explore battle damage and the non-battle
- * sites (traps, Event self-damage, on-Reveal pings) route the jacket through
- * the hold-and-settle prompt (`queueKevlarJacketPrompt` + `settleHeldDamageLoss`)
- * so the player chooses. The one remaining caller is the Versus/Infected-
- * character attack path, where the target's Health is already held at its
- * pre-attack value for the Slough Armor choice (composing a second hold there
- * would need a shared damage window).
+ * NOTE: this is the AUTO-take helper, used by the Outbreak reveal effects
+ * (MA-045 Wasp, MA-025 NYX). Every other site — Explore battle damage, the
+ * non-battle pings (traps, Event self-damage, Countdown Events) and the
+ * Versus / Infected-character attack path — routes the jacket through the
+ * hold-and-settle prompt (`queueKevlarJacketPrompt` + `settleHeldDamageLoss`)
+ * so the player chooses, and can decline.
  */
 export function applyDamageWithKevlar(
   state: GameState,

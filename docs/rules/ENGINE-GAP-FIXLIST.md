@@ -84,6 +84,17 @@ Damage aimed at the **exploring** Character is returned as
 Explore paths (the multi-Explore rebuild would otherwise drop it). Tests:
 `b4mInfected.test.ts` (`on-not-defeated board effects`).
 
+
+### 1.8 Kevlar at the Versus / Infected-character attack site — ✅
+
+The Versus/Infected attack path no longer auto-consumes the target's Kevlar
+Jacket: the hit is held behind the same hold-and-settle window the Explore
+reducers use (`queueKevlarJacketPrompt` + `settleHeldDamageLoss`, shared with
+the non-battle sites). Kevlar is offered first and takes priority — the Slough
+Armor / HUNK / AC-012 / AC-008 windows act on the Damage the jacket would
+prevent, so they yield while the jacket is held. The killer seat rides along so
+a declined lethal hit still scores the Versus Decoration / trophy transfer.
+
 ## 2. Deliberate approximations
 
 - **HUNK (CH-045)** — poison counters deal their Damage immediately (EX-009) and
@@ -101,12 +112,6 @@ Explore paths (the multi-Explore rebuild would otherwise drop it). Tests:
   non-battle Kevlar sites as well as the battle path.
 
 ## 3. Still open
-
-### 3.1 Kevlar at the Versus / Infected-character attack site — ⬜
-
-`actions.ts` (~line 10474) still auto-consumes Kevlar on the Versus attack path
-where a Slough Armor hold is active. It needs the same shared damage window used
-by the Explore reducers before it can be converted safely.
 
 ### 3.2 Back For More infected clauses not yet structured — ⬜
 
