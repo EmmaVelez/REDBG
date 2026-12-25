@@ -3,10 +3,13 @@ import type { Action, GameState } from '@re/game-core';
 import { setup, sanitize, PREMIER_CARDS, FIRST_TIMER_PILES } from '@re/game-core';
 import {
   buildFloorMap,
+  floorLabel,
+  floorStyle,
   mapExploreVisits,
   mapSeatColor,
   MAP_SEAT_COLORS,
   occupantInControl,
+  roomDisplayLabel,
   roomLabel,
   roomOutlinePoints,
   seatsInRoom,
@@ -276,9 +279,11 @@ describe('buildFloorMap — determinism and procedural geometry', () => {
         expect(Number.isInteger(room.h)).toBe(true);
       }
 
-      // No two rooms overlap (sharing a wall is fine).
+      // No two rooms on the SAME floor overlap (sharing a wall is fine).
+      // Rooms on different floors live in stacked layers and may overlap.
       for (let i = 0; i < map.rooms.length; i++) {
         for (let j = i + 1; j < map.rooms.length; j++) {
+          if (map.rooms[i]!.floor !== map.rooms[j]!.floor) continue;
           expect(rectOverlap(map.rooms[i]!, map.rooms[j]!)).toBe(false);
         }
       }
@@ -379,7 +384,7 @@ describe('buildFloorMap — determinism and procedural geometry', () => {
 
   it('draws notched rooms as an L-shaped outline with the cut corner removed', () => {
     const base: MapRoom = {
-      id: 1, x: 0, y: 0, w: 6, h: 5, kind: 'room', partitions: [], parentId: 0, depth: 1,
+      id: 1, x: 0, y: 0, w: 6, h: 5, kind: 'room', partitions: [], floor: 0, parentId: 0, depth: 1,
     };
     expect(roomOutlinePoints(base)).toEqual([[0, 0], [6, 0], [6, 5], [0, 5]]);
     const ne = roomOutlinePoints({ ...base, notch: { corner: 'ne', w: 2, h: 2 } });
@@ -436,5 +441,227 @@ describe('occupantInControl — the player whose colour an occupied room takes',
   it('ignores Decorations of players standing in other rooms', () => {
     // Seat 2 has 100 Decorations but is in room 0, not room 2.
     expect(occupantInControl(map, [1, 5, 100, 2], 2)).toBe(1);
+  });
+});
+
+/** Two-explore run: the first room, then a second Explore from it next turn. */
+function twoStepMap(seed: number): FloorMap {
+  return buildFloorMap(stateWith(seed, [
+    { type: 'explore', seat: 0 },
+    { type: 'endTurn', seat: 0 },
+    { type: 'explore', seat: 0 },
+  ], 2));
+}
+
+describe('multi-floor map — exploring from a room with steps', () => {
+  it('puts everybody on floor 0 (ground floor); a single-floor map lists floors [0]', () => {
+    const map = buildFloorMap(baseState(1, 3));
+    expect(map.rooms).toHaveLength(1);
+    expect(map.rooms[0]?.floor).toBe(0);
+    expect(map.floors).toEqual([0]);
+    // A few same-floor Explores keep everything on floor 0.
+    const flat = buildFloorMap(stateWith(1, [{ type: 'explore', seat: 0 }, { type: 'endTurn', seat: 0 }, { type: 'explore', seat: 0 }], 2));
+    if (flat.rooms[1]?.kind !== 'stairs') {
+      expect(flat.floors).toEqual([0]);
+      expect(flat.rooms.every(r => r.floor === 0)).toBe(true);
+    }
+  });
+
+  it('exploring from a non-stairs room stays on the same floor', () => {
+    let seed = -1;
+    for (let s = 1; s < 500; s++) {
+      const first = buildFloorMap(stateWith(s, [{ type: 'explore', seat: 0 }], 2));
+      if (first.rooms[1]?.kind !== 'stairs') { seed = s; break; }
+    }
+    expect(seed).toBeGreaterThan(0);
+    const map = twoStepMap(seed);
+    expect(map.rooms).toHaveLength(3);
+    expect(map.rooms[1]?.floor).toBe(0);
+    expect(map.rooms[2]?.floor).toBe(0);
+    expect(map.rooms[2]?.parentId).toBe(1);
+    expect(map.floors).toEqual([0]);
+    expect(map.seats[0]).toBe(2);
+  });
+
+  it('exploring from a room with steps moves the explorer up or down one floor at random', () => {
+    let up: FloorMap | null = null;
+    let down: FloorMap | null = null;
+    for (let seed = 1; seed < 500 && (up === null || down === null); seed++) {
+      const first = buildFloorMap(stateWith(seed, [{ type: 'explore', seat: 0 }], 2));
+      if (first.rooms[1]?.kind !== 'stairs') continue;
+      // A stairwell room always carries the hatched steps geometry.
+      expect(first.rooms[1]?.stairs).toBeDefined();
+      const map = twoStepMap(seed);
+      expect(map.rooms).toHaveLength(3);
+      const room2 = map.rooms[2]!;
+      // The new room is on the adjacent floor, attached to the stairwell.
+      expect(room2.parentId).toBe(1);
+      expect(room2.createdBy).toBe(0);
+      expect([1, -1]).toContain(room2.floor);
+      // The player moved into the new room on that floor.
+      expect(map.seats[0]).toBe(2);
+      expect(map.rooms[map.seats[0]!]?.floor).toBe(room2.floor);
+      // floors is ascending: highest floor is always the last entry.
+      expect(map.floors).toEqual(room2.floor === 1 ? [0, 1] : [-1, 0]);
+      if (room2.floor === 1 && up === null) up = map;
+      if (room2.floor === -1 && down === null) down = map;
+    }
+    // Both directions happen across seeds — the choice is random, not fixed.
+    expect(up).not.toBeNull();
+    expect(down).not.toBeNull();
+    expect(up!.floors[up!.floors.length - 1]).toBe(1);
+    expect(down!.floors[down!.floors.length - 1]).toBe(0);
+    // Deterministic: the same seed always gives the same direction.
+    expect(JSON.stringify(twoStepMap(42))).toBe(JSON.stringify(twoStepMap(42)));
+  });
+
+  it('a second Explore in the same turn adds no room and does not change floor again', () => {
+    let seed = -1;
+    for (let s = 1; s < 500; s++) {
+      const first = buildFloorMap(stateWith(s, [{ type: 'explore', seat: 0 }], 2));
+      if (first.rooms[1]?.kind === 'stairs') { seed = s; break; }
+    }
+    expect(seed).toBeGreaterThan(0);
+    const one = twoStepMap(seed);
+    const two = buildFloorMap(stateWith(seed, [
+      { type: 'explore', seat: 0 },
+      { type: 'endTurn', seat: 0 },
+      { type: 'explore', seat: 0 },
+      { type: 'explore', seat: 0 },
+    ], 2));
+    expect(two.rooms).toHaveLength(one.rooms.length);
+    expect(two.seats).toEqual(one.seats);
+    expect(two.floors).toEqual(one.floors);
+  });
+
+  it('stacks more floors over a longer walk, and floors only change when leaving a stairwell', () => {
+    const map = buildFloorMap(stateWith(13, roundRobin(4, 25), 4));
+    expect(map.rooms).toHaveLength(101);
+    expect(map.floors.length).toBeGreaterThanOrEqual(2);
+    // floors is the ascending unique list of floors that carry rooms.
+    expect(map.floors).toEqual([...new Set(map.rooms.map(r => r.floor))].sort((a, b) => a - b));
+    for (const room of map.rooms) expect(map.floors).toContain(room.floor);
+    // Parent link: same floor for an ordinary Explore, adjacent floor (±1) when
+    // the parent room carried steps.
+    const byId = new Map(map.rooms.map(r => [r.id, r]));
+    for (const room of map.rooms) {
+      if (room.parentId === null) continue;
+      const parent = byId.get(room.parentId)!;
+      if (parent.stairs !== undefined) {
+        expect(Math.abs(room.floor - parent.floor)).toBe(1);
+      } else {
+        expect(room.floor).toBe(parent.floor);
+      }
+    }
+    // Same-floor rooms still never overlap; doors stay on shared walls;
+    // every room is reachable through doors.
+    for (let i = 0; i < map.rooms.length; i++) {
+      for (let j = i + 1; j < map.rooms.length; j++) {
+        if (map.rooms[i]!.floor !== map.rooms[j]!.floor) continue;
+        expect(rectOverlap(map.rooms[i]!, map.rooms[j]!)).toBe(false);
+      }
+    }
+    for (const door of map.doors) {
+      const a = byId.get(door.between[0])!;
+      const b = byId.get(door.between[1])!;
+      // A door belongs to the floor of the room it opened into (the child).
+      const child = a.parentId === b.id ? a : b.parentId === a.id ? b : a.id > b.id ? a : b;
+      expect(door.floor).toBe(child.floor);
+      if (a.floor !== b.floor) {
+        // Cross-floor door: the stair transition door sits on the stairwell's
+        // shared wall in the stacked coordinate plane.
+        expect(Math.abs(a.floor - b.floor)).toBe(1);
+      }
+      expectDoorOnSharedWall(door, a, b);
+    }
+    const seen = new Set<number>([0]);
+    const queue = [0];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      for (const door of map.doors) {
+        if (!door.between.includes(id)) continue;
+        const other = door.between[0] === id ? door.between[1] : door.between[0];
+        if (seen.has(other)) continue;
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+    expect(seen.size).toBe(map.rooms.length);
+    // Loop doors never bridge two floors.
+    for (const door of map.doors) {
+      const a = byId.get(door.between[0])!;
+      const b = byId.get(door.between[1])!;
+      if (a.floor !== b.floor) {
+        // Only the parent door can cross floors.
+        expect(door.between.includes(b.parentId ?? -1) || door.between.includes(a.parentId ?? -1)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('floorStyle / floor labels — rendering hierarchy', () => {
+  it('highest floor (rank 0) is fully opaque and full brightness', () => {
+    expect(floorStyle(0)).toEqual({ opacity: 1, brightness: 1 });
+    expect(floorStyle(0, true)).toEqual({ opacity: 1, brightness: 1 });
+  });
+
+  it('every floor beneath the highest gets darker and more translucent', () => {
+    const ranks = [0, 1, 2, 3, 4];
+    for (let i = 1; i < ranks.length; i++) {
+      const above = floorStyle(ranks[i - 1]!);
+      const below = floorStyle(ranks[i]!);
+      expect(below.opacity).toBeLessThan(above.opacity);
+      expect(below.brightness).toBeLessThan(above.brightness);
+    }
+    // Deeper floors keep dimming to a floor, never getting brighter again.
+    for (let rank = 1; rank <= 10; rank++) {
+      const shallower = floorStyle(rank - 1);
+      const deeper = floorStyle(rank);
+      expect(deeper.opacity).toBeLessThanOrEqual(shallower.opacity);
+      expect(deeper.brightness).toBeLessThanOrEqual(shallower.brightness);
+      expect(deeper.opacity).toBeGreaterThan(0);
+      expect(deeper.brightness).toBeGreaterThan(0);
+    }
+  });
+
+  it('occupied rooms are noticeably brighter than their floor, but still dimmer than the highest floor', () => {
+    for (let rank = 1; rank <= 6; rank++) {
+      const base = floorStyle(rank, false);
+      const lit = floorStyle(rank, true);
+      // Noticeably brighter than the rest of their floor.
+      expect(lit.opacity).toBeGreaterThan(base.opacity);
+      expect(lit.brightness).toBeGreaterThan(base.brightness);
+      // ...yet never as bright as the highest floor (opacity 1 / brightness 1).
+      expect(lit.opacity).toBeLessThan(1);
+      expect(lit.brightness).toBeLessThan(1);
+    }
+    // Concrete tier check for the floor directly beneath the top.
+    expect(floorStyle(1, false)).toEqual({ opacity: 0.55, brightness: 0.72 });
+    expect(floorStyle(1, true)).toEqual({ opacity: 0.88, brightness: 0.8 });
+  });
+
+  it('labels floors and appends the floor to legend labels only on multi-floor maps', () => {
+    expect(floorLabel(0)).toBe('1F');
+    expect(floorLabel(1)).toBe('2F');
+    expect(floorLabel(2)).toBe('3F');
+    expect(floorLabel(-1)).toBe('B1');
+    expect(floorLabel(-2)).toBe('B2');
+
+    const flat = buildFloorMap(stateWith(9, [{ type: 'explore', seat: 0 }], 2));
+    expect(roomDisplayLabel(flat, 0)).toBe('Main Hall');
+    expect(roomDisplayLabel(flat, 1)).toBe(roomLabel(flat, 1));
+    expect(roomDisplayLabel(flat, 999)).toBe('');
+
+    // Find a seed whose first room is a stairwell, then go up (or down) once.
+    let multi: FloorMap | null = null;
+    for (let seed = 1; seed < 500 && multi === null; seed++) {
+      const first = buildFloorMap(stateWith(seed, [{ type: 'explore', seat: 0 }], 2));
+      if (first.rooms[1]?.kind !== 'stairs') continue;
+      const map = twoStepMap(seed);
+      if (map.rooms[2]?.floor === 1) multi = map;
+    }
+    expect(multi).not.toBeNull();
+    expect(roomDisplayLabel(multi!, 0)).toBe('Main Hall · 1F');
+    expect(roomDisplayLabel(multi!, 2)).toMatch(/ · 2F$/);
   });
 });

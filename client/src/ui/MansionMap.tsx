@@ -1,8 +1,15 @@
 import { useMemo } from 'react';
-import type { JSX } from 'react';
+import type { CSSProperties, JSX } from 'react';
 import type { GameState } from '@re/game-core';
-import { buildFloorMap, mapSeatColor, occupantInControl, roomLabel, roomOutlinePoints } from './mansionFloorPlan';
-import type { FloorMap, MapDoor, MapRoom, MapSegment, MapStairs } from './mansionFloorPlan';
+import {
+  buildFloorMap,
+  floorStyle,
+  mapSeatColor,
+  occupantInControl,
+  roomDisplayLabel,
+  roomOutlinePoints,
+} from './mansionFloorPlan';
+import type { FloorMap, FloorVisuals, MapDoor, MapRoom, MapSegment, MapStairs } from './mansionFloorPlan';
 
 /**
  * The persistent mansion map.
@@ -18,6 +25,13 @@ import type { FloorMap, MapDoor, MapRoom, MapSegment, MapStairs } from './mansio
  * stand are filled with the icon colour of the player in charge there — the
  * occupant with the highest Decorations when several share a room — and carry
  * a numbered seat marker for every player present.
+ *
+ * Multi-floor stacking: floors are drawn lowest-first so the highest floor is
+ * painted last (on top) at full brightness; every floor beneath it gets darker
+ * and more translucent via `floorStyle`. Occupied rooms are drawn in a
+ * brighter sub-layer of their own floor, so characters stay noticeable on any
+ * floor, capped below the brightness of the highest floor. Seat markers are
+ * drawn after every floor so they are always visible on top.
  */
 
 export interface MansionMapProps {
@@ -85,6 +99,10 @@ function StairsShape({ stairs }: { stairs: MapStairs }): JSX.Element {
   );
 }
 
+function floorRenderStyle(visuals: FloorVisuals): CSSProperties {
+  return { opacity: visuals.opacity, filter: `brightness(${visuals.brightness})` };
+}
+
 function DoorShape({ door }: { door: MapDoor }): JSX.Element {
   const vertical = door.orientation === 'v';
   const w = vertical ? 0.42 : 1.0;
@@ -129,6 +147,56 @@ export function MansionMap({
     if (list === undefined) seatsByRoom.set(roomId, [seat]);
     else list.push(seat);
   });
+  const topFloor = map.floors[map.floors.length - 1] ?? 0;
+
+  const renderRoom = (room: MapRoom): JSX.Element => {
+    const occupied = occupiedSet.has(room.id);
+    // Occupied rooms take the icon colour of the player with the highest
+    // Decorations in the room (ties: lowest seat index). Empty rooms stay green.
+    const owner = occupied ? occupantInControl(map, decorations, room.id) : null;
+    const tint = owner !== null ? mapSeatColor(owner) : undefined;
+    const d = roomPath(room);
+    return (
+      <g
+        key={room.id}
+        className={`map-room map-room-${room.kind}${occupied ? ' map-room-occupied' : ''}`}
+        data-room-id={room.id}
+        data-room-kind={room.kind}
+        data-room-occupied={occupied ? 'true' : 'false'}
+        data-room-owner={owner !== null ? String(owner) : 'none'}
+        data-room-floor={room.floor}
+      >
+        <path
+          d={d}
+          className="map-room-fill"
+          style={tint !== undefined ? { fill: tint } : undefined}
+          vectorEffect="non-scaling-stroke"
+        />
+        {room.inner !== undefined && (
+          <rect
+            className="map-partition"
+            x={room.inner.x}
+            y={room.inner.y}
+            width={room.inner.w}
+            height={room.inner.h}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+        {room.partitions.map((seg, i) => (
+          <PartitionLine key={i} seg={seg} />
+        ))}
+        {room.stairs !== undefined && <StairsShape stairs={room.stairs} />}
+        {occupied && (
+          <path
+            d={d}
+            className="map-room-highlight"
+            style={tint !== undefined ? { stroke: tint, filter: `drop-shadow(0 0 4px ${tint})` } : undefined}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </g>
+    );
+  };
 
   return (
     <svg
@@ -137,63 +205,43 @@ export function MansionMap({
       preserveAspectRatio="xMidYMid meet"
       data-mansion-map={variant}
       data-map-room-count={map.rooms.length}
+      data-map-floor-count={map.floors.length}
       {...(isBackground
         ? { 'aria-hidden': true, focusable: false }
         : { role: 'img', 'aria-label': 'Mansion map' })}
     >
-      <g className="map-rooms">
-        {map.rooms.map(room => {
-          const occupied = occupiedSet.has(room.id);
-          // Occupied rooms take the icon colour of the player with the highest
-          // Decorations in the room (ties: lowest seat index). Empty rooms stay green.
-          const owner = occupied ? occupantInControl(map, decorations, room.id) : null;
-          const tint = owner !== null ? mapSeatColor(owner) : undefined;
-          const d = roomPath(room);
+      {/* Floors are rendered lowest first so the highest floor paints last (on top). */}
+      <g className="map-floors">
+        {map.floors.map(floor => {
+          const rank = topFloor - floor;
+          const baseStyle = floorRenderStyle(floorStyle(rank, false));
+          const occupiedStyle = floorRenderStyle(floorStyle(rank, true));
+          const floorRooms = map.rooms.filter(r => r.floor === floor);
+          const emptyRooms = floorRooms.filter(r => !occupiedSet.has(r.id));
+          const occupiedRooms = floorRooms.filter(r => occupiedSet.has(r.id));
+          const floorDoors = map.doors.filter(d => d.floor === floor);
           return (
             <g
-              key={room.id}
-              className={`map-room map-room-${room.kind}${occupied ? ' map-room-occupied' : ''}`}
-              data-room-id={room.id}
-              data-room-kind={room.kind}
-              data-room-occupied={occupied ? 'true' : 'false'}
-              data-room-owner={owner !== null ? String(owner) : 'none'}
+              key={floor}
+              className="map-floor"
+              data-floor={floor}
+              data-floor-rank={rank}
+              data-floor-top={rank === 0 ? 'true' : 'false'}
             >
-              <path
-                d={d}
-                className="map-room-fill"
-                style={tint !== undefined ? { fill: tint } : undefined}
-                vectorEffect="non-scaling-stroke"
-              />
-              {room.inner !== undefined && (
-                <rect
-                  className="map-partition"
-                  x={room.inner.x}
-                  y={room.inner.y}
-                  width={room.inner.w}
-                  height={room.inner.h}
-                  vectorEffect="non-scaling-stroke"
-                />
-              )}
-              {room.partitions.map((seg, i) => (
-                <PartitionLine key={i} seg={seg} />
-              ))}
-              {room.stairs !== undefined && <StairsShape stairs={room.stairs} />}
-              {occupied && (
-                <path
-                  d={d}
-                  className="map-room-highlight"
-                  style={tint !== undefined ? { stroke: tint, filter: `drop-shadow(0 0 4px ${tint})` } : undefined}
-                  vectorEffect="non-scaling-stroke"
-                />
-              )}
+              <g className="map-floor-base" style={baseStyle}>
+                {emptyRooms.map(renderRoom)}
+              </g>
+              <g className="map-floor-occupied" style={occupiedStyle}>
+                {occupiedRooms.map(renderRoom)}
+              </g>
+              <g className="map-floor-doors" style={baseStyle}>
+                {floorDoors.map(door => (
+                  <DoorShape key={door.id} door={door} />
+                ))}
+              </g>
             </g>
           );
         })}
-      </g>
-      <g className="map-doors">
-        {map.doors.map(door => (
-          <DoorShape key={door.id} door={door} />
-        ))}
       </g>
       <g className="map-players">
         {map.seats.map((roomId, seat) => {
@@ -213,7 +261,7 @@ export function MansionMap({
               data-player-seat={seat}
               data-player-room={roomId}
             >
-              <title>{`${name} — ${roomLabel(map, roomId)}`}</title>
+              <title>{`${name} — ${roomDisplayLabel(map, roomId)}`}</title>
               <circle cx={cx} cy={cy} r={0.55} fill={mapSeatColor(seat)} />
               <text
                 x={cx}
@@ -265,7 +313,7 @@ export function MansionMapOverlay({ state, seatNames, mySeat = -1, onClose }: Ma
                   style={{ background: mapSeatColor(seat) }}
                 />
                 <span className="map-legend-name">{seatNames[seat] ?? `Player ${seat + 1}`}</span>
-                <span className="map-legend-room">{roomLabel(map, roomId)}</span>
+                <span className="map-legend-room">{roomDisplayLabel(map, roomId)}</span>
               </li>
             ))}
           </ul>

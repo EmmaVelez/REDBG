@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { GameStanding } from './standings';
 
 export type { GameStanding } from './standings';
@@ -28,10 +28,13 @@ export interface SeatSwapProps {
   readonly onNextChapter?: () => void;
   /** Name of the next Chapter, shown on the Next Chapter button. */
   readonly nextChapterTitle?: string;
+  /** End-game screen only: element rendered behind the frame as the backdrop
+   *  (the persistent mansion map, so the explore history ends the match). */
+  readonly background?: ReactNode;
   readonly onContinue: () => void;
 }
 
-export function SeatSwap({ mode, nextName, winners, endReason, playerNames, standings, onNextChapter, nextChapterTitle, onContinue }: SeatSwapProps): JSX.Element {
+export function SeatSwap({ mode, nextName, winners, endReason, playerNames, standings, onNextChapter, nextChapterTitle, background, onContinue }: SeatSwapProps): JSX.Element {
   if (mode === 'gameOver') {
     const names = (winners ?? [])
       .map(s => playerNames?.[s] ?? `Player ${s + 1}`)
@@ -53,6 +56,11 @@ export function SeatSwap({ mode, nextName, winners, endReason, playerNames, stan
 
     return (
       <div className="seat-swap-backdrop" data-seat-swap="gameover">
+        {background !== undefined && background !== null && (
+          <div className="seat-swap-map" data-gameover-map aria-hidden="true">
+            {background}
+          </div>
+        )}
         <div className="seat-swap-frame">
           <h1 className="seat-swap-title">{title}</h1>
           <p className="seat-swap-winner">{names.join(' & ') || 'No one'}</p>

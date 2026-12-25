@@ -1,4 +1,78 @@
 # HANDOFF — resume here
+## MULTI-FLOOR MANSION MAP - STAIRS CHANGE FLOORS, STACKED BRIGHTNESS/TINT (2026-12-24)
+
+- **Stairs move floors.** `MapRoom.floor` (0 = starting/ground floor, +1 up,
+  -1 down/basement) and `MapDoor.floor` added; `FloorMap.floors` is the
+  ascending unique list of floors carrying rooms. In `buildFloorMap`, when the
+  explorer's CURRENT room has steps (`preferred.stairs !== undefined`) the
+  explore rolls `rng() < 0.5 ? +1 : -1` and builds the new room on
+  `preferred.floor + delta`; otherwise floor = current floor. The new room is
+  anchored to the stairwell's footprint (same placement/door geometry, parentId
+  still the stairwell room, so the chain/BFS stays connected) but collision is
+  checked ONLY against rooms on the destination floor (`spotFree(..., floor)`),
+  so floors share one coordinate plane and stack/overlap like classic RE maps.
+  Loop-closing doors only connect rooms on the SAME floor; the cross-floor
+  parent door gets `floor = new room's floor`. Fallback scan order: preferred
+  parent first, then same-floor rooms by proximity. One room per (turn, seat)
+  is unchanged, so repeat Explores in the same turn never re-roll the floor.
+- **Rendering hierarchy** (`floorStyle(rank, occupied)` in `mansionFloorPlan.ts`,
+  `rank = topFloor - floor`, 0 = highest floor present): highest floor
+  opacity 1 / brightness 1, drawn LAST so it paints on top; lower floors dim
+  per rank: base opacity `max(.18, .55*.66^(rank-1))`, brightness
+  `max(.36, .72*.78^(rank-1))` (rank1 .55/.72, rank2 .36/.56, rank3 .24/.44,
+  rank4+ .18/.36). Occupied rooms render in a separate brighter sub-layer of
+  their floor with `max(base, .88)` opacity and `max(base, .8)` brightness —
+  noticeably brighter than their floor, yet strictly < top floor (opacity < 1,
+  brightness < 1) for every rank >= 1. Top-rank occupied stays 1/1.
+- **MansionMap layout:** `<g class="map-floors">` iterates `map.floors`
+  ascending; per floor `<g class="map-floor" data-floor data-floor-rank
+  data-floor-top>` contains `map-floor-base` (empty rooms, inline style
+  opacity+filter brightness), `map-floor-occupied` (occupied rooms, boosted
+  style) and `map-floor-doors` (that floor's doors, base style). Each room
+  group gains `data-room-floor`; svg gains `data-map-floor-count`. Player
+  markers still render in a global `.map-players` layer AFTER every floor, so
+  they are always visible on top regardless of floor. `floorLabel(floor)`
+  (0 -> 1F, 1 -> 2F, -1 -> B1) and `roomDisplayLabel(map, roomId)` (appends
+  `· 2F` ONLY when the map spans >1 floor) feed marker `<title>` and the
+  overlay legend; `roomLabel` unchanged for single-floor maps.
+- Tests: `mansionFloorPlan.test.ts` 27 (+9: floor-0 start/flat map,
+  non-stairs stays, stairs -> +1/-1 both occur across seeds & deterministic,
+  repeat explore same turn no floor re-roll, 101-room 5x seed invariant walk
+  incl. per-floor non-overlap / cross-floor doors / connectivity, floorStyle
+  hierarchy + occupied boost < top, floorLabel/roomDisplayLabel);
+  `MansionMap.test.tsx` 12 (+2: fabricated 3-floor map DOM order / rank attrs
+  / exact styles / occupied sub-layer placement / floor tooltips; generated
+  two-floor map with a lower-floor occupied hall boosted above its floor yet
+  below the top floor). Existing overlap invariant now checks same-floor pairs
+  only. Gates: client tsc clean, build OK, full client suite 26 files / 418
+  tests green. Headless-Chrome preview: 6-floor map (B3..2F) shows the top
+  floor brightest on top, lower floors stacked/dimmer, every occupied room
+  standing out without outshining the top floor.
+
+## END-GAME SCREEN - PERSISTENT MAP AS ITS BACKGROUND (2026-12-24)
+
+- `SeatSwap` (the game-over / pass screen) gains an optional `background?: ReactNode`
+  prop. In `mode="gameOver"` only, it renders
+  `<div className="seat-swap-map" data-gameover-map aria-hidden="true">{background}</div>`
+  as the first child of `.seat-swap-backdrop`, before `.seat-swap-frame`; the
+  pass screen ignores the prop.
+- `App.tsx` passes `<MansionMap state={gameState} seatNames={seatNames} mySeat={mySeat} variant="background" />`
+  to BOTH game-over `SeatSwap` call sites (the standard board branch and the
+  Speed Mini-Game branch), so the end-game backdrop always shows the floor
+  plan built from the match's full explore history.
+- CSS: `.seat-swap-map` is an absolute full-bleed flex layer behind the frame
+  (z-index 0 vs frame z-index 1, pointer-events none), with `::after` radial
+  scrim `rgba(3,8,4,.16)` centre -> `.74` edges and the SVG at opacity .62,
+  saturate(.92) brightness(.9). The game-over `.seat-swap-frame` gets a soft
+  radial dark halo (padding 24px 28px, radius 14px) so CHAMPION / standings
+  stay readable over the map. Mobile media query trims map padding to 8px.
+- Tests: `MansionMap.test.tsx` grew to 10 (+2: game-over frame with map
+  backdrop -> data-gameover-map, background map with the 3-room history,
+  player markers, standings, map layer before frame in DOM; pass mode / no
+  prop -> no backdrop). Headless-Chrome preview confirmed readability.
+- Gates: client tsc clean, build OK, full client suite 26 files / 407 tests
+  green.
+
 ## PERSISTENT MANSION MAP - TWEAK: all-green rooms, occupied rooms take the owner's icon colour (2026-12-24)
 
 - **No red / save rooms.** `MapRoomKind` is now `'hall' | 'room' | 'corridor' | 'stairs'`

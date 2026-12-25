@@ -13,6 +13,13 @@ import type { GameState } from '@re/game-core';
  *     a multi-Explore) leave the map untouched and the player stays put;
  *   - the new room is attached to the room the player is currently in, so
  *     players who Explore in different turns grow divergent wings;
+ *   - when the player Explores FROM a room with steps (a stairwell room), they
+ *     move up or down one floor at random: the new room is built on that
+ *     destination floor (floor 0 is where the Main Hall is; floors are signed
+ *     integers, so negative floors are basements) anchored to the stairwell's
+ *     footprint. Floors share one coordinate plane and are stacked by the
+ *     renderer: the highest floor is drawn last (on top) and brightest, every
+ *     floor below is darker and more translucent (see `floorStyle`);
  *   - rooms are axis-aligned grid rectangles with notches (L-shapes), interior
  *     partition lines, yellow doors and hatched stairs, in the style of the
  *     classic Resident Evil maps. Every room is green; rooms holding players
@@ -68,7 +75,10 @@ export interface MapRoom {
   readonly partitions: readonly MapSegment[];
   /** Hatched staircase block inside the room. */
   readonly stairs?: MapStairs;
-  /** Room this one was grown from (null for the starting Main Hall). */
+  /** Floor level: 0 = the starting (ground) floor, +1 = one floor up, -1 = one floor down (basement). */
+  readonly floor: number;
+  /** Room this one was grown from (null for the starting Main Hall). A room
+   *  opened by climbing stairs has a parent on the floor it came from. */
   readonly parentId: number | null;
   readonly depth: number;
   /** Seat whose Explore opened this room (absent on the Main Hall). */
@@ -86,6 +96,8 @@ export interface MapDoor {
   readonly y: number;
   /** 'v' = door in a vertical wall (rooms left/right), 'h' = door in a horizontal wall (rooms above/below). */
   readonly orientation: MapDoorOrientation;
+  /** Floor whose layer draws this door (the floor of the room it opened into). */
+  readonly floor: number;
 }
 
 export interface MapBounds {
@@ -102,6 +114,8 @@ export interface FloorMap {
   readonly seats: readonly number[];
   /** Room ids that currently contain at least one player (ascending). */
   readonly occupied: readonly number[];
+  /** Every floor that has at least one room, ascending (lowest/basement first, highest last). */
+  readonly floors: readonly number[];
   readonly bounds: MapBounds;
   /** Number of room-creating Explore visits (one per seat per turn). */
   readonly exploreVisits: number;
@@ -120,10 +134,7 @@ export function mapSeatColor(seat: number): string {
   return MAP_SEAT_COLORS[((seat % n) + n) % n]!;
 }
 
-/** Human label for a room, used by the overlay legend. */
-export function roomLabel(map: FloorMap, roomId: number): string {
-  const room = map.rooms.find(r => r.id === roomId);
-  if (room === undefined) return '';
+function roomBaseLabel(room: Pick<MapRoom, 'id' | 'kind'>): string {
   if (room.id === 0) return 'Main Hall';
   switch (room.kind) {
     case 'stairs':
@@ -133,6 +144,12 @@ export function roomLabel(map: FloorMap, roomId: number): string {
     default:
       return `Room ${room.id}`;
   }
+}
+
+/** Human label for a room, used by the overlay legend. */
+export function roomLabel(map: Pick<FloorMap, 'rooms'>, roomId: number): string {
+  const room = map.rooms.find(r => r.id === roomId);
+  return room === undefined ? '' : roomBaseLabel(room);
 }
 
 /**
@@ -156,6 +173,51 @@ export function occupantInControl(
     }
   }
   return owner;
+}
+
+/** Short floor label: floor 0 is 1F, floor 1 is 2F, floor -1 is B1, etc. */
+export function floorLabel(floor: number): string {
+  if (floor < 0) return `B${-floor}`;
+  return `${floor + 1}F`;
+}
+
+/** Legend / tooltip label for a room: the room name, plus its floor once the map spans several floors. */
+export function roomDisplayLabel(map: Pick<FloorMap, 'rooms' | 'floors'>, roomId: number): string {
+  const room = map.rooms.find(r => r.id === roomId);
+  if (room === undefined) return '';
+  const base = roomBaseLabel(room);
+  return map.floors.length > 1 ? `${base} · ${floorLabel(room.floor)}` : base;
+}
+
+export interface FloorVisuals {
+  /** Layer opacity (0..1). */
+  readonly opacity: number;
+  /** CSS brightness multiplier (0..1+). */
+  readonly brightness: number;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Brightness / translucency of a floor layer. `rank` is the floor's distance
+ * below the highest floor present (0 = the highest floor, 1 = the next floor
+ * beneath it, ...). The highest floor is fully opaque and full brightness;
+ * every floor below is darker and more translucent. An occupied room gets a
+ * brighter variant of its floor's tier so characters always stand out, but
+ * below the highest floor it still stays strictly dimmer than the top floor
+ * (opacity < 1, brightness < 1).
+ */
+export function floorStyle(rank: number, occupied = false): FloorVisuals {
+  if (rank <= 0) return { opacity: 1, brightness: 1 };
+  const baseOpacity = Math.max(0.18, 0.55 * Math.pow(0.66, rank - 1));
+  const baseBrightness = Math.max(0.36, 0.72 * Math.pow(0.78, rank - 1));
+  if (!occupied) return { opacity: round2(baseOpacity), brightness: round2(baseBrightness) };
+  return {
+    opacity: round2(Math.max(baseOpacity, 0.88)),
+    brightness: round2(Math.max(baseBrightness, 0.8)),
+  };
 }
 
 /** Seats currently standing in the given room, in seat order. */
@@ -276,6 +338,7 @@ interface RoomDraft {
   inner?: MapRect;
   partitions: MapSegment[];
   stairs?: MapStairs;
+  readonly floor: number;
   readonly parentId: number | null;
   readonly depth: number;
   readonly createdBy?: number;
@@ -415,16 +478,26 @@ function validDoorCoords(pl: Placement): readonly number[] {
   return out;
 }
 
-function spotFree(rooms: readonly RoomDraft[], rect: MapRect): boolean {
+/**
+ * A placement is free when it is inside the map extent and does not overlap
+ * any room on the TARGET FLOOR. Rooms on other floors share the same
+ * coordinate plane (stacked layers) and are allowed to overlap them.
+ */
+function spotFree(rooms: readonly RoomDraft[], rect: MapRect, floor: number): boolean {
   if (!inBounds(rect, MAP_LIMIT)) return false;
   for (const r of rooms) {
+    if (r.floor !== floor) continue;
     if (overlaps(r.rect, rect)) return false;
   }
   return true;
 }
 
-/** Random attach attempt on the preferred room (the player's current room). */
-function randomPlacement(rng: Rng, rooms: readonly RoomDraft[], parent: RoomDraft): Placement | null {
+/**
+ * Random attach attempt on the preferred room (the player's current room —
+ * on another floor when the room has stairs). Collision is checked against
+ * the destination floor only.
+ */
+function randomPlacement(rng: Rng, rooms: readonly RoomDraft[], parent: RoomDraft, floor: number): Placement | null {
   for (let attempt = 0; attempt < 160; attempt++) {
     const side = pick(rng, SIDES);
     const dims = rollDims(rng);
@@ -432,7 +505,7 @@ function randomPlacement(rng: Rng, rooms: readonly RoomDraft[], parent: RoomDraf
     const pos = randInt(rng, lo, hi);
     const pl = placementFor(parent, side, dims.w, dims.h, pos);
     if (pl === null) continue;
-    if (!spotFree(rooms, pl.rect)) continue;
+    if (!spotFree(rooms, pl.rect, floor)) continue;
     if (validDoorCoords(pl).length === 0) continue;
     return pl;
   }
@@ -440,7 +513,7 @@ function randomPlacement(rng: Rng, rooms: readonly RoomDraft[], parent: RoomDraf
 }
 
 /** Deterministic fallback: the preferred room's walls are boxed in, so scan rooms by proximity. */
-function scanPlacement(rooms: readonly RoomDraft[], order: readonly RoomDraft[]): Placement | null {
+function scanPlacement(rooms: readonly RoomDraft[], order: readonly RoomDraft[], floor: number): Placement | null {
   const dimsOptions: readonly RolledDims[] = [
     { w: 3, h: 3 }, { w: 4, h: 3 }, { w: 3, h: 4 }, { w: 5, h: 4 }, { w: 4, h: 5 },
     { w: 6, h: 4 }, { w: 4, h: 6 }, { w: 2, h: 4 }, { w: 4, h: 2 }, { w: 2, h: 3 }, { w: 3, h: 2 },
@@ -452,7 +525,7 @@ function scanPlacement(rooms: readonly RoomDraft[], order: readonly RoomDraft[])
         for (let pos = lo; pos <= hi; pos++) {
           const pl = placementFor(parent, side, dims.w, dims.h, pos);
           if (pl === null) continue;
-          if (!spotFree(rooms, pl.rect)) continue;
+          if (!spotFree(rooms, pl.rect, floor)) continue;
           if (validDoorCoords(pl).length === 0) continue;
           return pl;
         }
@@ -598,6 +671,7 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
     kind: 'hall',
     inner: { x: 1, y: 1, w: 5, h: 4 },
     partitions: [],
+    floor: 0,
     parentId: null,
     depth: 0,
     doorRefs: [],
@@ -611,15 +685,20 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
     if (seat < 0 || seat >= seatCount) continue;
     const preferred = drafts[seats[seat] ?? 0] ?? drafts[0]!;
 
-    let pl = randomPlacement(rng, drafts, preferred);
+    // A room with steps sends the explorer up or down one floor at random:
+    // the new room is built on that destination floor (anchored to the
+    // stairwell footprint, collision-checked against that floor's rooms).
+    let floor = preferred.floor;
+    if (preferred.stairs !== undefined) {
+      floor += rng() < 0.5 ? 1 : -1;
+    }
+
+    let pl = randomPlacement(rng, drafts, preferred, floor);
     if (pl === null) {
-      const ordered: RoomDraft[] = [
-        preferred,
-        ...drafts
-          .filter(d => d !== preferred)
-          .sort((a, b) => centerDist(a.rect, preferred.rect) - centerDist(b.rect, preferred.rect)),
-      ];
-      pl = scanPlacement(drafts, ordered);
+      const sameFloor = drafts
+        .filter(d => d.floor === floor && d !== preferred)
+        .sort((a, b) => centerDist(a.rect, preferred.rect) - centerDist(b.rect, preferred.rect));
+      pl = scanPlacement(drafts, [preferred, ...sameFloor], floor);
     }
     // A completely walled-in map cannot happen for a finite floor plan, but
     // stay safe: no placement means no new room this visit.
@@ -634,8 +713,8 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
     const coord = pick(rng, coords);
     const orientation: MapDoorOrientation = pl.side === 'E' || pl.side === 'W' ? 'v' : 'h';
     doors.push(orientation === 'v'
-      ? { id: `door-${doors.length}`, between: [pl.parent.id, newId], x: pl.wall, y: coord, orientation }
-      : { id: `door-${doors.length}`, between: [pl.parent.id, newId], x: coord, y: pl.wall, orientation });
+      ? { id: `door-${doors.length}`, between: [pl.parent.id, newId], x: pl.wall, y: coord, orientation, floor }
+      : { id: `door-${doors.length}`, between: [pl.parent.id, newId], x: coord, y: pl.wall, orientation, floor });
     doorPairs.add(pairKey(pl.parent.id, newId));
     pl.parent.doorRefs.push({ side: pl.side, coord });
     const doorRefs: DoorRef[] = [{ side: opposite(pl.side), coord }];
@@ -645,6 +724,7 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
       rect,
       kind: 'room',
       partitions: [],
+      floor,
       parentId: pl.parent.id,
       depth: pl.parent.depth + 1,
       createdBy: seat,
@@ -652,9 +732,11 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
       doorRefs,
     };
 
-    // --- Optional loop-closing door to another room already sharing this wall
+    // --- Optional loop-closing door to another room on THIS floor already
+    //     sharing this wall (rooms on other floors never share a door).
     const adjacencies: Adjacency[] = [];
     for (const other of drafts) {
+      if (other.floor !== floor) continue;
       if (other.id === pl.parent.id) continue;
       if (doorPairs.has(pairKey(other.id, newId))) continue;
       const adj = sideAdjacency(draft, other);
@@ -669,8 +751,8 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
       if (candidates.length > 0) {
         const loopCoord = pick(rng, candidates);
         doors.push(adj.orientation === 'v'
-          ? { id: `door-${doors.length}`, between: [newId, adj.other.id], x: adj.wall, y: loopCoord, orientation: 'v' }
-          : { id: `door-${doors.length}`, between: [newId, adj.other.id], x: loopCoord, y: adj.wall, orientation: 'h' });
+          ? { id: `door-${doors.length}`, between: [newId, adj.other.id], x: adj.wall, y: loopCoord, orientation: 'v', floor }
+          : { id: `door-${doors.length}`, between: [newId, adj.other.id], x: loopCoord, y: adj.wall, orientation: 'h', floor });
         doorPairs.add(pairKey(adj.other.id, newId));
         doorRefs.push({ side: adj.newSide, coord: loopCoord });
         adj.other.doorRefs.push({ side: adj.otherSide, coord: loopCoord });
@@ -741,6 +823,7 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
     ...(d.inner !== undefined ? { inner: d.inner } : {}),
     partitions: d.partitions,
     ...(d.stairs !== undefined ? { stairs: d.stairs } : {}),
+    floor: d.floor,
     parentId: d.parentId,
     depth: d.depth,
     ...(d.createdBy !== undefined ? { createdBy: d.createdBy } : {}),
@@ -748,12 +831,14 @@ export function buildFloorMap(state: Pick<GameState, 'seed' | 'log' | 'seats'>):
   }));
 
   const occupied = rooms.filter(r => seats.includes(r.id)).map(r => r.id);
+  const floors = [...new Set(rooms.map(r => r.floor))].sort((a, b) => a - b);
 
   return {
     rooms,
     doors,
     seats,
     occupied,
+    floors,
     bounds: { minX, minY, maxX, maxY },
     exploreVisits: visits.length,
   };

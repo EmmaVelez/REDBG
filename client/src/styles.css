@@ -4133,7 +4133,40 @@ h1, h2 { margin: 0 0 8px; }
   color: #ffd479;
 }
 
+/* ---- end-game screen: the persistent floor plan is its backdrop ---- */
+.seat-swap-backdrop[data-seat-swap="gameover"] .seat-swap-frame {
+  position: relative;
+  z-index: 1;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at center, rgba(3, 8, 4, 0.8) 0%, rgba(3, 8, 4, 0.58) 62%, rgba(3, 8, 4, 0) 100%);
+}
+.seat-swap-map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.seat-swap-map::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(3, 8, 4, 0.16) 0%, rgba(3, 8, 4, 0.74) 82%);
+}
+.seat-swap-map .mansion-map-svg {
+  width: 100%;
+  height: 100%;
+  opacity: 0.62;
+  filter: saturate(0.92) brightness(0.9);
+}
+
 @media (max-width: 720px) {
+  .seat-swap-map { padding: 8px; }
   .map-overlay { padding: 10px; }
   .map-overlay-title { font-size: 14px; }
   .map-legend-item { font-size: 11px; }

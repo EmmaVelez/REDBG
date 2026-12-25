@@ -573,6 +573,7 @@ export function App(): JSX.Element {
             endReason={gameOver?.endReason}
             playerNames={seatNames}
             standings={standings}
+            background={<MansionMap state={gameState} seatNames={seatNames} mySeat={mySeat} variant="background" />}
             onContinue={() =>
               hotseat !== null
                 ? useGameStore.getState().quitHotseat()
@@ -718,6 +719,7 @@ export function App(): JSX.Element {
           playerNames={seatNames}
           standings={standings}
           nextChapterTitle={nextChapterScenario === undefined ? undefined : SCENARIOS.find(s => s.id === nextChapterScenario)?.name}
+          background={<MansionMap state={gameState} seatNames={seatNames} mySeat={mySeat} variant="background" />}
           onNextChapter={canAdvanceChapter
             ? () => (hotseat !== null
                 ? useGameStore.getState().advanceHotseatChapter()
