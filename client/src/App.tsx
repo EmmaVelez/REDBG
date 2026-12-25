@@ -14,6 +14,7 @@ import { MansionReveal } from './ui/MansionReveal';
 import { SeatSwap } from './ui/SeatSwap';
 import { YouDiedOverlay } from './ui/YouDiedOverlay';
 import { CardReference } from './ui/CardReference';
+import { MansionMap, MansionMapOverlay } from './ui/MansionMap';
 import { detectCardReveals, detectPlayerDowned, detectFreshExplores, detectFreshAttacks, revealForAttack, detectExploreGroups, groupExploreReveals } from './ui/anims';
 import type { CardRevealBatch, ExploreRevealGroup } from './ui/anims';
 import { CardRevealOverlay } from './ui/CardRevealOverlay';
@@ -132,6 +133,22 @@ export function App(): JSX.Element {
   const [logOpen, setLogOpen] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.matchMedia('(min-width: 821px)').matches,
   );
+  /** "View Map" toggle: off = persistent map sits behind the board as a
+   *  backdrop; on = the same map is lifted to the top as a full-screen view. */
+  const [mapOpen, setMapOpen] = useState(false);
+  // Leaving the table (lobby / quit / game-over continue) closes the map view.
+  useEffect(() => {
+    if (view === null) setMapOpen(false);
+  }, [view]);
+  // Escape closes the map overlay, like any other dismissible panel.
+  useEffect(() => {
+    if (!mapOpen) return;
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setMapOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mapOpen]);
   // Auto-dismiss the action-bar error toast so stale rejections don't linger.
   useEffect(() => {
     if (lastError === null) return;
@@ -568,7 +585,14 @@ export function App(): JSX.Element {
   }
 
   return (
-    <div className={`app app-board${logOpen ? ' app-log-open' : ''}`}>
+    <div className={`app app-board${logOpen ? ' app-log-open' : ''}${mapOpen ? ' app-map-open' : ''}`}>
+      {/* Persistent mansion map: always present as a non-interactive backdrop
+          behind the board. "View Map" lifts the overlay copy to the top. */}
+      {!mapOpen && (
+        <div className="map-backdrop" data-map-background aria-hidden="true">
+          <MansionMap state={gameState} seatNames={seatNames} mySeat={mySeat} variant="background" />
+        </div>
+      )}
       {/* In bot games the targeted-by banner waits until every queued reveal
           screen has closed (revealQueue drained) — it never fights the overlay
           for attention. Human games show it immediately. */}
@@ -600,12 +624,22 @@ export function App(): JSX.Element {
           lastError={lastError}
           onOpenLog={() => setLogOpen(o => !o)}
           logOpen={logOpen}
+          onToggleMap={() => setMapOpen(o => !o)}
+          mapOpen={mapOpen}
           status={status}
           roomCode={room?.roomCode ?? null}
           cardHidden={revealCurrent !== null || youDied !== null || cardReveal !== null}
           overlayOpen={youDied !== null}
         />
       </footer>
+      {mapOpen && (
+        <MansionMapOverlay
+          state={gameState}
+          seatNames={seatNames}
+          mySeat={mySeat}
+          onClose={() => setMapOpen(false)}
+        />
+      )}
       {revealCurrent !== null && (
         <MansionReveal
           kind={revealCurrent.kind}

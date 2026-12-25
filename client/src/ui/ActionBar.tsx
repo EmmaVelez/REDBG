@@ -121,6 +121,10 @@ export interface ActionBarProps {
   readonly onOpenLog?: () => void;
   /** Whether the log sidebar is currently open (button shows active state). */
   readonly logOpen?: boolean;
+  /** When provided, render the "View Map" toggle that lifts the mansion map to the top. */
+  readonly onToggleMap?: () => void;
+  /** Whether the map overlay is currently open (the overlay owns the pressed toggle then). */
+  readonly mapOpen?: boolean;
   /** Connection status, shown in the dock's lower-right corner. */
   readonly status?: ConnectionStatus;
   /** Room code, shown beside the status (null/undefined in pass-and-play). */
@@ -133,7 +137,7 @@ export interface ActionBarProps {
   readonly overlayOpen?: boolean;
 }
 
-export function ActionBar({ state, seat, onAction, disabled = false, lastError, onOpenLog, logOpen = false, status, roomCode = null, cardHidden = false, overlayOpen = false }: ActionBarProps): JSX.Element {
+export function ActionBar({ state, seat, onAction, disabled = false, lastError, onOpenLog, logOpen = false, onToggleMap, mapOpen = false, status, roomCode = null, cardHidden = false, overlayOpen = false }: ActionBarProps): JSX.Element {
   const legal = enumerateLegalActions(state, seat);
   const canEndTurn = legal.some(a => a.type === 'endTurn' && a.seat === seat);
   // Red until the next turn begins: remember which turn End Turn was clicked
@@ -448,18 +452,33 @@ export function ActionBar({ state, seat, onAction, disabled = false, lastError, 
           />
         )}
         {phaseNote !== undefined && <div className="action-note">{phaseNote}</div>}
-        {onOpenLog !== undefined && (
+        {(onOpenLog !== undefined || (onToggleMap !== undefined && !mapOpen)) && (
           <div className="action-row-actions">
-            <ActionButton
-              variant="ghost"
-              className="log-button"
-              data-log-button
-              data-log-open={logOpen}
-              onClick={onOpenLog}
-              title="Toggle game log"
-            >
-              📜 Log
-            </ActionButton>
+            {onToggleMap !== undefined && !mapOpen && (
+              <ActionButton
+                variant="ghost"
+                className="map-button"
+                data-map-toggle
+                data-map-open="false"
+                aria-pressed={false}
+                onClick={onToggleMap}
+                title="View the mansion map"
+              >
+                <span aria-hidden="true">🗺 </span>View Map
+              </ActionButton>
+            )}
+            {onOpenLog !== undefined && (
+              <ActionButton
+                variant="ghost"
+                className="log-button"
+                data-log-button
+                data-log-open={logOpen}
+                onClick={onOpenLog}
+                title="Toggle game log"
+              >
+                📜 Log
+              </ActionButton>
+            )}
           </div>
         )}
       </div>

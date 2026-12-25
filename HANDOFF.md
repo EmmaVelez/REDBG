@@ -1,4 +1,86 @@
 # HANDOFF — resume here
+## PERSISTENT MANSION MAP - TWEAK: all-green rooms, occupied rooms take the owner's icon colour (2026-12-24)
+
+- **No red / save rooms.** `MapRoomKind` is now `'hall' | 'room' | 'corridor' | 'stairs'`
+  (the `save` kind, its label and its CSS fill are gone). Kind roll is simply
+  corridor, 18% stairwell, else ordinary room; every room is green.
+- **Occupied rooms take the player-icon colour.** New exported pure
+  `occupantInControl(map, decorations, roomId)` returns the seat standing in
+  the room with the highest `seat.decorations` (ties -> lowest seat index so
+  every client agrees); null when empty. `MansionMap` computes
+  `decorations = state.seats.map(s => s.decorations ?? 0)` and applies the
+  owner's `mapSeatColor` inline on `.map-room-fill` (`style={{ fill }}`) and on
+  the `.map-room-highlight` outline (`style={{ stroke, filter: drop-shadow(...) }}`)
+  — inline because the class-level `fill`/`stroke` otherwise win. Empty rooms
+  have no inline style and stay green. The room `<g>` carries
+  `data-room-owner="<seat>" | "none"` for tests. Each player's marker keeps
+  their OWN seat colour even inside another player's tinted room; when two+
+  players share a room the fill/flash is the highest-Decoration player's
+  colour and all of their markers are shown.
+- Tests: `mansionFloorPlan.test.ts` 18 (save kind removed; 5 new
+  `occupantInControl` cases: empty / lone / highest wins / tie -> low seat /
+  ignores other rooms), `MansionMap.test.tsx` 8 (2 new: shared-room colour by
+  owner with all icons unchanged; room re-tints when the owner leaves / others
+  stay). Gates: client tsc clean, build OK, full client suite 26 files /
+  405 tests green. Headless-Chrome preview of a 21-room map confirmed all-green
+  rooms and gold/blue/green/pink occupied rooms.
+
+## PERSISTENT MANSION MAP - classic RE-style procedural floor plan (2026-12-24)
+
+- **Client-only feature** (engine, server, protocol untouched). New
+  `client/src/ui/mansionFloorPlan.ts` (pure, deterministic derivation + geometry)
+  and `client/src/ui/MansionMap.tsx` (`MansionMap` SVG + `MansionMapOverlay`).
+- **Derivation:** `buildFloorMap(state)` walks the PUBLIC action log (the log is
+  not sanitized, so every seat/spectator gets the same map) with a mulberry32
+  seeded from `state.seed` (independent of engine RNG). Turn numbers start at 1
+  and +1 per logged `endTurn`. The FIRST `explore` by a seat in a turn opens ONE
+  new room; repeat / multi-Explores in that same `(turn, seat)` are collapsed
+  (the player stays in the room they just entered). The new room's door attaches
+  to the room the player is currently in and `seats[seat]` moves into it, so
+  players exploring on different turns grow divergent wings; everyone starts in
+  the Main Hall (room 0). A forced explore counts as that seat's explore for the
+  turn. `occupied` = rooms holding >=1 seat.
+- **Geometry:** integer-grid axis-aligned rooms (3x3..5x5 ordinary, 6x8..8x7 big
+  chambers, 2-wide corridors), attached flush to a parent wall with >=2 cells
+  overlap and no overlap with any existing room (160 random attempts on the
+  preferred room, deterministic proximity scan fallback, 48-cell extent cap);
+  door tick centred on the shared wall; optional loop-closing door to another
+  adjacent room (45%, never on a notch cut); L-shaped corner notches (never over
+  a door), interior partition stubs + inner "room within a room" outline,
+  hatched stairwells in the corner farthest from doors, red Save Rooms (~12%,
+  never back-to-back), stairs on Save Rooms too. Room kinds: hall / room /
+  corridor / stairs / save. Starting hall 7x6 with an inner 5x4 wing outline.
+- **Rendering:** `.map-room-fill` green (#0b6d1d, save #8c1212), pale non-scaling
+  outlines, gold `.map-door` ticks, `.map-stairs` hatch lines, thin
+  `.map-partition` lines, gold glowing `.map-room-highlight` on occupied rooms,
+  seat markers (colored circles + seat number + `<title>Name — Room`). All
+  strokes use `vector-effect: non-scaling-stroke` (the door rect needed the JSX
+  attribute too - a CSS-only stroke was 1 grid unit wide and swallowed the gold).
+- **UI wiring in App.tsx:** `mapOpen` state (reset when `view === null`, Escape
+  closes). `mapOpen=false`: `<div class="map-backdrop" data-map-background>`
+  (fixed, z-index 0, pointer-events none, opacity .34) sits behind
+  `.app-main` (now `position: relative; z-index: 1`) and the dock. `mapOpen=true`:
+  the backdrop unmounts and `MansionMapOverlay` renders (`data-map-overlay`,
+  role=dialog, z-index 220 = above dock 50/log 60/hover 100, below flight 500,
+  reveal 600+, seat swap 640). Overlay has title, player legend (name + room
+  label) and the pressed "View Map" toggle. ActionBar gains props
+  `onToggleMap` / `mapOpen`: the "View Map" ghost button (`data-map-toggle`,
+  `data-map-open="false"`, `aria-pressed="false"`) sits beside the Log button;
+  while `mapOpen` the dock button yields to the overlay's pressed copy so there
+  is exactly one toggle in the DOM. Speed Mini-Game branch has no map.
+- Tests: `client/src/ui/mansionFloorPlan.test.ts` (13: shared start room, one
+  room per explore per turn, attach-to-current + move, divergent paths,
+  forced explore, pure/non-explore actions, determinism vs seed, sanitized-view
+  parity, no-overlap/connectivity/shared-wall/bounds over 5 seeds x 41 rooms,
+  classic vocabulary, L-shape outline, labels/colours) and
+  `client/src/ui/MansionMap.test.tsx` (6: background markup, highlight only
+  occupied rooms, save/stairs/notch vocabulary, overlay legend + pressed toggle,
+  ActionBar toggle visibility). Visual preview of a 21-room map verified in
+  headless Chrome.
+- Gates: client `tsc --noEmit` clean, `npm run build --workspace client` OK,
+  full client suite **26 files / 398 tests** green (379 + 19). game-core/server
+  untouched and not re-run.
+
 ## CC-003 SVETLANA BELIKOVA — fan character, XP reduction / XP for +Damage (2026-12-15)
 
 - **cc-003 Svetlana Belikova** (printed CC-003; same family as cc-001 Claire /
