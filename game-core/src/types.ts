@@ -453,6 +453,8 @@ export type ItemEffect =
   | { readonly kind: "gainWeaponFromMarket"; readonly costLimit: number } // Antique Coin IT-000: gain one weapon from the Resource Area with cost <= Antique Coin's cost
   // --- Custom item CIT-001 Storage Box ---
   | { readonly kind: "storageBox" } // CIT-001: move any number of hand cards into the shared storage deck, shuffle it, then allow drawing from it next turn; may add a Rocket Launcher when the deck is large enough
+  // --- Custom item CIT-003 Enhanced Ammo ---
+  | { readonly kind: "doubleWeaponDamageThisTurn" } // CIT-003: choose one Weapon you have; it deals double Damage this turn (adds its printed Damage again via weaponDamageBonusById)
 
 export type ActionEffect =
   | { readonly kind: "allWeaponsPlusDamageThisTurn"; readonly amount: number } // Deadly Aim: +10 to EACH Weapon used this turn

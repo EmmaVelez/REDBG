@@ -1467,6 +1467,25 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     weaponEffects: [{ kind: 'plusDamageIfInfectedBattledAtLeast', threshold: 2, amount: 20 }],
   },
   {
+    // Fan weapon (CWE-001). The printed code WE-011 is already the official
+    // Assault Machine Gun, so the CWE prefix distinguishes this card. When
+    // selected in the room's Custom Cards menu, its single copy shuffles
+    // into the basic Handgun pile (the CW pile merge in pilesForScenario
+    // matches on the primary 'gun' tag, which is the `hg` pile).
+    id: 'cwe-001',
+    name: 'Punisher',
+    type: 'weapon',
+    set: 'custom',
+    printedCode: 'WE-011',
+    text: '+10 Damage for every Infected revealed.',
+    copies: 1,
+    cost: 60,
+    ammoReq: 30,
+    damage: 10,
+    weaponTags: ['gun', 'pistol'],
+    weaponEffects: [{ kind: 'plusDamagePerInfectedBattled', amount: 10 }],
+  },
+  {
     id: 'cw-032',
     name: 'Combat Knife w/ Chain',
     type: 'weapon',
@@ -2989,6 +3008,32 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     copies: 5,
     cost: 40,
     bonuses: { explores: 1 },
+  },
+  // ── Custom item: CIT-003 Enhanced Ammo (fan design) ──────────────────
+  // Print: ITEM, 50 Gold, "trash on use", "Choose one weapon, that weapon
+  // deals double damage this turn." (printed footer code WE-011; the CIT
+  // prefix continues the fan item family like CIT-002 Lockpick).
+  // A room-menu selection adds a stack of 5 to the Resource Area: the
+  // costed, non-mansion custom automatically gets its own `custom-CIT-003`
+  // pile in pilesForScenario, and `copies: 5` builds the stack.
+  // On play the player is prompted to choose one Weapon they have (hand or
+  // Play Area). The chosen weapon's printed Damage is added again this turn
+  // via weaponDamageBonusById — the same "this weapon deals double Damage
+  // this turn" modelling as Jim Chapman L1's coin flip — and the per-turn
+  // bonus clears at the start of the seat's next turn. The printed "trash
+  // on use" follows the Manny ruling: a trashed card returns to its home
+  // Resource Area pile (playItem handles the return) rather than leaving
+  // the game.
+  {
+    id: 'CIT-003',
+    name: 'Enhanced Ammo',
+    type: 'item',
+    set: 'custom',
+    printedCode: 'WE-011',
+    text: 'Choose one weapon, that weapon deals double damage this turn. Trash on use.',
+    copies: 5,
+    cost: 50,
+    itemEffects: [{ kind: 'doubleWeaponDamageThisTurn' }],
   },
 ];
 

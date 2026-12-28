@@ -3687,6 +3687,32 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                   }
                 }
 
+                // CIT-003 Enhanced Ammo: choose ONE weapon the player has
+                // (hand, Play Area, or attached to a Partner) that deals
+                // double Damage this turn. The choice prompt applies the
+                // printed Damage again as a per-weapon bonus (the same
+                // modelling as Jim Chapman L1's coin flip); the card itself
+                // follows the usual item disposal. With no eligible weapon
+                // the item is simply trashed (returned to its pile) and no
+                // prompt is raised.
+                const enhancedAmmoEffect = (def.itemEffects ?? []).find(e => e.kind === 'doubleWeaponDamageThisTurn');
+                if (enhancedAmmoEffect !== undefined) {
+                  const weaponIds = [...played.player.hand, ...played.player.playArea, ...(played.player.partnerAttached ?? [])]
+                    .filter(id => cardDef(state, id)?.type === 'weapon');
+                  if (weaponIds.length > 0) {
+                    prompts = [
+                      ...prompts,
+                      {
+                        id: `enhancedAmmo-${seat}-v${state.version}`,
+                        seat,
+                        text: def.text,
+                        options: weaponIds,
+                        payload: { kind: 'enhancedAmmoChooseWeapon' },
+                      },
+                    ];
+                  }
+                }
+
       const newPlayer: PlayerState = {
         ...played.player,
         hp,
@@ -14468,6 +14494,34 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           destination: 'discard',
           reason: 'other',
         });
+      }
+
+      if (kind === 'enhancedAmmoChooseWeapon') {
+        // CIT-003 Enhanced Ammo: the chosen Weapon (in the player's hand,
+        // Play Area, or attached to a Partner) deals double Damage this turn
+        // — the printed Damage is added again to that weapon's per-turn
+        // bonus, mirroring Jim Chapman L1's "this weapon deals double Damage
+        // this turn" coin flip. The bonus clears at the seat's next turn.
+        const chosen = prompt.options[option];
+        if (chosen === undefined) return { ...state, ...nextBase, prompts: newPrompts };
+        const chosenDef = cardDef(state, chosen);
+        const cur = state.seats[seat];
+        if (chosenDef?.type !== 'weapon' || cur === undefined) {
+          return { ...state, ...nextBase, prompts: newPrompts };
+        }
+        const owned = cur.hand.includes(chosen)
+          || cur.playArea.includes(chosen)
+          || (cur.partnerAttached ?? []).includes(chosen);
+        if (!owned) return { ...state, ...nextBase, prompts: newPrompts };
+        const base = chosenDef.damage ?? 0;
+        return {
+          ...state,
+          ...nextBase,
+          seats: state.seats.map(s => (s.seat === seat
+            ? { ...s, weaponDamageBonusById: { ...(s.weaponDamageBonusById ?? {}), [chosen]: (s.weaponDamageBonusById?.[chosen] ?? 0) + base } }
+            : s)),
+          prompts: newPrompts,
+        };
       }
 
       if (kind === 'sherryForceExplore') {
