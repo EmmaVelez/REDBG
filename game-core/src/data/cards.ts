@@ -84,7 +84,7 @@ export const PREMIER_CARDS: ReadonlyArray<CardDef> = [
   { id: 'ma-005', name: 'Bui Kichwa', type: 'infected', set: 'premier', text: 'No effect.', copies: 3, hp: 10, attack: 10, decorations: 1 },
   { id: 'ma-006', name: 'Licker', type: 'infected', set: 'premier', text: 'No effect.', copies: 3, hp: 40, attack: 30, decorations: 3 },
   { id: 'ma-007', name: 'Nemesis (T-Type)', type: 'infected', set: 'premier', text: 'No effect.', copies: 1, hp: 60, attack: 50, decorations: 5 },
-  { id: 'ma-008', name: 'Hunter', type: 'infected', set: 'premier', text: 'No effect.', copies: 2, hp: 25, attack: 20, decorations: 2 },
+  { id: 'ma-008', name: 'Hunter', type: 'infected', set: 'premier', text: 'No effect.', copies: 2, hp: 25, attack: 20, decorations: 4 },
   { id: 'ma-009', name: 'Mimicry Marcus', type: 'infected', set: 'premier', text: 'No effect.', copies: 2, hp: 30, attack: 25, decorations: 2 },
   { id: 'ma-010', name: 'Uroboros Aheri', type: 'infected', set: 'premier', text: 'If not defeated, shuffle back into the Mansion.', copies: 1, hp: 90, attack: 70, decorations: 8, infectedEffects: [{ kind: 'shuffleBackIfNotDefeated' }] },
   { id: 'ma-011', name: 'Dr. Salvador', type: 'infected', set: 'premier', text: 'No effect.', copies: 3, hp: 40, attack: 35, decorations: 3 },
