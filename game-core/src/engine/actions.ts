@@ -1350,6 +1350,10 @@ function applyPendingExploreOutcome(
     removed: defeated ? [...baseState.removed, pe.revealedInstanceId] : baseState.removed,
     mansionDeck: bottomed.deck,
     pendingExplore: undefined,
+    // The deferred window is spent: clear it so the next explore can offer
+    // reactive windows again (callers that resume via applyPendingExploreOutcome
+    // inherit this; handlers that clear it themselves are unaffected).
+    reactiveTrashWindow: undefined,
   };
 }
 
@@ -12630,7 +12634,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // pre-reveal snapshot (deck bottomed / exploreCount + 1 / unchanged).
         const multi = state.alfredMultiExplore;
         if (multi !== undefined) {
-          const clearedM: GameState = { ...cleared, alfredMultiExplore: undefined };
+          const clearedM: GameState = { ...cleared, alfredMultiExplore: undefined, reactiveTrashWindow: undefined };
           const stageM = String(prompt.payload?.stage ?? 'l1');
           let maskM = multi.stagesDone;
           const replayMulti = (deck: readonly string[], count: number): GameState => applyAction({
@@ -12670,7 +12674,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           const deckM = sendToBottom({ deck: clearedM.mansionDeck.filter(id => id !== chosenId) }, chosenId).deck;
           return replayMulti(deckM, multi.exploreCount);
         }
-        if (pe === undefined || pe.prePlayer === undefined) return cleared;
+        if (pe === undefined || pe.prePlayer === undefined) return { ...cleared, reactiveTrashWindow: undefined };
         const stage = String(prompt.payload?.stage ?? 'l1');
         const alfredSeat = Number(prompt.payload?.alfredSeat ?? -1);
         let mask = pe.alfredStagesDone ?? 0;

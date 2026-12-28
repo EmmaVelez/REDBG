@@ -160,6 +160,25 @@ describe('cch-002 Alfred Ashford L1 (bottom & replace)', () => {
     expect(resolved.pendingExplore).toBeUndefined();
   });
 
+  it('offers the window again on a later explore after a decline (resume clears the window)', () => {
+    const { explored } = exploreScenario(1, 1);
+    const prompt = findPrompt(explored, 'l1');
+    const resolved = choose(explored, 1, prompt.id, prompt.options.indexOf('Decline'));
+    expect(resolved.seats[0]?.decorations).toBe(1);
+    // A later explore by the same player: the window must offer again and
+    // hold the (defeating) outcome until Alfred answers.
+    const top2 = mansionTop(resolved, 'ma-001');
+    let s2 = top2.state;
+    const w2 = addCard(s2, 0, 'we-002');
+    s2 = w2.state;
+    s2 = tuneSeat(s2, 0, { turnAmmo: 200, exploresLeft: 1 });
+    const explored2 = applyAction(s2, { type: 'explore', seat: 0, weapons: [w2.id], exploreCount: 1 });
+    const prompt2 = findPrompt(explored2, 'l1');
+    expect(prompt2.seat).toBe(1);
+    expect(explored2.pendingExplore).toBeDefined();
+    expect(explored2.seats[0]?.decorations).toBe(1);
+  });
+
   it('is inactive before L1', () => {
     const { explored } = exploreScenario(0, 0);
     expect(explored.prompts.some(p => p.payload?.kind === 'alfredExploreChoice')).toBe(false);
