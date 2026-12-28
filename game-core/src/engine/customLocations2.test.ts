@@ -66,7 +66,7 @@ describe('Locations batch 2 — data', () => {
 
   it('ships card art for all five', () => {
     for (const id of NEW_IDS) {
-      const p = `src/data/CARD-ART/${id.toUpperCase()}.png`;
+      const p = `src/data/CARD-ART/${id.toUpperCase()}.webp`;
       expect(existsSync(p), p).toBe(true);
     }
   });
@@ -76,7 +76,7 @@ describe('Locations batch 2 — data', () => {
     // 320x436 palette PNGs like LOC-009..023. Titles verified with the
     // local Ollama vision model (gemma4:e2b) against the printed cards.
     for (let i = 1; i <= 8; i++) {
-      const p = `src/data/CARD-ART/LOC-00${i}.png`;
+      const p = `src/data/CARD-ART/LOC-00${i}.webp`;
       expect(existsSync(p), p).toBe(true);
     }
   });

@@ -70,7 +70,7 @@ describe('Locations batch 4 — data', () => {
 
   it('ships card art for both', () => {
     for (const id of NEW_IDS) {
-      const p = `src/data/CARD-ART/${id.toUpperCase()}.png`;
+      const p = `src/data/CARD-ART/${id.toUpperCase()}.webp`;
       expect(existsSync(p), p).toBe(true);
     }
   });

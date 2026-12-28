@@ -85,7 +85,7 @@ describe('cch-001 Allyson data', () => {
       'endOfTurnDamagePerDiscardCard',
       'exploreDamagePerMissingStartingHp',
     ]);
-    expect(existsSync('src/data/CARD-ART/CCH-001.png')).toBe(true);
+    expect(existsSync('src/data/CARD-ART/CCH-001.webp')).toBe(true);
   });
 
   it('does not collide with another definition id', () => {

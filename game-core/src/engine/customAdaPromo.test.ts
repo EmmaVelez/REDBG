@@ -82,7 +82,7 @@ describe('CH-006C Ada Wong (fan promo) — data', () => {
   });
 
   it('ships art under the internal id', () => {
-    expect(existsSync('src/data/CARD-ART/CH-006C.png')).toBe(true);
+    expect(existsSync('src/data/CARD-ART/CH-006C.webp')).toBe(true);
   });
 
   it('is custom-only and pulls the Crossbow def into the game', () => {

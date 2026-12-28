@@ -182,8 +182,8 @@ h1, h2 { margin: 0 0 8px; }
 }
 .card-hidden { color: var(--muted); display: flex; align-items: center; justify-content: center; }
 
-/* --- card art: PNG faces from game-core/src/data/CARD-ART/<ID>.png ---
- * A card with art uses the PNG as its face and the text rows move onto a
+/* --- card art: WebP faces from game-core/src/data/CARD-ART/<ID>.webp ---
+ * A card with art uses the image as its face and the text rows move onto a
  * scrim pinned to the bottom. Cards without art keep the plain frame. */
 .card-art-img {
   position: absolute;

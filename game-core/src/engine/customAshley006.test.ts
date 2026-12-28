@@ -68,7 +68,7 @@ describe('cu-006 Ashley Graham data', () => {
       'turnStartPlusAction',
       'plusBuyPassive',
     ]);
-    expect(existsSync('src/data/CARD-ART/CU-006.png')).toBe(true);
+    expect(existsSync('src/data/CARD-ART/CU-006.webp')).toBe(true);
   });
 });
 

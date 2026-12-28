@@ -1496,7 +1496,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   },
   {
     // AC-000 Martial Arts. NOT `ma-000` — that is the printed code of the
-    // Rachael Foley ooze (see CARD-ART/MA-000.png) and CI-009 shuffles it in by
+    // Rachael Foley ooze (see CARD-ART/MA-000.webp) and CI-009 shuffles it in by
     // that id. Sharing the id made `cardDefs['ma-000']` resolve to this action
     // card, so the ooze was revealed as a non-Infected and never defeated.
     id: 'ac-000',
@@ -2013,7 +2013,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   //  - Own Resource Area pile of 5 (Manny): `copies: 5` plus the
   //    `pilesForScenario` exception below keeps it out of the merged
   //    Explosive pile other custom weapons fold into.
-  // Art: CARD-ART/CW-037.png is the full-card scan, normalized to the folder
+  // Art: CARD-ART/CW-037.webp is the full-card scan, normalized to the folder
   // standard (320px wide, 8-bit indexed palette like CW-034/CW-035).
   {
     id: 'cw-037',
@@ -2825,7 +2825,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   // Remove this card from the game."
   // Roll is deterministic from the game RNG. Prizes land in the hand.
   // RE-KEYED per Manny: the printed code MA-085 collides with the OFFICIAL
-  // Mercenaries card Adjule (an Infected) — id AND CARD-ART/MA-085.png. The
+  // Mercenaries card Adjule (an Infected) — id AND CARD-ART/MA-085.webp. The
   // bfmm-### family (first member) keeps the crate distinct, like the CAC-/CW-
   // fan-family re-keys. One copy per 10 Mansion cards (mansionScaleDivisor).
   {
@@ -2945,7 +2945,7 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   // `pilesForScenario` gives this costed, non-mansion custom its own
   // `custom-CIT-002` pile, so the return-to-pile path is automatic.
   // It is NOT a mansion card.
-  // Art: CARD-ART/CIT-002.png is the full-card scan (Manny's DeviantArt
+  // Art: CARD-ART/CIT-002.webp is the full-card scan (Manny's DeviantArt
   // download), normalized like CW-037: 320 px wide, 256-colour indexed
   // palette, optimized PNG.
   {

@@ -80,7 +80,7 @@ describe('Locations batch 6 — data', () => {
 
   it('ships card art for all five (normalized 320x436, titles verified locally)', () => {
     for (const id of ['loc-024', 'loc-025', 'loc-026', 'loc-027', 'loc-028']) {
-      const p = `src/data/CARD-ART/${id.toUpperCase()}.png`;
+      const p = `src/data/CARD-ART/${id.toUpperCase()}.webp`;
       expect(existsSync(p), p).toBe(true);
     }
   });

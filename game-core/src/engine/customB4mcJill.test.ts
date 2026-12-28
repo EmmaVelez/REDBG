@@ -104,7 +104,7 @@ describe('B4M Jill Valentine data', () => {
   });
 
   it('ships CARD-ART art for the client', () => {
-    expect(existsSync(`src/data/CARD-ART/${CH005.toUpperCase()}.png`)).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${CH005.toUpperCase()}.webp`)).toBe(true);
   });
 });
 

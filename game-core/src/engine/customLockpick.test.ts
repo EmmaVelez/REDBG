@@ -90,7 +90,7 @@ describe('CIT-002 Lockpick — data', () => {
   });
 
   it('ships CARD-ART art for the client', () => {
-    expect(existsSync(`src/data/CARD-ART/${ID}.png`)).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${ID}.webp`)).toBe(true);
   });
 
   it('is NOT part of ALL_CARDS — the room toggle is the only way in', () => {

@@ -71,7 +71,7 @@ describe('Locations batch 10 — data + art', () => {
   });
   it('has normalized art for all six', () => {
     for (const id of ['loc-040', 'loc-041', 'loc-042', 'loc-043', 'loc-044', 'loc-045']) {
-      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.png`)).toBe(true);
+      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.webp`)).toBe(true);
     }
   });
 });

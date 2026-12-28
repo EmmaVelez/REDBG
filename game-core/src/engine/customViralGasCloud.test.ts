@@ -78,7 +78,7 @@ describe('BFMM-003 Viral Gas Cloud — data', () => {
     );
     // The printed code MA-094 belongs to the official Mercenaries Los Ganados.
     expect(CUSTOM_CARDS.find(c => c.id === 'ma-094')).toBeUndefined();
-    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.png`), ID).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.webp`), ID).toBe(true);
   });
 
   test('damage helper: 10 per Action card, 0 for other cards', () => {

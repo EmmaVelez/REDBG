@@ -85,7 +85,7 @@ describe('Back For More - normalized legacy customs', () => {
 describe('Back For More - data integrity', () => {
   it('ships art for every expansion card', () => {
     for (const id of EXPANSION_IDS) {
-      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.png`), id).toBe(true);
+      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.webp`), id).toBe(true);
     }
   });
 

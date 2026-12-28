@@ -125,7 +125,7 @@ describe('CH-006 fan prints — data', () => {
 
   it('ships art under the internal ids, not the printed code', () => {
     for (const id of IDS) {
-      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.png`), id).toBe(true);
+      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.webp`), id).toBe(true);
     }
   });
 

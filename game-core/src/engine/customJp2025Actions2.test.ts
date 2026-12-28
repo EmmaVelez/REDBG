@@ -53,7 +53,7 @@ describe('JP-2025 actions batch 2 — data', () => {
 
   it('ships art for all four', () => {
     for (const id of IDS) {
-      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.png`), id).toBe(true);
+      expect(existsSync(`src/data/CARD-ART/${id.toUpperCase()}.webp`), id).toBe(true);
     }
   });
 });

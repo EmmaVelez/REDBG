@@ -144,7 +144,7 @@ describe('b4m-ch-002 Jake Muller (CH-002) — data', () => {
   });
 
   it('ships CARD-ART art for the client', () => {
-    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.png`)).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.webp`)).toBe(true);
   });
 });
 

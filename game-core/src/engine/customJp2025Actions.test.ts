@@ -47,7 +47,7 @@ describe('JP 2025 actions — data', () => {
 
   it('ships art for both', () => {
     for (const id of ['CAC-005', 'CAC-010']) {
-      expect(existsSync(`src/data/CARD-ART/${id}.png`), id).toBe(true);
+      expect(existsSync(`src/data/CARD-ART/${id}.webp`), id).toBe(true);
     }
   });
 });

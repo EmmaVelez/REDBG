@@ -132,7 +132,7 @@ describe('Fan JP 2025 set — data', () => {
     for (const id of IDS) {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const fs = require('fs') as { existsSync(p: string): boolean };
-      expect(fs.existsSync(require('path').join(dir, `${id.toUpperCase()}.png`))).toBe(true);
+      expect(fs.existsSync(require('path').join(dir, `${id.toUpperCase()}.webp`))).toBe(true);
     }
   });
 });

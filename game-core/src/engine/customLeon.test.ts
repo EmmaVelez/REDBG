@@ -72,7 +72,7 @@ describe('b4m-ch-015 Leon Kennedy — data', () => {
     expect(def?.abilities).toHaveLength(1);
     expect(def?.abilities?.[0]?.level).toBe(1);
     expect(def?.text).toBe('Once per round, when another Player Trashes a card, you can put that card into your Hand.');
-    expect(existsSync('src/data/CARD-ART/B4M-CH-015.png')).toBe(true);
+    expect(existsSync('src/data/CARD-ART/B4M-CH-015.webp')).toBe(true);
   });
 });
 

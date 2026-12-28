@@ -149,7 +149,7 @@ describe('b4m-ch-011 Piers Nivans (CH-011) — data', () => {
   });
 
   it('ships CARD-ART art for the client', () => {
-    expect(existsSync(`src/data/CARD-ART/${CH011.toUpperCase()}.png`)).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${CH011.toUpperCase()}.webp`)).toBe(true);
   });
 });
 
@@ -259,7 +259,7 @@ describe('b4m-ch-010 Piers Nivans (CH-010) — data', () => {
   });
 
   it('ships CARD-ART art for the client', () => {
-    expect(existsSync(`src/data/CARD-ART/${CH010.toUpperCase()}.png`)).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${CH010.toUpperCase()}.webp`)).toBe(true);
   });
 });
 

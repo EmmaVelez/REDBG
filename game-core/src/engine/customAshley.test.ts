@@ -119,7 +119,7 @@ describe('cu-004 Ashley Graham data', () => {
       'ashleyBottomInfectedOnExplore',
       'ashleyImmuneToBottomedInfectedThisTurn',
     ]);
-    expect(existsSync('src/data/CARD-ART/CU-004.png')).toBe(true);
+    expect(existsSync('src/data/CARD-ART/CU-004.webp')).toBe(true);
   });
 
   it('gate of 0 means she STARTS at Level 1; Level 2 at 6 Decorations', () => {

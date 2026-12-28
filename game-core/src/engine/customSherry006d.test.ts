@@ -99,7 +99,7 @@ describe('ch-006d Sherry Birkin data', () => {
       { kind: 'splitPartnerDamageWithMain', level: 1 },
       { kind: 'gainAmmoOrItemFromResourceArea', level: 2 },
     ]);
-    expect(existsSync('src/data/CARD-ART/CH-006D.png')).toBe(true);
+    expect(existsSync('src/data/CARD-ART/CH-006D.webp')).toBe(true);
   });
 
   it('gates L1 at 0 and L2 at 4 Decorations', () => {

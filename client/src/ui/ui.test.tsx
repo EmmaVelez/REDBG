@@ -117,7 +117,7 @@ describe('CardView (T03)', () => {
   });
 
   it('uses the CARD-ART PNG as the card face when one exists', () => {
-    const majini = PREMIER_CARDS.find(c => c.id === 'ma-001'); // MA-001.png exists
+    const majini = PREMIER_CARDS.find(c => c.id === 'ma-001'); // MA-001.webp exists
     expect(majini).toBeDefined();
     if (majini === undefined) return;
 
@@ -182,7 +182,7 @@ describe('CardView (T03)', () => {
   });
 
   it('artOnly gives the hand/pile face an art-only card (rows stay for the hover reveal)', () => {
-    const majini = PREMIER_CARDS.find(c => c.id === 'ma-001'); // MA-001.png exists
+    const majini = PREMIER_CARDS.find(c => c.id === 'ma-001'); // MA-001.webp exists
     expect(majini).toBeDefined();
     if (majini === undefined) return;
 
@@ -205,7 +205,7 @@ describe('CardView (T03)', () => {
   });
 
   it('gives a character card the art-only face too, so it matches the resource piles', () => {
-    const chris = PREMIER_CARDS.find(c => c.id === 'ch-008'); // CH-008.png exists
+    const chris = PREMIER_CARDS.find(c => c.id === 'ch-008'); // CH-008.webp exists
     expect(chris).toBeDefined();
     if (chris === undefined) return;
     const artOnly = renderToStaticMarkup(<CardView def={chris} compact artOnly decorations={0} />);
@@ -220,7 +220,7 @@ describe('CardView (T03)', () => {
   });
 
   it('fills the character portrait window with the PNG when one exists', () => {
-    const chris = PREMIER_CARDS.find(c => c.id === 'ch-008'); // CH-008.png exists
+    const chris = PREMIER_CARDS.find(c => c.id === 'ch-008'); // CH-008.webp exists
     expect(chris).toBeDefined();
     if (chris === undefined) return;
     const html = renderToStaticMarkup(<CardView def={chris} decorations={0} />);
@@ -2715,7 +2715,7 @@ describe('CardReference includes the CH-006 fan character prints', () => {
     const html = renderToStaticMarkup(<CardReference />);
     // The id label rendered above the card tile.
     expect(html).toContain('ch-006d');
-    // The art is picked up from CARD-ART/CH-006D.png.
+    // The art is picked up from CARD-ART/CH-006D.webp.
     expect(html).toMatch(/CH-006D/i);
   });
 });

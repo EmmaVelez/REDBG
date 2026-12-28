@@ -111,7 +111,7 @@ describe('B4M-WE-008P Albert 01-R — data', () => {
   });
 
   it('ships CARD-ART art for the client', () => {
-    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.png`)).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.webp`)).toBe(true);
   });
 });
 

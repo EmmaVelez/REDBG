@@ -142,7 +142,7 @@ describe('CW-037 Proximity Bomb — data', () => {
   });
 
   it('ships CARD-ART art for the client', () => {
-    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.png`)).toBe(true);
+    expect(existsSync(`src/data/CARD-ART/${ID.toUpperCase()}.webp`)).toBe(true);
   });
 });
 
