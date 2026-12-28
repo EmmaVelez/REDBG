@@ -2428,27 +2428,9 @@ function startTurnInternal(state: GameState): GameState {
     });
   }
 
-  // cch-001 Allyson L1: at the start of her turn she gets +count cards, on
-  // top of the normal end-of-turn refill hand.
-  const startDraw = mainAbils.find(a => a.kind === 'turnStartDrawCards');
-  if (
-    startDraw !== undefined && startDraw.kind === 'turnStartDrawCards' &&
-    !turnPlayer.dead && !turnPlayer.downed
-  ) {
-    const sd = drawWithReshuffle({
-      deck: turnPlayer.inventory,
-      discard: turnPlayer.discard,
-      count: startDraw.count,
-      rngState: nextRng,
-    });
-    nextRng = sd.rngState;
-    turnPlayer = {
-      ...turnPlayer,
-      hand: [...turnPlayer.hand, ...sd.hand],
-      inventory: sd.deck,
-      discard: sd.discard,
-    };
-  }
+  // cch-001 Allyson L1's bonus draw is END of turn (after the refill to 5,
+  // before the discard-pile damage) — handled in actions.ts endTurn via
+  // 'endOfTurnDrawCards', not here.
 
   // Stuffed Deer Room (loc-037): reveal the top Inventory card; if it is an
   // action, arm a free auto-play (the applyAction wrapper plays it, no Action).

@@ -859,22 +859,6 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         );
       }
 
-      // cch-001 Allyson L1: at the end of her turn she takes `amount` Damage
-      // per card in her Discard Pile. This is the timing BEFORE the end-of-turn
-      // discard, so the hand and Play Area she is about to discard do not
-      // count �?" only cards banked in the Discard Pile during the turn do.
-      const discardPenalty = characterAbilities(state, seat)
-        .find(a => a.kind === 'endOfTurnDamagePerDiscardCard');
-      if (discardPenalty !== undefined && discardPenalty.kind === 'endOfTurnDamagePerDiscardCard' &&
-          !player.downed && !player.dead && hordeHp > 0) {
-        const penalty = discardPenalty.amount * player.discard.length;
-        if (penalty > 0) {
-          const ric = applyRicardoDamage(state, seat, hordeHp, penalty);
-          state = ric.state;
-          hordeHp = ric.hp;
-        }
-      }
-
       const ctx = advanceTurn({
         seatCount: state.seats.length,
         activeSeat: seat,
@@ -950,6 +934,34 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
       }
       const inventoryDrawCount = drawCount - storageDrawCount;
       const d = drawWithReshuffle({ deck: currentInventory, discard: discardAfterTrash, count: inventoryDrawCount, rngState: state.rngState });
+
+      // cch-001 Allyson L1: at the end of her turn, after drawing her hand back
+      // to 5, she draws +count more cards, then takes `amount` Damage per card
+      // in her Discard Pile. The draw happens before the damage so the newly
+      // drawn cards land in hand, not discard, and don't count toward the penalty.
+      const endDraw = characterAbilities(state, seat).find(a => a.kind === 'endOfTurnDrawCards');
+      let endDrawResult = d;
+      if (endDraw !== undefined && endDraw.kind === 'endOfTurnDrawCards' &&
+          !player.downed && !player.dead && hordeHp > 0) {
+        const ed = drawWithReshuffle({ deck: d.deck, discard: d.discard, count: endDraw.count, rngState: d.rngState });
+        endDrawResult = { ...ed, hand: [...d.hand, ...ed.hand] };
+      }
+
+      // cch-001 Allyson L1: 5 Damage per card in her Discard Pile, calculated
+      // AFTER the end-of-turn hand refill + Allyson's bonus draw, but on the
+      // discard pile as it was when the turn ended (cards banked during the
+      // turn; the hand/Play Area about to be discarded do not count).
+      const discardPenalty = characterAbilities(state, seat).find(a => a.kind === 'endOfTurnDamagePerDiscardCard');
+      if (discardPenalty !== undefined && discardPenalty.kind === 'endOfTurnDamagePerDiscardCard' &&
+          !player.downed && !player.dead && hordeHp > 0) {
+        const penalty = discardPenalty.amount * player.discard.length;
+        if (penalty > 0) {
+          const ric = applyRicardoDamage(state, seat, hordeHp, penalty);
+          state = ric.state;
+          hordeHp = ric.hp;
+        }
+      }
+
       const storageHand = storageDeckBefore.slice(0, storageDrawCount);
       const storageAfter = storageDeckBefore.slice(storageDrawCount);
       const cardsAfterStorage = storageHand.length === 0
@@ -967,9 +979,9 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         ...player,
         hp: hordeHp,
         ...(partnerHpOut !== undefined ? { partnerHp: partnerHpOut } : {}),
-        hand: [...keptIds, ...d.hand, ...storageHand],
-        inventory: d.deck,
-        discard: d.discard,
+        hand: [...keptIds, ...endDrawResult.hand, ...storageHand],
+        inventory: endDrawResult.deck,
+        discard: endDrawResult.discard,
         playArea: [...heldThisTurn, ...proximityKeptIds.filter(id => !trashSet.has(id)), ...b4mKeptPlayAreaWeaponSet],
         // "Trash at the end of the turn" applies from ANY zone the seat owns;
         // strip the id from the attachment lists too, or the returned card
@@ -1016,7 +1028,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         removed: currentRemoved,
         activeSeat: ctx.activeSeat,
         turnNumber: ctx.turnNumber,
-        rngState: d.rngState,
+        rngState: endDrawResult.rngState,
         cards: cardsAfterStorage,
         storage: storageAfter,
         ...(state.infectionDeck !== undefined ? { infectionDeck: infectionDeckOut } : {}),
@@ -1038,7 +1050,7 @@ function applyEndOfTurn(state: GameState, seat: number, nextBase: { version: num
         removed: currentRemoved,
         activeSeat: ctx.activeSeat,
         turnNumber: ctx.turnNumber,
-        rngState: d.rngState,
+        rngState: endDrawResult.rngState,
         ...(state.infectionDeck !== undefined ? { infectionDeck: infectionDeckOut } : {}),
         mansionAttachments: currentAttachments,
         attachmentTrashCounts: currentTrashCounts,

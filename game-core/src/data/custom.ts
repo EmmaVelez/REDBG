@@ -177,25 +177,25 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
   {
     // Fan character (CCH-001). The print code CH-006 is already the official
     // Ada Wong, so Manny chose the CCH prefix for this card.
-    // L1: +2 cards at turn start; at the end of her turn she takes 5 Damage
-    // per card in her Discard Pile (counted BEFORE the end-of-turn discard).
+    // L1: at the end of her turn, after drawing her hand back to 5, she draws
+    // +2 more cards; then she takes 5 Damage per card in her Discard Pile.
     // L2: her explores deal extra Damage equal to the gap between her printed
     // starting Health (75) and her current Health.
     id: 'cch-001',
     name: 'Allyson',
     type: 'character',
     set: 'custom',
-    text: 'At the start of her turn, Allyson gets +2 cards. At the end of her turn she takes 5 damage per card in her discard pile.\nAllyson deals additional damage during her explores equal to the difference between her starting health and current health.',
+    text: 'At the end of her turn, after drawing her hand to 5, Allyson draws +2 cards, then takes 5 damage per card in her discard pile.\nAllyson deals additional damage during her explores equal to the difference between her starting health and current health.',
     copies: 1,
     maxHp: 75,
     level1At: 1,
     level2At: 5,
     levels: [
-      { level: 1, text: 'At the start of her turn, Allyson gets +2 cards. At the end of her turn she takes 5 damage per card in her discard pile.' },
+      { level: 1, text: 'At the end of her turn, after drawing her hand to 5, Allyson draws +2 cards, then takes 5 damage per card in her discard pile.' },
       { level: 2, text: 'Allyson deals additional damage during her explores equal to the difference between her starting health and current health.' },
     ],
     abilities: [
-      { kind: 'turnStartDrawCards', count: 2, level: 1 },
+      { kind: 'endOfTurnDrawCards', count: 2, level: 1 },
       { kind: 'endOfTurnDamagePerDiscardCard', amount: 5, level: 1 },
       { kind: 'exploreDamagePerMissingStartingHp', level: 2 },
     ],

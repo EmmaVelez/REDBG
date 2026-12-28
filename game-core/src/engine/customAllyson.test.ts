@@ -12,8 +12,8 @@ import type { CardDef, CardInstance, GameState } from '../types';
  * cch-001 Allyson (fan CHARACTER, prints CH-006, 75 Health).
  *
  * L1 (1 Decoration):
- *   "At the start of her turn, Allyson gets +2 cards. At the end of her turn
- *    she takes 5 damage per card in her discard pile."
+ *   "At the end of her turn, after drawing her hand back to 5, Allyson draws
+ *    +2 more cards, then takes 5 Damage per card in her Discard Pile."
  * L2 (5 Decorations):
  *   "Allyson deals additional damage during her explores equal to the
  *    difference between her starting health and current health."
@@ -81,7 +81,7 @@ describe('cch-001 Allyson data', () => {
     expect(def!.level1At).toBe(1);
     expect(def!.level2At).toBe(5);
     expect(def!.abilities?.map(a => a.kind)).toEqual([
-      'turnStartDrawCards',
+      'endOfTurnDrawCards',
       'endOfTurnDamagePerDiscardCard',
       'exploreDamagePerMissingStartingHp',
     ]);
@@ -94,20 +94,21 @@ describe('cch-001 Allyson data', () => {
   });
 });
 
-describe('cch-001 L1 turn-start draw', () => {
-  it('draws +2 cards at the start of her turn at L1', () => {
-    const s = seat0(base(), { level: 1, decorations: 1 });
-    const handBefore = s.seats[0]!.hand.length;
-    const invBefore = s.seats[0]!.inventory.length;
+describe('cch-001 L1 end-of-turn draw', () => {
+  it('draws +2 more cards at the end of her turn at L1, after the refill to 5', () => {
+    // Same base state branched to L1 / L0 so only the bonus draw differs.
+    const s0 = base();
+    const atL1 = seat0(s0, { level: 1, decorations: 1 });
+    const atL0 = seat0(s0, { level: 0, decorations: 0 });
 
-    const next = startTurn(s);
+    const nextL1 = applyAction(atL1, { type: 'endTurn', seat: 0 });
+    const nextL0 = applyAction(atL0, { type: 'endTurn', seat: 0 });
 
-    expect(next.seats[0]!.hand.length).toBe(handBefore + 2);
-    expect(next.seats[0]!.inventory.length).toBe(invBefore - 2);
+    expect(nextL1.seats[0]!.hand.length).toBe(nextL0.seats[0]!.hand.length + 2);
   });
 
-  it('draws no extra cards before L1', () => {
-    const s = seat0(base(), { level: 0, decorations: 0 });
+  it('draws nothing extra at the start of her turn', () => {
+    const s = seat0(base(), { level: 1, decorations: 1 });
     const handBefore = s.seats[0]!.hand.length;
 
     const next = startTurn(s);

@@ -1054,9 +1054,10 @@ export type CharacterAbility =
   | { readonly kind: "splitPartnerDamageWithMain"; readonly level: 1 | 2 }
   /** cu-006 Ashley Graham L2: at the beginning of her turn, +amount Action. */
   | { readonly kind: "turnStartPlusAction"; readonly amount: number; readonly level: 1 | 2 }
-  /** cch-001 Allyson L1: at the start of her turn, +count cards (on top of
-   *  the end-of-turn refill hand). */
-  | { readonly kind: "turnStartDrawCards"; readonly count: number; readonly level: 1 | 2 }
+  /** cch-001 Allyson L1: at the end of her turn, after the normal hand refill
+   *  (draw to 5), draws +count more cards, before the end-of-turn damage is
+   *  calculated. */
+  | { readonly kind: "endOfTurnDrawCards"; readonly count: number; readonly level: 1 | 2 }
   /** Fan Ada Wong promo (CH-006C) L2: at the beginning of her turn, every other
    *  living player trashes the top card of their Inventory. */
   | { readonly kind: "turnStartOtherPlayersTrashInventoryTop"; readonly level: 1 | 2 }
@@ -1139,7 +1140,7 @@ export type CharacterAbility =
    *  draw `cards` and deal +`amount` Damage this turn. */
   | { readonly kind: "turnStartCardsAndDamageIfHpAtMost"; readonly hpThreshold: number; readonly cards: number; readonly amount: number; readonly level: 1 | 2 }
   /** b4m-ch-021 Ada: name a card type and reveal the top of the Inventory;
-   *  at L2 a match is drawn and grants +1 Buy this turn. */
+   *  if the revealed card matches the named type, draw it and grant +1 Buy this turn. */
   | { readonly kind: "nameTypeRevealInventoryTopBuy"; readonly level: 1 | 2 }
   /** b4m-ch-022 Agent L1: cards of the chosen type cost `amount` less to buy. */
   | { readonly kind: "chosenCardTypeBuyDiscount"; readonly amount: number; readonly level: 1 | 2 }
