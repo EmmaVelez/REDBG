@@ -136,6 +136,7 @@ export function resolveAllyExplore(
     weapons,
     ammo: combinedAmmo,
     bonusDamage,
+    perWeaponBonusDamage: target.perWeaponDamageBonusThisTurn ?? 0,
     revealed: {
       ...(revealedDef ?? ({} as CardDef)),
       hp: (revealedDef?.hp ?? 0) + nemesisPursuitBuff(state).hp,

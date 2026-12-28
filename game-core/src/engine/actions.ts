@@ -2773,8 +2773,13 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             );
 
             let weaponDamageBonusThisTurn = played.player.weaponDamageBonusThisTurn;
+            let perWeaponDamageBonusThisTurn = played.player.perWeaponDamageBonusThisTurn ?? 0;
             for (const e of def.actionEffects ?? []) {
               if (e.kind === 'allWeaponsPlusDamageThisTurn') {
+                // Deadly Aim: +amount to EACH Weapon used this turn.
+                perWeaponDamageBonusThisTurn += e.amount;
+              } else if (e.kind === 'characterPlusDamageThisTurn') {
+                // Melee (ac-046): flat +amount Damage this turn.
                 weaponDamageBonusThisTurn += e.amount;
               }
             }
@@ -2799,6 +2804,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
                 : played.player.playArea,
               partnerAttached,
               weaponDamageBonusThisTurn,
+              perWeaponDamageBonusThisTurn,
               turnGold: played.player.turnGold + actionBonus(seatAbilities(state, seat), def) + trashEffectBonus(seatAbilities(state, seat), def),
             };
             let ac015Rng = played.rngState;
@@ -5724,6 +5730,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           weapons: exploreWeapons,
           ammo: ammoForEffects,
           bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + ayaRifleKnifeBonus + ayaMultiBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + perDiscardCardBonus + blowbackBonus + proximityBonusMulti + armedLauncherEffect - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0) + (player.b4mAssistBonusDamage ?? 0),
+          perWeaponBonusDamage: player.perWeaponDamageBonusThisTurn ?? 0,
           knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat),
           ammoCardsInPlayArea,
           inventoryCount: player.inventory.length,
@@ -7122,7 +7129,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         if (revealedDef && false) {}
         // Treat the two revealed cards; if either is infected, battle combined with current explore damage.
         const infectedTargets = [revealedDef, secondDef].filter(d => d?.type === 'infected');
-        const exploreDmg = computeDamage({ weapons: exploreWeapons, ammo: ammoForEffects, bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0), knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat), revealedInfectedHps: infectedTargets.map(d => d?.hp ?? 0) });
+        const exploreDmg = computeDamage({ weapons: exploreWeapons, ammo: ammoForEffects, bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0), perWeaponBonusDamage: player.perWeaponDamageBonusThisTurn ?? 0, knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat), revealedInfectedHps: infectedTargets.map(d => d?.hp ?? 0) });
         // resolve combined battle
         const multiResult = resolveMultiExplore({
           damage: exploreDmg,
@@ -7211,7 +7218,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       if (revealedDef?.type === 'event' && (revealedDef.id === 'ma-038' || revealedDef.id === 'b4m-ma-088')) {
         // Explosive Barrel: if total damage >= 80, each exploring char takes 30;
         // otherwise +30 damage collectively and +1 Explore. Then remove card.
-        const evDamage = computeDamage({ weapons: exploreWeapons, ammo: ammoForEffects, bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0), knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat) });
+        const evDamage = computeDamage({ weapons: exploreWeapons, ammo: ammoForEffects, bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + (player.firstExploreDamageBonus ?? 0) + pendingSkillDamage - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0), perWeaponBonusDamage: player.perWeaponDamageBonusThisTurn ?? 0, knifeUsesEarlierThisTurn: knifeWeaponsUsedThisTurn(state, seat) });
         let ricHp = player.hp;
         if (evDamage >= 80) {
           const ricBarrel = applyRicardoDamage(state, seat, player.hp, 30);
@@ -8023,6 +8030,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         revealBonus: player.helenaRevealBonus ?? 0,
         ammo: ammoForEffects,
         bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + campaignDamage + starCrossedBonus + ayaRifleKnifeBonus + ayaMultiBonus + (player.firstExploreDamageBonus ?? 0) + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + pendingSkillDamage + perDiscardCardBonus + blowbackBonus + proximityBonus - mazeDamagePenalty(state, player.playArea.filter(id => cardDef(state, id)?.type === 'action').length) + (state.greenhouseDamageBonus?.seat === player.seat ? state.greenhouseDamageBonus.amount : 0) + (player.b4mAssistBonusDamage ?? 0),
+        perWeaponBonusDamage: player.perWeaponDamageBonusThisTurn ?? 0,
         ammoCardsInPlayArea,
         ammoX10InDiscardCount: ammoX10CountInDiscard(state, seat),
         revealed: {

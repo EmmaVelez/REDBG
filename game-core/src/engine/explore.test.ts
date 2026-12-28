@@ -15,6 +15,15 @@ test('computeDamage bonusDamage 10, no weapons, ammo 0', () => {
   expect(computeDamage({ weapons: [], ammo: 0, bonusDamage: 10 })).toBe(10);
 });
 
+test('computeDamage perWeaponBonusDamage applies once per Weapon used (Deadly Aim)', () => {
+  // Two Weapons: +10 each = +20 on top of printed Damage.
+  expect(computeDamage({ weapons: [{ damage: 10, ammoReq: 20 }, { damage: 20, ammoReq: 30 }], ammo: 50, bonusDamage: 0, perWeaponBonusDamage: 10 })).toBe(50);
+  // One Weapon: +10 once, stacked on the flat bonus.
+  expect(computeDamage({ weapons: [{ damage: 10, ammoReq: 20 }], ammo: 50, bonusDamage: 5, perWeaponBonusDamage: 10 })).toBe(25);
+  // No Weapons: the per-Weapon bonus contributes nothing.
+  expect(computeDamage({ weapons: [], ammo: 0, bonusDamage: 10, perWeaponBonusDamage: 10 })).toBe(10);
+});
+
 test('computeDamage Full-Bore', () => {
   expect(computeDamage({ weapons: [{ damage: 40, ammoReq: 70, weaponEffects: [{ kind: 'plusDamageIfAmmoAbove', threshold: 100, amount: 30 }] }], ammo: 120, bonusDamage: 0 })).toBe(70);
     expect(computeDamage({ weapons: [{ damage: 40, ammoReq: 70, weaponEffects: [{ kind: 'plusDamageIfAmmoAbove', threshold: 100, amount: 30 }] }], ammo: 100, bonusDamage: 0 })).toBe(40);

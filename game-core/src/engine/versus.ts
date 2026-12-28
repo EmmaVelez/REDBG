@@ -119,6 +119,7 @@ export function applyVersusDefeat(
           buysLeft: 0,
           exploresLeft: 0,
           weaponDamageBonusThisTurn: 0,
+          perWeaponDamageBonusThisTurn: 0,
         }
       : s)),
   };

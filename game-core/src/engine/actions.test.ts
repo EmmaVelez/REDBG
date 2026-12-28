@@ -108,9 +108,23 @@ test('play action card (Deadly Aim)', () => {
   expect(p0(s).hand).not.toContain('a1');
   expect(p0(s).playArea).toContain('a1');
   expect(p0(s).actionsLeft).toBe(0);
-  expect(p0(s).weaponDamageBonusThisTurn).toBe(10);
+  // Deadly Aim is PER-WEAPON (+10 to each Weapon used), not a flat bonus.
+  expect(p0(s).weaponDamageBonusThisTurn).toBe(0);
+  expect(p0(s).perWeaponDamageBonusThisTurn).toBe(10);
   expect(s.version).toBe(2);
   expect(s.log.length).toBe(1);
+});
+
+test('Deadly Aim: +10 Damage to EACH Weapon used in the Explore', () => {
+  // Two Handguns (10 Damage each) + Chris L1 (+5 per Infected fought).
+  const played = applyAction(baseState({ seat0: { turnAmmo: 100 } }), { type: 'playActionCard', seat: 0, instanceId: 'a1' });
+  expect(exploreDamage(played, 0, ['w1', 'w2'])).toBe(20 + 20 + 5);
+  expect(exploreDamage(played, 0, ['w1'])).toBe(10 + 10 + 5);
+  // The reducer agrees: a 40-Health Majini falls to the two-Weapon Explore
+  // (45 Damage), where the old flat +10 (35 Damage) would have failed.
+  const tough = { ...played, cardDefs: { ...played.cardDefs, 'ma-1': { ...played.cardDefs['ma-1']!, hp: 40 } } };
+  const next = applyAction(tough, { type: 'explore', seat: 0, weapons: ['w1', 'w2'], exploreCount: 1 });
+  expect(next.seats[0]!.decorations).toBe(1);
 });
 
 test('play action card with bonuses (Merchant)', () => {

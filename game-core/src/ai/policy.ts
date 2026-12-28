@@ -469,6 +469,7 @@ function withSpentTurnPoolsZeroed(state: GameState, seat: number): GameState {
             buysLeft: 0,
             exploresLeft: 0,
             weaponDamageBonusThisTurn: 0,
+            perWeaponDamageBonusThisTurn: 0,
           }
         : s,
     ),

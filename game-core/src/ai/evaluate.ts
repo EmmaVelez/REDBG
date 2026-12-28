@@ -545,6 +545,7 @@ function truncActionCredit(cardDef: CardDef): number {
   let v = 0;
   for (const e of cardDef.actionEffects) {
     if (e.kind === 'allWeaponsPlusDamageThisTurn') v += e.amount * 2;
+    else if (e.kind === 'characterPlusDamageThisTurn') v += e.amount * 2;
     else if (e.kind === 'recoverWeaponFromDiscardToHand') v += 12;
     else if (e.kind === 'moveHandCardToTopOfInventory') v += 6;
     else if (e.kind === 'negateWeaponCost40OrLessFromHand') v += 8;

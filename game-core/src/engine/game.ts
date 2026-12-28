@@ -878,6 +878,7 @@ export function setup(setup: GameSetup, cards: ReadonlyArray<CardDef>, piles: Re
       buysLeft: 1,
       exploresLeft: 1,
       weaponDamageBonusThisTurn: 0,
+      perWeaponDamageBonusThisTurn: 0,
       damageMultiplierThisTurn: undefined,
 ...(infectionMode ? { infectionCards: [] as string[], isInfectedCharacter: def?.infectedCharacter === true, exploredOrAttackedThisTurn: false } : {}),
     gainedThisTurn: [],
@@ -1729,6 +1730,7 @@ function startTurnInternal(state: GameState): GameState {
       buysLeft: 0,
       exploresLeft: 0,
       weaponDamageBonusThisTurn: 0,
+      perWeaponDamageBonusThisTurn: 0,
       exploredOrAttackedThisTurn: false,
       targetedBy: undefined,
     };
@@ -1802,6 +1804,7 @@ function startTurnInternal(state: GameState): GameState {
       buysLeft: 1,
       exploresLeft: 1,
       weaponDamageBonusThisTurn: 0,
+      perWeaponDamageBonusThisTurn: 0,
       damageMultiplierThisTurn: undefined,
       b4mWeaponTagBonusesThisTurn: undefined,
       gainedThisTurn: [],
@@ -2045,6 +2048,7 @@ function startTurnInternal(state: GameState): GameState {
     // B4M-CH-006 Sherry L1: +10 Damage this turn instead when she was already
     // at full Health at the beginning of the turn.
     weaponDamageBonusThisTurn: skillTurn.damageThisTurn + krauserBonus + chrisL1TurnDamageBonus(state, player.seat) + healOrElse.bonus,
+    perWeaponDamageBonusThisTurn: 0,
     damageMultiplierThisTurn: undefined,
     ...(player.isInfectedCharacter === true
       ? {

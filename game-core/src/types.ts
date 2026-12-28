@@ -451,7 +451,8 @@ export type ItemEffect =
   | { readonly kind: "storageBox" } // CIT-001: move any number of hand cards into the shared storage deck, shuffle it, then allow drawing from it next turn; may add a Rocket Launcher when the deck is large enough
 
 export type ActionEffect =
-  | { readonly kind: "allWeaponsPlusDamageThisTurn"; readonly amount: number } // Deadly Aim: +10
+  | { readonly kind: "allWeaponsPlusDamageThisTurn"; readonly amount: number } // Deadly Aim: +10 to EACH Weapon used this turn
+  | { readonly kind: "characterPlusDamageThisTurn"; readonly amount: number } // Melee (ac-046): flat +10 Damage this turn
   | { readonly kind: "recoverWeaponFromDiscardToHand" }                      // Reload (choice via Prompt)
   | { readonly kind: "moveHandCardToTopOfInventory" }                        // Umbrella Corp (choice via Prompt)
   | { readonly kind: "trashHandCard" }                                       // Ominous Battle (choice via Prompt)
@@ -1225,8 +1226,11 @@ export interface PlayerState {
   readonly actionsLeft: number;
   readonly buysLeft: number;
   readonly exploresLeft: number;
-  /** Temporary per-turn combat bonus (Deadly Aim etc.). */
+  /** Temporary per-turn combat bonus (flat, added once per Explore). */
   readonly weaponDamageBonusThisTurn: number;
+  /** Per-Weapon-Used per-turn combat bonus (Deadly Aim: +amount for EACH
+   *  Weapon used in an Explore). Optional for older saved/test states. */
+  readonly perWeaponDamageBonusThisTurn?: number;
   /** B4M-AC-012: turn number on which this Player played "Pursue And Evade". */
   readonly b4mPursueUsedTurn?: number;
   /** B4M-AC-006: this Player chose the end-of-turn Mansion peek on `turnNumber`. */

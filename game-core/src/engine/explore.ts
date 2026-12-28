@@ -67,6 +67,8 @@ export interface DamageParams {
   readonly weapons: readonly ExploreWeapon[];
   readonly ammo: number;
   readonly bonusDamage: number;
+  /** Bonus Damage per Weapon used (Deadly Aim): added once per weapon. */
+  readonly perWeaponBonusDamage?: number;
   /** Knife-tagged weapons this seat already used in EARLIER explores this
    *  turn (Survival Knife counts "every other Knife Weapon used this turn"). */
   readonly knifeUsesEarlierThisTurn?: number;
@@ -110,7 +112,8 @@ export function weaponBaseDamage(def: CardDef | undefined, discardPileSize: numb
 
 export function computeDamage(params: DamageParams): number {
   const { weapons, ammo, bonusDamage } = params;
-  let damage = weapons.reduce((sum, weapon) => sum + weapon.damage, 0) + bonusDamage;
+  let damage = weapons.reduce((sum, weapon) => sum + weapon.damage, 0) + bonusDamage
+    + (params.perWeaponBonusDamage ?? 0) * weapons.length;
 
   for (let weaponIndex = 0; weaponIndex < weapons.length; weaponIndex++) {
     const weapon = weapons[weaponIndex];
@@ -401,6 +404,7 @@ export function exploreDamage(
     inventoryCount: player.inventory.length,
     discardWeaponTagCounts,
     bonusDamage: player.weaponDamageBonusThisTurn + abilityDamage + ayaRifleKnife + ayaMulti + starCrossedBonus + perDiscardCardBonus + perActionBonus + selfHpBonus + costGateBonus + multiWeaponBonus + (armedLauncherAmount * battledCount),
+    perWeaponBonusDamage: player.perWeaponDamageBonusThisTurn ?? 0,
     damageMultiplier: player.damageMultiplierThisTurn ?? 1,
     infectedBattledThisTurn: battledCount,
     revealedInfectedHps: previewRevealedHps,
@@ -413,10 +417,10 @@ export type ExploreOutcome =
   | { readonly kind: 'nonInfected'; readonly cardId: string }
   | { readonly kind: 'insufficientAmmo'; readonly required: number; readonly available: number };
 
-export type ExploreParams = { readonly weapons: readonly ExploreWeapon[]; readonly ammo: number; readonly bonusDamage: number; readonly revealed: CardDef; readonly damageReduction?: number; readonly knifeUsesEarlierThisTurn?: number; readonly attachedInfectedCount?: number; readonly attachedInfectedNames?: readonly string[]; readonly ammoCardsInPlayArea?: number; readonly actionsInPlayArea?: number; readonly inventoryCount?: number; readonly inventory?: readonly unknown[]; readonly discardWeaponTagCounts?: Readonly<Partial<Record<WeaponTag, number>>>; readonly characterDamage?: number; readonly characterAbilities?: readonly CharacterAbility[]; readonly damageMultiplier?: number; readonly sameNameAttachedCount?: number; readonly characterXp?: number; readonly infectedBattledThisTurn?: number; readonly ammoX10InDiscardCount?: number; readonly exploringCharacterMaxHp?: number; readonly infectedHpReduction?: { readonly amount: number; readonly min: number }; readonly infectedHpBonus?: number; readonly revealBonus?: number };
+export type ExploreParams = { readonly weapons: readonly ExploreWeapon[]; readonly ammo: number; readonly bonusDamage: number; readonly perWeaponBonusDamage?: number; readonly revealed: CardDef; readonly damageReduction?: number; readonly knifeUsesEarlierThisTurn?: number; readonly attachedInfectedCount?: number; readonly attachedInfectedNames?: readonly string[]; readonly ammoCardsInPlayArea?: number; readonly actionsInPlayArea?: number; readonly inventoryCount?: number; readonly inventory?: readonly unknown[]; readonly discardWeaponTagCounts?: Readonly<Partial<Record<WeaponTag, number>>>; readonly characterDamage?: number; readonly characterAbilities?: readonly CharacterAbility[]; readonly damageMultiplier?: number; readonly sameNameAttachedCount?: number; readonly characterXp?: number; readonly infectedBattledThisTurn?: number; readonly ammoX10InDiscardCount?: number; readonly exploringCharacterMaxHp?: number; readonly infectedHpReduction?: { readonly amount: number; readonly min: number }; readonly infectedHpBonus?: number; readonly revealBonus?: number };
 
 export function resolveExplore(params: ExploreParams): ExploreOutcome {
-  const { weapons, ammo, bonusDamage, revealed, knifeUsesEarlierThisTurn, attachedInfectedCount, attachedInfectedNames, ammoCardsInPlayArea, actionsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, characterDamage, characterAbilities, damageMultiplier, sameNameAttachedCount, characterXp, infectedBattledThisTurn, ammoX10InDiscardCount } = params;
+  const { weapons, ammo, bonusDamage, perWeaponBonusDamage, revealed, knifeUsesEarlierThisTurn, attachedInfectedCount, attachedInfectedNames, ammoCardsInPlayArea, actionsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, characterDamage, characterAbilities, damageMultiplier, sameNameAttachedCount, characterXp, infectedBattledThisTurn, ammoX10InDiscardCount } = params;
   const count = attachedInfectedCount ?? 0;
   const required = requiredAmmo(weapons);
 
@@ -426,7 +430,7 @@ export function resolveExplore(params: ExploreParams): ExploreOutcome {
 
   const revealBonus = (revealHighHpInfectedBonusDamage(characterAbilities ?? [], revealed.hp ?? 0))
     + (params.revealBonus ?? 0);
-  const baseDamage = computeDamage({ weapons, ammo, bonusDamage: bonusDamage + revealBonus, knifeUsesEarlierThisTurn, ammoCardsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, damageMultiplier, infectedBattledThisTurn: infectedBattledThisTurn ?? (revealed.type === 'infected' ? 1 : 0), revealedInfectedHps: [revealed.hp ?? 0] });
+  const baseDamage = computeDamage({ weapons, ammo, bonusDamage: bonusDamage + revealBonus, perWeaponBonusDamage, knifeUsesEarlierThisTurn, ammoCardsInPlayArea, inventoryCount, inventory, discardWeaponTagCounts, damageMultiplier, infectedBattledThisTurn: infectedBattledThisTurn ?? (revealed.type === 'infected' ? 1 : 0), revealedInfectedHps: [revealed.hp ?? 0] });
   // cu-005 Ashley Graham (Resolute) L1: while exploring, all Weapons get -10 Damage
   const ashleyResolutePenalty = characterAbilities?.some(a => a.kind === 'ashleyResoluteDamageReduction') ? -10 : 0;
   const damage = baseDamage + ashleyResolutePenalty;
