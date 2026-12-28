@@ -1574,6 +1574,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       || internal.b4mExplosiveAsk !== undefined
       || internal.b4mFlashGrenadeAsk !== undefined
       || internal.ashleyAsk !== undefined
+      || internal.alfredMultiExplore !== undefined
       || internal.davidKnifeAsk !== undefined
       || internal.exploreChoiceAsk !== undefined;
     if (!parked) internal = recordB4mExplore(internal, action.seat);
@@ -5145,12 +5146,19 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // KNOWN LIMITATION: the off-turn reactive windows (Jill's Flash Grenade
       // vs a Las Plagas reveal, AC-018 Uroboros Injection, AC-042 Fight or
       // Flight) are single-explore only; a multi-explore does not offer them.
+      // cch-002 Alfred Ashford is the exception: his post-reveal window parks
+      // the whole explore on its pre-branch snapshot (alfredMultiExplore,
+      // after the expansion loop below) and re-dispatches it on answer.
       // -----------------------------------------------------------------
       // MA-087 Run! / MA-095 Rapid Mutation reveal a named Mansion card in the
       // same battle, so a lone reveal routes through the batch path.
       const b4mNamedSearchReveal = exploreCount === 1
         && (revealedDef?.id === 'b4m-ma-087' || revealedDef?.id === 'b4m-ma-095');
       if (exploreCount > 1 || crowChainPending || countdownBattle.length > 0 || b4mNamedSearchReveal) {
+        // Pre-branch snapshot for Alfred Ashford's multi-explore park: the
+        // state as it was before any mansion card was drawn in this branch
+        // (clock-location plays already applied, nothing spent).
+        const alfredPreState = state;
         const leadingIsPartner = exploreLeader === 'partner' && !!player.partnerInstanceId;
         let mDeck = rev.mansion.deck;
         const revealedIds: string[] = [revealedInstanceId];
@@ -5383,6 +5391,61 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         // MA-072 expansions included) — the client's reveal overlay steps
         // through it one card at a time.
         recordExploreReveals(revealedIds);
+
+        // cch-002 Alfred Ashford (multi-explore): all mansion cards are now
+        // revealed (batch + expansions) but no reveal effects or battle math
+        // have run yet. Park on the pre-branch snapshot and prompt Alfred;
+        // answering re-dispatches this explore (alfredExploreChoice handler),
+        // replaying the reveal sequence deterministically from the snapshot.
+        const alfredMultiStagesDone = state.alfredExploreStages?.afterSeq === alfredPreState.log.length + 1 ? state.alfredExploreStages.mask : 0;
+        const alfredMultiSeatObj = state.seats.find(s => {
+          if (s.seat === seat || s.dead || s.downed) return false;
+          const abils = characterAbilities(state, s.seat);
+          const hasL1 = abils.some(a => a.kind === 'alfredBottomRevealedMansionCard') && (alfredMultiStagesDone & 1) === 0;
+          const hasL2 = abils.some(a => a.kind === 'alfredForceAdditionalReveal') && (alfredMultiStagesDone & 2) === 0 && player.exploresLeft + grantedExplores >= exploreCount + 1;
+          return hasL1 || hasL2;
+        });
+        const alfredMultiAbilities = alfredMultiSeatObj !== undefined ? characterAbilities(state, alfredMultiSeatObj.seat) : [];
+        const alfredMultiHasL2 = alfredMultiSeatObj !== undefined
+          && alfredMultiAbilities.some(a => a.kind === 'alfredForceAdditionalReveal')
+          && (alfredMultiStagesDone & 2) === 0 && player.exploresLeft + grantedExplores >= exploreCount + 1;
+        const alfredMultiStage = alfredMultiSeatObj !== undefined && alfredMultiAbilities.some(a => a.kind === 'alfredBottomRevealedMansionCard') && (alfredMultiStagesDone & 1) === 0
+          ? 'l1' as const
+          : alfredMultiHasL2 ? 'l2' as const : undefined;
+        const alfredMultiOffered = alfredMultiSeatObj !== undefined
+          && alfredMultiStage !== undefined
+          && revealedIds.length > 0
+          && !alfredPreState.prompts.some(p => p.seat === seat)
+          && mDeck.some(id => cardDef(state, id)?.type !== 'location');
+        if (alfredMultiOffered && alfredMultiSeatObj !== undefined && alfredMultiStage !== undefined) {
+          return {
+            ...alfredPreState,
+            ...nextBase,
+            // Re-dispatching replays this explore, so strip its weapons from
+            // the log entry or the weapon-used validation rejects the replay.
+            log: nextBase.log.map(entry => entry.seq === alfredPreState.log.length + 1 && entry.action.type === 'explore'
+              ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+              : entry),
+            prompts: [...alfredPreState.prompts, {
+              id: 'p' + (alfredPreState.prompts.length + 1),
+              seat: alfredMultiSeatObj.seat,
+              text: alfredMultiStage === 'l1'
+                ? 'Alfred Ashford: send one of the revealed mansion cards to the bottom of the Mansion? The next card will be treated as revealed instead.'
+                : `Alfred Ashford: force ${player.name} to reveal an additional mansion card?`,
+              options: alfredMultiStage === 'l1' ? [...revealedIds, 'Decline'] : ['Force additional reveal', 'Decline'],
+              payload: { kind: 'alfredExploreChoice', stage: alfredMultiStage, alfredSeat: String(alfredMultiSeatObj.seat) },
+            }],
+            alfredMultiExplore: {
+              seat,
+              alfredSeat: alfredMultiSeatObj.seat,
+              weaponIds: [...weapons],
+              exploreCount,
+              leader: exploreLeader,
+              revealedIds: [...revealedIds],
+              stagesDone: alfredMultiStagesDone,
+            },
+          };
+        }
 
         const infectedEntries: Array<{ id: string; def: CardDef }> = [];
         const nonInfectedIds: string[] = [];
@@ -7786,6 +7849,49 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           payload: { kind: 'b4mBreakout' },
         }];
       }
+      // cch-002 Alfred Ashford: when ANOTHER player explores, after all
+      // mansion cards are revealed (here: the single revealed Infected),
+      // Alfred may (L1) send the revealed card to the bottom of the Mansion
+      // and treat the next card as revealed instead, and/or (L2) force the
+      // explorer to reveal an additional mansion card. Offered only when no
+      // other reactive window defers this reveal (single-explore path only,
+      // like the windows above). Accepting re-dispatches the explore from
+      // its pre-explore snapshot; `alfredExploreStages` (keyed by the
+      // re-dispatched explore's log seq) carries which stages this explore
+      // chain has already used.
+      const alfredStagesDone = state.alfredExploreStages?.afterSeq === state.log.length + 1 ? state.alfredExploreStages.mask : 0;
+      const alfredSeatObj = state.seats.find(s => {
+        if (s.seat === seat || s.dead || s.downed) return false;
+        const abils = characterAbilities(state, s.seat);
+        const hasL1 = abils.some(a => a.kind === 'alfredBottomRevealedMansionCard') && (alfredStagesDone & 1) === 0;
+        const hasL2 = abils.some(a => a.kind === 'alfredForceAdditionalReveal') && (alfredStagesDone & 2) === 0 && exploresLeft + grantedExplores >= 1;
+        return hasL1 || hasL2;
+      });
+      const alfredAbilities = alfredSeatObj !== undefined ? characterAbilities(state, alfredSeatObj.seat) : [];
+      const alfredHasL2 = alfredSeatObj !== undefined
+        && alfredAbilities.some(a => a.kind === 'alfredForceAdditionalReveal')
+        && (alfredStagesDone & 2) === 0 && exploresLeft + grantedExplores >= 1;
+      const alfredStage = alfredSeatObj !== undefined && alfredAbilities.some(a => a.kind === 'alfredBottomRevealedMansionCard') && (alfredStagesDone & 1) === 0
+        ? 'l1' as const
+        : alfredHasL2 ? 'l2' as const : undefined;
+      const alfredWindowOffered = revealedDef?.type === 'infected'
+        && reactiveWindow === undefined
+        && alfredSeatObj !== undefined
+        && alfredStage !== undefined
+        && !state.prompts.some(p => p.seat === seat)
+        && mansionDeck.some(id => cardDef(state, id)?.type !== 'location');
+      if (alfredWindowOffered && alfredSeatObj !== undefined && alfredStage !== undefined) {
+        reactiveWindow = { kind: 'alfredAshford', triggeringSeat: seat, revealedInstanceId };
+        reactivePrompts = [...reactivePrompts, {
+          id: 'p' + (reactivePrompts.length + 1),
+          seat: alfredSeatObj.seat,
+          text: alfredStage === 'l1'
+            ? `Alfred Ashford: send ${revealedDef?.name ?? 'the revealed card'} to the bottom of the Mansion and treat the next card as revealed instead?`
+            : `Alfred Ashford: force ${player.name} to reveal an additional mansion card?`,
+          options: alfredStage === 'l1' ? [revealedInstanceId, 'Decline'] : ['Force additional reveal', 'Decline'],
+          payload: { kind: 'alfredExploreChoice', stage: alfredStage, instanceId: revealedInstanceId, alfredSeat: String(alfredSeatObj.seat) },
+        }];
+      }
       // Mansion attachment event cards: when revealed, the card attaches to
       // the mansion and its ongoing rules apply. Mode 1 = single attachment
       // (new replaces old); mode 2 = multiple attachments allowed.
@@ -8130,7 +8236,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
       // Grenade takes over), and deferring with no prompt would park the explore
       // forever.
       const ac018WindowOffered = isAnyInfected && !isLasPlagas && ac018Eligible.length > 0;
-      const shouldDefer = lasPlagasDefer || ac042Eligible.length > 0 || ac018WindowOffered || cw013WindowOffered || b4mBreakoutOffered;
+      const shouldDefer = lasPlagasDefer || ac042Eligible.length > 0 || ac018WindowOffered || cw013WindowOffered || b4mBreakoutOffered || alfredWindowOffered;
 
       if (shouldDefer) {
         const pendingOutcome = outcome.kind === 'defeated' ? 'defeated' : 'notDefeated';
@@ -8152,6 +8258,14 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         return {
           ...state,
           ...nextBase,
+          // Alfred stages re-dispatch this explore from its pre-explore
+          // snapshot, so strip the weapons from this log entry (the
+          // log-based weapon-used validation must not reject the replay).
+          log: alfredWindowOffered
+            ? nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
+              ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+              : entry)
+            : nextBase.log,
           seats: state.seats.map(s => (s.seat === seat ? { ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false } : s)),
           removed: removedAfter,
           mansionDeck,
@@ -8176,6 +8290,8 @@ function applyActionInternal(state: GameState, action: Action): GameState {
             revealHpThreshold: ac042Eligible.length > 0 ? player.hp : undefined,
             exploreParams,
             autoDefeat,
+            alfredStagesDone: alfredWindowOffered ? alfredStagesDone : undefined,
+            alfredLeader: alfredWindowOffered ? exploreLeader : undefined,
           },
           prompts: reactivePrompts,
         };
@@ -12496,6 +12612,111 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           };
         }
         return s;
+      }
+
+      if (kind === 'alfredExploreChoice' && chosenId !== undefined) {
+        // cch-002 Alfred Ashford stages (offer site in the explore reducer).
+        // Accepting re-dispatches the explore from its pre-explore snapshot
+        // — L1 with the revealed card bottomed (the next card becomes the
+        // reveal), L2 as a two-card multi-explore (the additional card joins
+        // the same battle). Declining advances L1 -> L2 or resumes the
+        // deferred outcome.
+        const pe = state.pendingExplore;
+        const cleared = { ...state, ...nextBase, prompts: newPrompts };
+        // Multi-explore park: answering replays the parked explore from its
+        // pre-reveal snapshot (deck bottomed / exploreCount + 1 / unchanged).
+        const multi = state.alfredMultiExplore;
+        if (multi !== undefined) {
+          const clearedM: GameState = { ...cleared, alfredMultiExplore: undefined };
+          const stageM = String(prompt.payload?.stage ?? 'l1');
+          let maskM = multi.stagesDone;
+          const replayMulti = (deck: readonly string[], count: number): GameState => applyAction({
+            ...clearedM,
+            mansionDeck: deck,
+            alfredExploreStages: { afterSeq: clearedM.log.length + 1, mask: maskM },
+          }, {
+            type: 'explore', seat: multi.seat, weapons: multi.weaponIds, exploreCount: count,
+            ...(multi.leader !== undefined ? { leader: multi.leader } : {}),
+          });
+          const nextOrReplay = (): GameState => {
+            const hasL2 = stageM === 'l1' && (maskM & 2) === 0
+              && characterAbilities(clearedM, multi.alfredSeat).some(a => a.kind === 'alfredForceAdditionalReveal');
+            if (hasL2) {
+              return {
+                ...clearedM,
+                alfredMultiExplore: { ...multi, stagesDone: maskM },
+                prompts: [...newPrompts, {
+                  id: `alfred-explore-${multi.seat}-v${clearedM.version}`,
+                  seat: multi.alfredSeat,
+                  text: `Alfred Ashford: force ${(clearedM.seats[multi.seat]?.name ?? 'the exploring player')} to reveal an additional mansion card?`,
+                  options: ['Force additional reveal', 'Decline'],
+                  payload: { kind: 'alfredExploreChoice', stage: 'l2', alfredSeat: String(multi.alfredSeat) },
+                }],
+              };
+            }
+            return replayMulti(clearedM.mansionDeck, multi.exploreCount);
+          };
+          if (stageM === 'l2') {
+            if (chosenId === 'Decline') { maskM |= 2; return nextOrReplay(); }
+            maskM |= 2;
+            return replayMulti(clearedM.mansionDeck, multi.exploreCount + 1);
+          }
+          if (chosenId === 'Decline') { maskM |= 1; return nextOrReplay(); }
+          maskM |= 1;
+          const deckM = sendToBottom({ deck: clearedM.mansionDeck.filter(id => id !== chosenId) }, chosenId).deck;
+          return replayMulti(deckM, multi.exploreCount);
+        }
+        if (pe === undefined || pe.prePlayer === undefined) return cleared;
+        const stage = String(prompt.payload?.stage ?? 'l1');
+        const alfredSeat = Number(prompt.payload?.alfredSeat ?? -1);
+        let mask = pe.alfredStagesDone ?? 0;
+        const resumeOrNext = (): GameState => {
+          const hasL2 = stage === 'l1' && alfredSeat >= 0
+            && characterAbilities(cleared, alfredSeat).some(a => a.kind === 'alfredForceAdditionalReveal')
+            && (mask & 2) === 0;
+          if (hasL2) {
+            return {
+              ...cleared,
+              pendingExplore: { ...pe, alfredStagesDone: mask },
+              prompts: [...newPrompts, {
+                id: `alfred-explore-${pe.seat}-${pe.revealedInstanceId}-v${cleared.version}`,
+                seat: alfredSeat,
+                text: `Alfred Ashford: force ${(cleared.seats[pe.seat]?.name ?? 'the exploring player')} to reveal an additional mansion card?`,
+                options: ['Force additional reveal', 'Decline'],
+                payload: { kind: 'alfredExploreChoice', stage: 'l2', instanceId: pe.revealedInstanceId, alfredSeat: String(alfredSeat) },
+              }],
+            };
+          }
+          const defeated = pe.autoDefeat === true || pe.outcome === 'defeated';
+          return applyPendingExploreOutcome(cleared, pe, defeated);
+        };
+        const redispatch = (deck: readonly string[], exploreCount: number): GameState => {
+          const restored: GameState = {
+            ...cleared,
+            pendingExplore: undefined,
+            reactiveTrashWindow: undefined,
+            mansionDeck: deck,
+            alfredExploreStages: { afterSeq: cleared.log.length + 1, mask },
+            seats: cleared.seats.map(x => (x.seat === pe.seat ? pe.prePlayer! : x)),
+          };
+          return applyAction(restored, {
+            type: 'explore', seat: pe.seat, weapons: pe.weaponIds ?? [], exploreCount,
+            ...(pe.alfredLeader !== undefined ? { leader: pe.alfredLeader } : {}),
+          });
+        };
+        if (stage === 'l2') {
+          if (chosenId === 'Decline') { mask |= 2; return resumeOrNext(); }
+          mask |= 2;
+          // The deferred explore already popped the revealed card from the
+          // deck; restore it on top so the re-dispatched two-card explore
+          // reveals it again first, then the additional card.
+          const deck = [pe.revealedInstanceId, ...cleared.mansionDeck.filter(id => id !== pe.revealedInstanceId)];
+          return redispatch(deck, 2);
+        }
+        if (chosenId === 'Decline') { mask |= 1; return resumeOrNext(); }
+        mask |= 1;
+        const deck = sendToBottom({ deck: cleared.mansionDeck.filter(id => id !== chosenId) }, chosenId).deck;
+        return redispatch(deck, 1);
       }
 
       if (kind === 'uroborosInjection' && chosenId !== undefined) {

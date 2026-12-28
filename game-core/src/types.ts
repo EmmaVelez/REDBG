@@ -98,6 +98,10 @@ export interface CardDef {
   readonly name: string;
   readonly type: CardType;
   readonly set: 'premier' | 'promo' | 'alliance' | 'nightmare' | 'outbreak' | 'mercenaries' | 'custom';
+  /** The code printed on the physical card when it differs from `id` (fan
+   *  cards whose printed code collides with an official card, e.g. cch-002
+   *  prints CH-001). */
+  readonly printedCode?: string;
   /** Human-readable rules text (for UI + reference). */
   readonly text: string;
   /** Copies of this card in the game (used when building piles). */
@@ -1059,6 +1063,15 @@ export type CharacterAbility =
    *  (draw to 5), draws +count more cards, before the end-of-turn damage is
    *  calculated. */
   | { readonly kind: "endOfTurnDrawCards"; readonly count: number; readonly level: 1 | 2 }
+  /** cch-002 Alfred Ashford L1: when another player explores, after all
+   *  mansion cards are revealed, Alfred may send one revealed card to the
+   *  bottom of the mansion deck; the next card is treated as revealed
+   *  instead (the explore re-dispatches and draws it). */
+  | { readonly kind: "alfredBottomRevealedMansionCard"; readonly level: 1 }
+  /** cch-002 Alfred Ashford L2: when another player explores, after all
+   *  mansion cards are revealed, Alfred may force the explorer to reveal an
+   *  additional mansion card. */
+  | { readonly kind: "alfredForceAdditionalReveal"; readonly level: 1 | 2 }
   /** Fan Ada Wong promo (CH-006C) L2: at the beginning of her turn, every other
    *  living player trashes the top card of their Inventory. */
   | { readonly kind: "turnStartOtherPlayersTrashInventoryTop"; readonly level: 1 | 2 }
@@ -2114,7 +2127,7 @@ export interface GameState {
 
   /** Reactive trash window (AC-018, Jill L2, AC-042): pending off-turn reaction. */
   readonly reactiveTrashWindow?: {
-    readonly kind: 'uroborosInjection' | 'jillFlashGrenade' | 'fightOrFlight' | 'cw013SelfDamage' | 'b4mBreakout';
+    readonly kind: 'uroborosInjection' | 'jillFlashGrenade' | 'fightOrFlight' | 'cw013SelfDamage' | 'b4mBreakout' | 'alfredAshford';
     readonly triggeringSeat: number;
     readonly revealedInstanceId: string;
   };
@@ -2154,6 +2167,34 @@ export interface GameState {
     /** True when the explore was an unconditional auto-defeat (Rocket
      *  Launcher / Crossbow). A re-resolve must not flip that. */
     readonly autoDefeat?: boolean;
+    /** cch-002 Alfred Ashford: stage mask (1 = L1 used, 2 = L2 used) for the
+     *  explore chain currently deferred; carried across re-dispatches via
+     *  `alfredExploreStages` below. */
+    readonly alfredStagesDone?: number;
+    /** cch-002 Alfred Ashford: who led the deferred explore, for re-dispatch. */
+    readonly alfredLeader?: 'main' | 'partner';
+  };
+  /** cch-002 Alfred Ashford: stages already used by an explore chain that is
+   *  being re-dispatched after Alfred's window. Keyed by the log seq the
+   *  re-dispatched explore will receive, so a stale value left on a completed
+   *  state is ignored by later, unrelated explores. */
+  readonly alfredExploreStages?: {
+    readonly afterSeq: number;
+    readonly mask: number;
+  };
+  /** cch-002 Alfred Ashford (multi-explore): the explore is parked after all
+   *  mansion cards are revealed (expansion loop complete) but before any
+   *  reveal effects or battle math, on the pre-explore snapshot. Answering
+   *  re-dispatches the parked explore (L1: chosen card bottomed first; L2:
+   *  exploreCount + 1), so the reveal sequence replays deterministically. */
+  readonly alfredMultiExplore?: {
+    readonly seat: number;
+    readonly alfredSeat: number;
+    readonly weaponIds: readonly string[];
+    readonly exploreCount: number;
+    readonly leader?: 'main' | 'partner';
+    readonly revealedIds: readonly string[];
+    readonly stagesDone: number;
   };
   /** CH-023 David King L2: an explore PARKED while his Discard-Pile Knife window
    *  is open. The answer handler re-dispatches `action`, so the extra weapon is

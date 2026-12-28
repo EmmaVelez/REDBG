@@ -201,6 +201,38 @@ export const CUSTOM_CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
+    // Fan character (CCH-002). The printed code CH-001 is already the
+    // official character, so the CCH prefix distinguishes this card.
+    // L1: when ANOTHER player explores, after all mansion cards are
+    // revealed, Alfred may send one revealed card to the bottom of the
+    // mansion deck; the next card is treated as revealed instead.
+    // L2: when another player explores, after all mansion cards are
+    // revealed, Alfred may force that player to reveal an additional
+    // mansion card.
+    // Engine note: both stages are post-reveal reactive windows — the
+    // single-explore pendingExplore deferral, and for multi-explore batches
+    // a park on the pre-branch snapshot after the expansion loop completes
+    // (alfredMultiExplore), re-dispatching the explore on answer.
+    id: 'cch-002',
+    name: 'Alfred Ashford',
+    type: 'character',
+    set: 'custom',
+    printedCode: 'CH-001',
+    text: 'Level 1: When another player explores, after all mansion cards are revealed, you can send one of them to the bottom of the mansion deck; in that case replace it with the next card in the mansion deck, treat it as though it had been revealed.\nLevel 2: When another player explores, after all mansion cards are revealed, you can force that player to reveal an additional mansion card.',
+    copies: 1,
+    maxHp: 70,
+    level1At: 1,
+    level2At: 5,
+    levels: [
+      { level: 1, text: 'When another player explores, after all mansion cards are revealed, you can send one of them to the bottom of the mansion deck; in that case replace it with the next card in the mansion deck, treat it as though it had been revealed.' },
+      { level: 2, text: 'When another player explores, after all mansion cards are revealed, you can force that player to reveal an additional mansion card.' },
+    ],
+    abilities: [
+      { kind: 'alfredBottomRevealedMansionCard', level: 1 },
+      { kind: 'alfredForceAdditionalReveal', level: 2 },
+    ],
+  },
+  {
     id: 'ci-002',
     name: 'Infected Crow',
     type: 'infected',
