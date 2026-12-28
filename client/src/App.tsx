@@ -18,7 +18,7 @@ import { MansionMap, MansionMapOverlay } from './ui/MansionMap';
 import { detectCardReveals, detectPlayerDowned, detectFreshExplores, detectFreshAttacks, revealForAttack, detectExploreGroups, groupExploreReveals } from './ui/anims';
 import type { CardRevealBatch, ExploreRevealGroup } from './ui/anims';
 import { CardRevealOverlay } from './ui/CardRevealOverlay';
-import { shouldShowGameOverOverlay } from './ui/overlayOrder';
+import { shouldShowGameOverOverlay, revealPanelPrompts, isRevealPanelLocked } from './ui/overlayOrder';
 import { rankStandings } from './ui/standings';
 import { defForInstance } from './ui/cards';
 import { TargetedNotice } from './ui/TargetedNotice';
@@ -372,14 +372,20 @@ export function App(): JSX.Element {
   // Every viewer sees EVERY player's mansion-door reveal (the zone diff is
   // public), and the overlay pauses the table as before — but it now AUTO-
   // CLOSES after two seconds, so a spectator is not stuck watching other
-  // players' explores. The one exception: the exploring viewer with a pending
-  // prompt rendered inside the panel (Take / Send-to-bottom etc.) keeps it
-  // open until the choice is resolved — that panel lock predates this.
+  // players' explores. The exceptions keep it open until the choice is
+  // resolved: the exploring viewer with a pending prompt rendered inside the
+  // panel (Take / Send-to-bottom etc. — that panel lock predates this), and
+  // Alfred Ashford (cch-002), whose post-reveal prompt is addressed to him
+  // during ANOTHER player's explore and likewise renders inside the panel.
   // NOTE: this effect must stay ABOVE the Lobby early-return — a hook after
   // a conditional return breaks the Rules of Hooks (React #310).
   const revealLocked = revealCurrent !== null
-    && ((view?.state.prompts.some(p => p.seat === mySeat)) ?? false)
-    && (revealCurrent.kind === 'attack' || revealCurrent.explorerSeat === mySeat);
+    && isRevealPanelLocked({
+      prompts: view?.state.prompts ?? [],
+      mySeat,
+      explorerSeat: revealCurrent.explorerSeat,
+      kind: revealCurrent.kind,
+    });
   useEffect(() => {
     if (revealQueue === null || revealLocked) return;
     const timer = setTimeout(() => {
@@ -666,11 +672,12 @@ export function App(): JSX.Element {
           party={revealCurrent.party}
           index={revealIndex}
           total={revealQueue?.length ?? 1}
-          prompts={
-            revealCurrent.kind === 'attack' || revealCurrent.explorerSeat === mySeat
-              ? gameState.prompts.filter(p => p.seat === mySeat)
-              : []
-          }
+          prompts={revealPanelPrompts({
+            prompts: gameState.prompts,
+            mySeat,
+            explorerSeat: revealCurrent.explorerSeat,
+            kind: revealCurrent.kind,
+          })}
           state={gameState}
           onChooseOption={(promptId, option) =>
             dispatchClient({ kind: 'sendAction', action: { type: 'chooseOption', seat: mySeat, promptId, option } })

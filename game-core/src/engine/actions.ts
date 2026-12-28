@@ -1271,6 +1271,22 @@ export function eclipticTrashPromptFor(s: GameState, seat: number): Prompt | und
   };
 }
 
+/** Strip the weapons from a parked explore's log entry (matched by seat +
+ *  revealed ids) so the log-based weapon-used validation allows the Alfred
+ *  handler's re-dispatch to reuse the same weapons. The strip happens at
+ *  answer time, not park time, so the deferred explore's log entry keeps its
+ *  weapons for the client reveal panel. */
+function stripExploreWeaponsByReveal(
+  log: GameState['log'],
+  seat: number,
+  revealedIds: readonly string[],
+): GameState['log'] {
+  return log.map(entry => entry.action.type === 'explore' && entry.action.seat === seat
+    && (entry.action.revealedInstanceIds ?? []).some(id => revealedIds.includes(id))
+    ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
+    : entry);
+}
+
 /**
  * Apply a deferred explore's OUTCOME to the board. Shared by the reactive trash
  * windows (AC-042 Fight or Flight, AC-018 Uroboros Injection) and the Las Plagas
@@ -5421,11 +5437,6 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           return {
             ...alfredPreState,
             ...nextBase,
-            // Re-dispatching replays this explore, so strip its weapons from
-            // the log entry or the weapon-used validation rejects the replay.
-            log: nextBase.log.map(entry => entry.seq === alfredPreState.log.length + 1 && entry.action.type === 'explore'
-              ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
-              : entry),
             prompts: [...alfredPreState.prompts, {
               id: 'p' + (alfredPreState.prompts.length + 1),
               seat: alfredMultiSeatObj.seat,
@@ -8258,14 +8269,6 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         return {
           ...state,
           ...nextBase,
-          // Alfred stages re-dispatch this explore from its pre-explore
-          // snapshot, so strip the weapons from this log entry (the
-          // log-based weapon-used validation must not reject the replay).
-          log: alfredWindowOffered
-            ? nextBase.log.map(entry => entry.seq === state.log.length + 1 && entry.action.type === 'explore'
-              ? { ...entry, action: { ...entry.action, weapons: [] as readonly string[] } }
-              : entry)
-            : nextBase.log,
           seats: state.seats.map(s => (s.seat === seat ? { ...player, hand: handAfter, playArea: playAreaAfter, discard: discardAfterExplosives, exploresLeft, turnAmmo: turnAmmoAfter, turnGold: turnGoldAfter, mustExplore: false } : s)),
           removed: removedAfter,
           mansionDeck,
@@ -12632,6 +12635,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
           let maskM = multi.stagesDone;
           const replayMulti = (deck: readonly string[], count: number): GameState => applyAction({
             ...clearedM,
+            log: stripExploreWeaponsByReveal(clearedM.log, multi.seat, multi.revealedIds),
             mansionDeck: deck,
             alfredExploreStages: { afterSeq: clearedM.log.length + 1, mask: maskM },
           }, {
@@ -12693,6 +12697,7 @@ function applyActionInternal(state: GameState, action: Action): GameState {
         const redispatch = (deck: readonly string[], exploreCount: number): GameState => {
           const restored: GameState = {
             ...cleared,
+            log: stripExploreWeaponsByReveal(cleared.log, pe.seat, [pe.revealedInstanceId]),
             pendingExplore: undefined,
             reactiveTrashWindow: undefined,
             mansionDeck: deck,
